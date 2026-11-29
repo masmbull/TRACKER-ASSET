@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Management;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -2668,7 +2669,7 @@ public static class AgentRunner
             string? best = null;
             Version? bestVersion = null;
 
-            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent-*.exe"))
+            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent-*.exe").Concat(Directory.EnumerateFiles(targetDir, "_new_TrackerAgent_*.exe")))
             {
                 if (string.Equals(candidate, installedExe, StringComparison.OrdinalIgnoreCase))
                 {
