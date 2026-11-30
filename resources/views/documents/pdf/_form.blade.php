@@ -25,14 +25,14 @@
     // [heading, name label, party data, asset letter, time letter, statement letter]
     $roles = [
         'fat' => [
-            ['A. INFORMASI YANG MENYERAHKAN', 'Nama Penyerah', $sender],
-            ['B. INFORMASI YANG MENERIMA', 'Nama Penerima', $receiver],
+            ['A. INFORMASI PENYERAH (IT)', 'Nama PIC IT', $sender],
+            ['B. INFORMASI PENERIMA', 'Nama Karyawan', $receiver],
             'C', 'D', 'E',
         ],
         'bast' => [
             ['A. INFORMASI PENERIMA ASET', 'Nama Karyawan', $receiver],
             ['B. INFORMASI PENYERAH ASET (IT)', 'Nama PIC IT', $sender],
-            'D', 'E', 'F',
+            'C', 'D', 'E',
         ],
         'assignment' => [
             ['A. INFORMASI YANG MENYERAHKAN', 'Nama Penyerah', $sender],
@@ -130,7 +130,7 @@
 
 {{-- Timing --}}
 <table class="form">
-    <tr><th class="section-head" colspan="2">{{ $timeLetter }}. WAKTU</th></tr>
+    <tr><th class="section-head" colspan="2">{{ $timeLetter }}. WAKTU SERAH TERIMA</th></tr>
     <tr><td class="label">{{ $copyView['handover_date'] ?? 'Tanggal Penyerahan' }}</td><td>{{ $blank($handover['date_long'] ?? ($handover['date'] ?? null)) }}</td></tr>
     <tr><td class="label">{{ $copyView['received_date'] ?? 'Tanggal Diterima' }}</td><td>{{ $blank($handover['received_long'] ?? ($handover['received_date'] ?? null)) }}</td></tr>
     <tr><td class="label">Keperluan</td><td>{{ $blank($handover['purpose'] ?? null) }}</td></tr>
@@ -148,11 +148,11 @@
 {{-- Signatures --}}
 <table class="sign-grid">
     <tr>
-        <th colspan="2">Diperiksa dan Diterima Oleh</th>
+        <th colspan="2">TANDA TANGAN DAN PENERIMAAN</th>
     </tr>
     <tr>
         <td>
-            <div class="sign-cell-role">User / Penerima Aset</div>
+            <div class="sign-cell-role">{{ $variant === 'bast' ? 'Penerima Aset (Karyawan)' : 'User / Penerima Aset' }}</div>
             @if(!empty($document['receiver_signature_image_data']))
                 <img class="sign-cell-image" src="{{ $document['receiver_signature_image_data'] }}" alt="">
             @else
@@ -162,7 +162,7 @@
             <div class="sign-cell-date">{{ $blank($sign['menerima_date'] ?? null) }}</div>
         </td>
         <td>
-            <div class="sign-cell-role">IT / Penyerah Aset</div>
+            <div class="sign-cell-role">{{ $variant === 'bast' ? 'Penyerah Aset (PIC IT)' : 'IT / Penyerah Aset' }}</div>
             @if(!empty($document['signature_image_data']))
                 <img class="sign-cell-image" src="{{ $document['signature_image_data'] }}" alt="">
             @else
