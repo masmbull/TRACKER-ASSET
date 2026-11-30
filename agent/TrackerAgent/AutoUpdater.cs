@@ -332,3 +332,4 @@ del /f /q ""%~f0"" >nul 2>&1
         return downloaded is null || running is null || downloaded > running;
     }
 }
+

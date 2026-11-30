@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   pint:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     name: Laravel Pint (auto-fix)
     timeout-minutes: 10
 

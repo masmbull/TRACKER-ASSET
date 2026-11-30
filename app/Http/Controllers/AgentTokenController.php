@@ -71,6 +71,10 @@ class AgentTokenController extends Controller
         $trailer = self::buildConfigTrailer($request);
         $size = filesize($exePath) + strlen($trailer);
 
+        // Allow unlimited execution time for the ~160 MB streamed download.
+        // The default 120s may be too short on slow connections.
+        set_time_limit(0);
+
         return response()->streamDownload(function () use ($exePath, $trailer) {
             self::streamBinaryFile($exePath);
             echo $trailer;
@@ -166,6 +170,8 @@ class AgentTokenController extends Controller
         try {
             while (! feof($handle)) {
                 echo fread($handle, 1024 * 1024);
+                @ob_flush();
+                @flush();
             }
         } finally {
             fclose($handle);
