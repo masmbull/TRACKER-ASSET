@@ -596,6 +596,33 @@ document.addEventListener('DOMContentLoaded', () => {
                         const label = state.is_elevated ? 'Admin Elevated' : 'Standard User';
                         admin.innerHTML = `<span class="inline-flex items-center gap-1 font-medium ${tone}">${fleetIcon(state.is_elevated ? 'access' : 'users')} ${label}</span>`;
                     }
+
+                    // Agent Version column update
+                    const versionCell = row.querySelector('[data-fleet-agent-version]');
+                    if (versionCell && state.agent_version !== undefined) {
+                        const isOutdated = state.is_outdated;
+                        const versionLabel = state.version_label || state.agent_version || 'unknown';
+                        let badgeClasses = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-300 hover:scale-[1.02]';
+                        let iconHtml = '<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>';
+                        let dotHtml = '';
+
+                        if (isOutdated === true) {
+                            badgeClasses += ' bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400 border border-warning-200 dark:border-warning-500/20';
+                            dotHtml = '<span class="animate-pulse flex h-1.5 w-1.5 rounded-full bg-warning-500" aria-hidden="true"></span>';
+                        } else if (isOutdated === false) {
+                            badgeClasses += ' bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400 border border-success-200 dark:border-success-500/20';
+                            dotHtml = '<span class="flex h-1.5 w-1.5 rounded-full bg-success-500" aria-hidden="true"></span>';
+                        } else {
+                            badgeClasses += ' bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700';
+                            dotHtml = '<span class="flex h-1.5 w-1.5 rounded-full bg-gray-400" aria-hidden="true"></span>';
+                        }
+
+                        const updateBtn = (isOutdated === true && row.dataset.deviceUsable === 'true')
+                            ? `<button type="button" class="ml-1 inline-flex items-center justify-center rounded-lg p-1.5 text-theme-xs font-medium text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-500/10 transition-colors" title="Update to latest version" onclick="window.dispatchEvent(new CustomEvent('open-modal', {detail: 'confirm-update-agent-${id}'}))">${fleetIcon('refresh')}</button>`
+                            : '';
+
+                        versionCell.innerHTML = `<div class="flex items-center gap-2"><span class="${badgeClasses}" title="${isOutdated === true ? 'Outdated - Update available' : (isOutdated === false ? 'Up to date' : 'Version unknown')}">${iconHtml}<span class="font-mono">${versionLabel}</span>${dotHtml}</span>${updateBtn}</div>`;
+                    }
                 });
             } catch {
                 // Same rule as above: silence, retry next tick.
