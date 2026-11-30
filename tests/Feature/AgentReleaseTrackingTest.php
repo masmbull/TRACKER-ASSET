@@ -194,6 +194,29 @@ class AgentReleaseTrackingTest extends TestCase
     }
 
     /** The payload must point at the real download route, not a retired script. */
+    public function test_an_old_agent_gets_a_bootstrap_script_instead_of_the_builtin_update(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        AgentRelease::ship('1.7.40');
+        $old = $this->makeToken('MITO-0001', '1.7.38');
+
+        $this->actingAs($admin)->postJson(route('agent.updateOne', $old))->assertOk();
+
+        $command = AgentCommand::where('agent_token_id', $old->id)->firstOrFail();
+        $this->assertSame('script', $command->command);
+        $this->assertSame('agent-bootstrap', $command->payload['notes']);
+        $this->assertSame('current-user', $command->payload['run_as']);
+        $this->assertSame(900, $command->payload['timeout_seconds']);
+        $this->assertStringContainsString(
+            URL::route('agent.download.latest'),
+            $command->payload['script_body']
+        );
+        $this->assertSame(
+            hash('sha256', $command->payload['script_body']),
+            $command->payload['sha256']
+        );
+    }
+
     public function test_a_per_device_update_carries_the_download_url(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
