@@ -81,11 +81,12 @@
          a fleet for - is it up, is the battery dying, is the disk full - and
          everything else waits one click away in the detail modal. --}}
     <div class="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
-        <table class="min-w-[760px] w-full">
+        <table class="min-w-[900px] w-full">
             <thead>
                 <tr class="border-b border-gray-100 dark:border-gray-800">
                     <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Device</th>
                     <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Status</th>
+                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Agent Version</th>
                     <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Battery</th>
                     <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Disk</th>
                     <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Remote</th>
@@ -114,7 +115,7 @@
                             ? ($settledCommand->result['message'] ?? null)
                             : null;
                     @endphp
-                    <tr class="border-b border-gray-100 bg-white/60 hover:bg-gray-50 dark:border-gray-800 dark:bg-[#1d2939]/50 dark:hover:bg-white/5" data-fleet-device="{{ $device->id }}">
+                    <tr class="border-b border-gray-100 bg-white/60 hover:bg-gray-50 dark:border-gray-800 dark:bg-[#1d2939]/50 dark:hover:bg-white/5" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
                         <td class="py-3 px-3">
                             <button type="button"
                                     class="text-left"
@@ -221,6 +222,40 @@
                                         'bg-error-500' => $isSettingUp && $deviceOperation->isStalled(),
                                     ]) data-fleet-operation-bar style="width: {{ $isSettingUp ? max($deviceOperation->progress ?? 2, 2) : 2 }}%"></div>
                                 </div>
+                            </div>
+                        </td>
+                        <td class="py-3 px-3" data-fleet-agent-version>
+                            @php
+                                $agentVersion = $device->agent_version;
+                                $isOutdated = $device->isOutdated();
+                                $versionLabel = $device->versionLabel();
+                            @endphp
+                            <div class="flex items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-300 hover:scale-[1.02]
+                                    @if($isOutdated === true)
+                                        bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400 border border-warning-200 dark:border-warning-500/20
+                                    @elseif($isOutdated === false)
+                                        bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400 border border-success-200 dark:border-success-500/20
+                                    @else
+                                        bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700
+                                    @endif"
+                                    title="{{ $isOutdated === true ? 'Outdated - Update available' : ($isOutdated === false ? 'Up to date' : 'Version unknown') }}">
+                                    <x-icon name="cube" class="h-3.5 w-3.5" />
+                                    <span class="font-mono">{{ $versionLabel }}</span>
+                                    @if($isOutdated === true)
+                                        <span class="animate-pulse flex h-1.5 w-1.5 rounded-full bg-warning-500" aria-hidden="true"></span>
+                                    @elseif($isOutdated === false)
+                                        <span class="flex h-1.5 w-1.5 rounded-full bg-success-500" aria-hidden="true"></span>
+                                    @else
+                                        <span class="flex h-1.5 w-1.5 rounded-full bg-gray-400" aria-hidden="true"></span>
+                                    @endif
+                                </span>
+                                @if($device->isUsable() && $isOutdated === true)
+                                    <x-row-action variant="warning" icon="refresh"
+                                        @click="$dispatch('open-modal', 'confirm-update-agent-{{ $device->id }}')"
+                                        title="Update to latest version"
+                                        class="ml-1" />
+                                @endif
                             </div>
                         </td>
                         <td class="py-3 px-3 text-theme-sm text-gray-700 dark:text-gray-300" data-fleet-battery>

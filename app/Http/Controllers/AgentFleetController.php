@@ -142,6 +142,9 @@ class AgentFleetController extends Controller
 
             $deviceStates[$device->id] = [
                 ...$state,
+                'agent_version' => $device->agent_version,
+                'version_label' => $device->versionLabel(),
+                'is_outdated' => $device->isOutdated(),
                 'reported_at' => $telemetry?->reported_at?->diffForHumans() ?? 'no report yet',
                 'is_elevated' => $telemetry?->is_elevated,
                 'battery_percent' => $telemetry?->battery_percent,
