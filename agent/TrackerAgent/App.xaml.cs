@@ -240,13 +240,24 @@ public partial class App : System.Windows.Application
 
         try
         {
-            // Same-session guard: prevents two trays in one session.
-            _trayMutex = new Mutex(true, @"Local\MITO.TRACKER-ASSET.Tray", out _ownsTrayMutex);
+            // Same-session guard: prevents two trays in one session. Right after
+            // an update the old process can still hold the mutex for a moment;
+            // exiting immediately left the machine with no tray icon at all.
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                _trayMutex = new Mutex(true, @"Local\MITO.TRACKER-ASSET.Tray", out _ownsTrayMutex);
+                if (_ownsTrayMutex)
+                {
+                    break;
+                }
+
+                _trayMutex.Dispose();
+                _trayMutex = null;
+                System.Threading.Thread.Sleep(500);
+            }
 
             if (!_ownsTrayMutex)
             {
-                _trayMutex.Dispose();
-                _trayMutex = null;
                 Shutdown();
                 return;
             }
@@ -254,6 +265,8 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             AgentLog.Write($"Could not enforce single tray instance: {ex.Message}");
+            // A mutex we cannot create must not take the tray down with it.
+            _ownsTrayMutex = true;
         }
 
         RegisterTrayAutostart();
