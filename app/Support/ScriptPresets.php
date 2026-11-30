@@ -582,10 +582,11 @@ PS;
      * client. The password changes on every start, so it must be read on demand
      * at the moment an operator clicks Remote - it cannot be stored in advance.
      *
-     * Three sources are tried: the values visible in the UltraViewer window,
-     * the HKCU settings key, and the user configuration folder. The raw findings
-     * are logged too, because UltraViewer changes where it keeps them between
-     * versions and an operator can still pick the right one by hand.
+     * If the client is not running it is launched first: a closed UltraViewer
+     * has no window to read and no fresh ID/password. Three sources are then
+     * tried - the values visible in the window, the HKCU settings key, and the
+     * user configuration folder. Raw findings are logged too, because
+     * UltraViewer changes where it keeps them between versions.
      */
     public const READ_ULTRAVIEWER_CREDENTIALS = <<<'PS'
 $ErrorActionPreference = 'Stop'
@@ -607,7 +608,52 @@ public static class UvWindow {
 $script:findings = @()
 $uvIds = @()
 $script:seen = New-Object 'System.Collections.Generic.HashSet[string]'
+
+# Find the desktop app. UltraViewer is a per-user GUI program: when nobody has
+# opened it yet there is no window to read an ID from, so start it here and wait
+# for its window before enumerating controls.
+function Find-UltraViewerExe {
+    $paths = @(
+        (Join-Path ${env:ProgramFiles(x86)} 'UltraViewer\UltraViewer_Desktop.exe'),
+        (Join-Path $env:ProgramFiles 'UltraViewer\UltraViewer_Desktop.exe'),
+        (Join-Path $env:LOCALAPPDATA 'UltraViewer\UltraViewer_Desktop.exe')
+    )
+    foreach ($candidate in $paths) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    }
+    $keys = @(
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\UltraViewer_is1',
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\UltraViewer_is1',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\UltraViewer_is1'
+    )
+    foreach ($key in $keys) {
+        if (-not (Test-Path -LiteralPath $key)) { continue }
+        $location = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).InstallLocation
+        if ($location) {
+            $candidate = Join-Path $location 'UltraViewer_Desktop.exe'
+            if (Test-Path -LiteralPath $candidate) { return $candidate }
+        }
+    }
+    return $null
+}
+
 $script:uvPids = @(Get-Process -Name 'UltraViewer*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$uvExe = Find-UltraViewerExe
+
+if ($script:uvPids.Count -eq 0 -and $uvExe) {
+    try {
+        Start-Process -FilePath $uvExe
+        for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            Start-Sleep -Milliseconds 500
+            $script:uvPids = @(Get-Process -Name 'UltraViewer*' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+            if ($script:uvPids.Count -gt 0) { break }
+        }
+        # Give the UI a moment to paint its ID/password controls.
+        Start-Sleep -Seconds 2
+    } catch {
+        $script:findings += "AUTO_START_FAILED: $($_.Exception.Message)"
+    }
+}
 
 if ($script:uvPids.Count -gt 0) {
     $topCb = [UvWindow+EnumProc] {

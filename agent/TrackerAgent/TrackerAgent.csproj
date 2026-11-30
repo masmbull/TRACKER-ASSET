@@ -23,7 +23,9 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.41</Version><!-- 1.7.41: installer no longer dies on a denied Global\ setup mutex;
+          <Version>1.7.42</Version><!-- 1.7.42: status window shows the red MITO mark, host-only server,
+               clear IPv4 public address and loading state.
+               1.7.41: installer no longer dies on a denied Global\ setup mutex;
                tray retries the single-instance guard after an update so the icon
                does not disappear while the old process is still releasing it.
                1.7.40: swap runner no longer deadlocks against the running exe;
@@ -266,6 +268,7 @@
 
   <ItemGroup>
     <Resource Include="mito-logo-white.png" />
+    <Resource Include="mito-logo-white-tight.png" />
     <Resource Include="mito-icon.png" />
     <!-- Font Awesome Free 6 (SIL OFL 1.1 font / CC BY 4.0 icons).
          See Fonts\FONT-AWESOME-LICENSE.txt for the full licence. -->
