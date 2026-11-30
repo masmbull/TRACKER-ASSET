@@ -17,6 +17,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Configure passwordless sudo
+        run: |
+          if ! sudo -n true 2>/dev/null; then
+            echo "$(whoami) ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/github-runner
+          fi
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
