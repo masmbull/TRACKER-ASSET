@@ -92,6 +92,10 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        // Keep the browser-to-UltraViewer protocol registered on every start,
+        // so the Remote button works without a manual .reg download.
+        RemoteProtocol.EnsureRegistered();
+
         // CLI modes documented in agent/README.md (--token, --daemon, --uninstall, --update...).
         // When any CLI flag is present we never open the installer/tray UI: run
         // AgentRunner headless (one-shot audit or resident inbox daemon) and exit
@@ -228,7 +232,7 @@ public partial class App : System.Windows.Application
         "--url" or "-u" or "--token" or "-t" or "--asset-id" or "-a" or
         "--quiet" or "-q" or "--daemon" or "-d" or "--poll" or "--uninstall" or "--update"
             or "--status" or "--self-test-icon" or "--install-service" or "--remove-service" or "--guard"
-            or "--parent-pid" => true,
+            or "--parent-pid" or "--remote" => true,
         _ => false,
     };
 

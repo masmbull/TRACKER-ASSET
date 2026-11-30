@@ -171,6 +171,16 @@ public static class AgentRunner
             return 0;
         }
 
+        // Browser hand-off from /documents remote: the URL carries the
+        // UltraViewer ID/password and this process opens it in its own window.
+        var remoteArg = Array.FindIndex(args, a => a.Equals("--remote", StringComparison.OrdinalIgnoreCase));
+        if (remoteArg >= 0)
+        {
+            var url = remoteArg + 1 < args.Length ? args[remoteArg + 1] : string.Empty;
+
+            return RemoteProtocol.Launch(url) ? 0 : 1;
+        }
+
         // Branding self-test: proves the tray icon really resolves to the embedded
         // MITO mark instead of silently falling back to SystemIcons.Information.
         // A wrong pack URI fails quietly at runtime and the only symptom is a
