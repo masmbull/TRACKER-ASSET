@@ -438,6 +438,85 @@ try {
 PS;
 
     /**
+     * Internal bootstrap for agents still on 1.7.38 or older. Their own updater
+     * waits for the swap helper while still holding the exe open, so every
+     * "Update" acks a failure. This uses the script path those builds already
+     * support: download the current exe, then hand the actual swap to a
+     * detached hidden helper so this command can be acknowledged first.
+     *
+     * Deliberately NOT in definitions(): it is not an operator-facing preset
+     * and it does download code, which the published presets never do.
+     */
+    public const AGENT_BOOTSTRAP = <<<'PS'
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$serverUrl = '__TRACKER_SERVER_URL__'
+$target = Join-Path $env:LOCALAPPDATA 'TRACKER\TrackerAgent.exe'
+$temp = Join-Path $env:TEMP 'tracker-agent-bootstrap.exe'
+$helperPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-helper.ps1'
+$statusPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-status.txt'
+
+try {
+    if (-not (Test-Path -LiteralPath (Split-Path -Parent $target))) {
+        throw "No installed agent folder at $target"
+    }
+
+    if (Test-Path -LiteralPath $statusPath) { Remove-Item -LiteralPath $statusPath -Force }
+
+    $web = New-Object System.Net.WebClient
+    $web.DownloadFile($serverUrl, $temp)
+    $web.Dispose()
+
+    $stream = [IO.File]::OpenRead($temp)
+    $magic = New-Object byte[] 2
+    [void]$stream.Read($magic, 0, 2)
+    $stream.Close()
+    if ([Text.Encoding]::ASCII.GetString($magic) -ne 'MZ') {
+        throw 'Downloaded file is not a Windows executable.'
+    }
+
+    $downloaded = (Get-Item -LiteralPath $temp).VersionInfo.ProductVersion
+    $numeric = ($downloaded -split '\+')[0]
+    if ([version]$numeric -lt [version]'1.7.40') {
+        throw "Server served build $downloaded, expected at least 1.7.40."
+    }
+
+    $helper = @'
+param([string]$Target, [string]$New, [string]$Status)
+Start-Sleep -Seconds 4
+try {
+    Stop-Process -Name TrackerAgent -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Copy-Item -LiteralPath $New -Destination $Target -Force
+    if (Test-Path -LiteralPath $Target) {
+        Start-Process -FilePath $Target
+        Set-Content -LiteralPath $Status -Value 'swapped'
+    } else {
+        Set-Content -LiteralPath $Status -Value 'failed'
+    }
+} catch {
+    Set-Content -LiteralPath $Status -Value ('error: ' + $_.Exception.Message)
+}
+'@
+    Set-Content -LiteralPath $helperPath -Value $helper -Encoding UTF8
+    $args = @(
+        '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass',
+        '-File', ('"' + $helperPath + '"'),
+        '-Target', ('"' + $target + '"'),
+        '-New', ('"' + $temp + '"'),
+        '-Status', ('"' + $statusPath + '"')
+    )
+    Start-Process -FilePath powershell -ArgumentList $args -WindowStyle Hidden
+
+    Write-Output ('Bootstrap started. Build ' + $downloaded + ' will replace the installed exe shortly.')
+    exit 0
+} catch {
+    Write-Output ('FAIL: ' + $_.Exception.Message)
+    exit 1
+}
+PS;
+
+    /**
      * The catalogue shown in the Push Script modal. Keeping it here means the
      * label, notes, default target and the script body cannot drift apart.
      *

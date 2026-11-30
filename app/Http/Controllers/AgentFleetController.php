@@ -7,11 +7,13 @@ use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\AgentFingerprint;
 use App\Models\AgentPrinter;
+use App\Models\AgentRelease;
 use App\Models\AgentSoftware;
 use App\Models\AgentTelemetry;
 use App\Models\AssetAudit;
 use App\Services\ScriptPayload;
 use App\Services\WakeOnLanService;
+use App\Support\ScriptPresets;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -1123,7 +1125,7 @@ class AgentFleetController extends Controller
                 continue;
             }
 
-            $command = $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
+            $command = $this->queueUpdate($token);
             $commandIds[] = $command->id;
         }
 
@@ -1154,11 +1156,15 @@ class AgentFleetController extends Controller
         // If there's already a pending/in-progress update for this device, return it
         // instead of creating a duplicate. The agent processes commands sequentially,
         // and a targeted update will run after any in-progress bulk update anyway.
+        // A bootstrap is a script command, but from the operator's point of
+        // view it is the same update - count it in the dedupe guard too.
         $existing = AgentCommand::where('agent_token_id', $token->id)
-            ->where('command', 'update')
+            ->whereIn('command', ['update', 'script'])
             ->whereIn('status', ['pending', 'in_progress'])
             ->latest('id')
-            ->first();
+            ->get()
+            ->first(fn (AgentCommand $c) => $c->command === 'update'
+                || ($c->payload['notes'] ?? null) === 'agent-bootstrap');
 
         if ($existing) {
             return $this->actionResponse($request,
@@ -1166,7 +1172,7 @@ class AgentFleetController extends Controller
                 commandId: $existing->id);
         }
 
-        $command = $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
+        $command = $this->queueUpdate($token);
 
         return $this->actionResponse($request, "Update queued for {$token->name} — it re-pulls the latest binary and restarts.", commandId: $command->id);
     }
@@ -1562,6 +1568,48 @@ class AgentFleetController extends Controller
         }
 
         return back()->with($success ? 'success' : 'error', $message);
+    }
+
+    /**
+     * Agents up to 1.7.38 cannot self-update: their updater waits for the swap
+     * helper while still holding the exe open, so it always acks a failure.
+     * Those devices get a script command that downloads the current build and
+     * lets a detached helper replace the exe after the command is acknowledged.
+     */
+    private function queueUpdate(AgentApiToken $token): AgentCommand
+    {
+        $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+        $current = AgentRelease::current();
+
+        // Only bootstrap when the server actually has the fixed build to offer.
+        // On older test/staging releases the normal update path still applies.
+        if ($current
+            && version_compare(AgentRelease::normalize($current->version), '1.7.40', '>=')
+            && $version !== '0'
+            && version_compare($version, '1.7.40', '<')) {
+            return $this->enqueue($token->id, 'script', $this->bootstrapPayload());
+        }
+
+        return $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
+    }
+
+    private function bootstrapPayload(): array
+    {
+        $url = URL::route('agent.download.latest');
+        $body = str_replace('__TRACKER_SERVER_URL__', $url, ScriptPresets::AGENT_BOOTSTRAP);
+
+        return [
+            'script_name' => 'tracker-agent-bootstrap.ps1',
+            'script_type' => 'powershell',
+            'script_body' => $body,
+            'working_directory' => 'C:\\Temp\\Scripts',
+            'run_as' => 'current-user',
+            'timeout_seconds' => 900,
+            'sha256' => hash('sha256', $body),
+            'trigger' => 'once',
+            'notes' => 'agent-bootstrap',
+            'created_by' => auth()->user()?->name ?? 'system',
+        ];
     }
 
     private function enqueue(?int $tokenId, string $command, array $payload = []): AgentCommand
