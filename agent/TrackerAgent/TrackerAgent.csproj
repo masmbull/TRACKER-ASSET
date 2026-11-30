@@ -23,7 +23,10 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.40</Version><!-- 1.7.40: swap runner no longer deadlocks against the running exe;
+          <Version>1.7.41</Version><!-- 1.7.41: installer no longer dies on a denied Global\ setup mutex;
+               tray retries the single-instance guard after an update so the icon
+               does not disappear while the old process is still releasing it.
+               1.7.40: swap runner no longer deadlocks against the running exe;
                hidden PowerShell for script commands; downloads carry the real
                failure reason in the fleet dialog.
                1.7.39: update progress now advances without Content-Length and

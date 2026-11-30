@@ -85,10 +85,20 @@ public partial class InstallerWindow : Window
         // "TRACKER-ASSET Setup" windows and could not tell which was real. The
         // second instance now says so and closes instead of racing.
         //
-        // Global, not Local: an elevated re-launch runs in the same session but a
-        // per-session mutex would not cover an installer started by another
-        // account on the same machine.
-        _installerMutex = new Mutex(true, @"Global\MITO.TRACKER-ASSET.Setup", out var ownsMutex);
+        // Prefer the global guard, but a normal (non-elevated) process cannot
+        // create a Global\ mutex - Windows requires SeCreateGlobalPrivilege and
+        // throws UnauthorizedAccessException. That made a manual install show a
+        // "TrackerAgent gagal memulai: Access to the path ... is denied" dialog.
+        // Fall back to a per-session mutex so the wizard still starts.
+        var ownsMutex = false;
+        try
+        {
+            _installerMutex = new Mutex(true, @"Global\MITO.TRACKER-ASSET.Setup", out ownsMutex);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _installerMutex = new Mutex(true, @"Local\MITO.TRACKER-ASSET.Setup", out ownsMutex);
+        }
 
         if (!ownsMutex)
         {
