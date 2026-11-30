@@ -17,7 +17,10 @@ public partial class StatusWindow : Window
     {
         InitializeComponent();
 
-        ServerText.Text = serverUrl;
+        // The full URL belongs in the tooltip; showing it in the card wraps into
+        // an unreadable two-line block and hides the fact that this is a host.
+        ServerText.Text = ServerHost(serverUrl);
+        ServerText.ToolTip = serverUrl;
 
         if (DateTime.TryParse(installedAt, out var installed))
         {
@@ -30,6 +33,7 @@ public partial class StatusWindow : Window
             .GetName().Version?.ToString(3) ?? "—";
         RoleText.Text = "Pengguna";
         IpText.Text = LocalIpAddress();
+        PublicIpText.Text = "Memeriksa…";
 
         // The public IP needs a round trip to a third party, so it is fetched
         // after the window is already on screen and patched in when it answers.
@@ -37,6 +41,16 @@ public partial class StatusWindow : Window
         // to report status - and it is the one field here that can fail, since it
         // depends on the machine being allowed to reach the internet at all.
         _ = LoadPublicIpAsync();
+    }
+
+    private static string ServerHost(string serverUrl)
+    {
+        if (Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri) && ! string.IsNullOrWhiteSpace(uri.Host))
+        {
+            return uri.Host;
+        }
+
+        return string.IsNullOrWhiteSpace(serverUrl) ? "—" : serverUrl;
     }
 
     /// <summary>
@@ -49,29 +63,41 @@ public partial class StatusWindow : Window
     /// </summary>
     private async Task LoadPublicIpAsync()
     {
-        string result;
-
-        try
+        // Plain-text reflectors, IPv4 first: api.ipify.org can answer over IPv6,
+        // which produced a long hex string that read like a loading artefact.
+        var endpoints = new[]
         {
-            // Plain-text reflectors: the response body is the IP and nothing else,
-            // so there is no JSON to parse and no key that can be renamed under us.
-            var text = await Http.GetStringAsync("https://api.ipify.org").ConfigureAwait(true);
-            result = text.Trim();
-        }
-        catch
+            "https://ipv4.icanhazip.com",
+            "https://api.ipify.org",
+            "https://ifconfig.me/ip",
+        };
+
+        string? result = null;
+
+        foreach (var endpoint in endpoints)
         {
             try
             {
-                var text = await Http.GetStringAsync("https://ifconfig.me/ip").ConfigureAwait(true);
-                result = text.Trim();
+                var text = (await Http.GetStringAsync(endpoint).ConfigureAwait(true)).Trim();
+
+                if (!IPAddress.TryParse(text, out var address))
+                {
+                    continue;
+                }
+
+                result = address.AddressFamily == AddressFamily.InterNetwork
+                    ? text
+                    : $"{text} (IPv6)";
+                break;
             }
             catch
             {
-                result = "unavailable";
+                // The next reflector may still be reachable.
             }
         }
 
-        PublicIpText.Text = result;
+        PublicIpText.Text = result ?? "Tidak tersedia";
+        PublicIpText.ToolTip = PublicIpText.Text;
     }
 
     /// <summary>
