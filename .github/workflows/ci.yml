@@ -17,19 +17,13 @@ concurrency:
 
 jobs:
   tests:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     name: PHPUnit (sqlite)
     timeout-minutes: 20
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Configure passwordless sudo
-        run: |
-          if ! sudo -n true 2>/dev/null; then
-            echo "$(whoami) ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/github-runner
-          fi
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -64,7 +58,7 @@ jobs:
         run: php artisan test
 
   tests-postgres:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     name: PHPUnit (postgres)
     timeout-minutes: 20
 
@@ -139,7 +133,7 @@ jobs:
         run: php artisan test
 
   windows-agent:
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     name: Windows Agent (build + checks)
     timeout-minutes: 20
 
@@ -159,7 +153,7 @@ jobs:
         run: dotnet build agent/TrackerAgent/TrackerAgent.csproj --configuration Release --no-restore
 
   sensitive-data:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     name: Sensitive data guards
     timeout-minutes: 10
     permissions:
@@ -190,7 +184,7 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
   pint:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     name: Code style (Pint)
     timeout-minutes: 10
 
@@ -226,7 +220,7 @@ jobs:
   # none of that is visible from a green PHPUnit run. Checked here so it fails on
   # the pull request instead of on the server, which is where it failed before.
   deploy-config:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     name: Deploy configuration
     timeout-minutes: 5
 
@@ -253,7 +247,7 @@ jobs:
   # commit hash. What this job publishes is the proof that this commit builds,
   # tagged by the commit that makes it a known quantity.
   image:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     name: Docker image (GHCR)
     timeout-minutes: 30
     needs: [tests, tests-postgres, windows-agent, sensitive-data, pint, deploy-config]
