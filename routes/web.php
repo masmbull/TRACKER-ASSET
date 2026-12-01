@@ -51,6 +51,51 @@ Route::get('/agent/{token}/download', [AgentTokenController::class, 'download'])
 Route::get('/agent/releases/{release}/download', [AgentReleaseController::class, 'download'])
     ->name('agent.releases.download');
 
+// Public template preview download (for PDF.js viewer) - outside auth middleware
+// These are sample previews with fake data, no sensitive information exposed.
+Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
+    abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+
+    $asset = Asset::factory()->make([
+        'asset_id' => 'LAPTOP-0001',
+        'brand' => 'Lenovo',
+        'model' => 'ThinkPad X1 Carbon Gen 11',
+        'serial_number' => 'PF123456',
+        'hostname' => 'LAPTOP-0001',
+        'processor' => 'Intel Core i7-1365U',
+        'ram' => '16 GB',
+        'storage' => '512 GB SSD',
+        'os_version' => 'Windows 11 Pro 23H2',
+    ]);
+    $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
+    $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
+    $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
+    $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
+    $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
+    $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+
+    $payload = $service->buildPayload($asset, $template->document_type, [
+        'document_date' => now()->toDateString(),
+        'handover_date' => now()->toDateString(),
+        'received_date' => now()->toDateString(),
+        'purpose' => 'Peminjaman untuk keperluan proyek IT',
+        'signatory_menyerahkan' => 'Ahmad IT',
+        'signatory_menerima' => 'Budi Santoso',
+        'signatory_mengetahui' => 'Manager IT',
+        'signatory_it' => 'Ahmad IT',
+        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+        'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
+        'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
+    ], null);
+
+    $pdf = $service->renderPdf($template->document_type, $payload, 'PREVIEW-'.$template->document_type.'-001', null);
+
+    return response($pdf, 200, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'inline; filename="preview-'.$template->document_type.'.pdf"',
+    ]);
+})->name('templates.preview.download');
+
 // The page an asset QR opens when scanned (PRD §41). Outside auth on purpose:
 // the code is stuck on a machine and is scanned by whoever is holding it - an
 // auditor, a new hire, a courier - who has no account on this system. The
@@ -369,50 +414,6 @@ Route::middleware('auth')->group(function () {
             'download_url' => route('templates.preview.download', $template),
         ]);
     })->name('templates.preview.data');
-
-    // Template preview download
-    Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
-        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
-
-        $asset = Asset::factory()->make([
-            'asset_id' => 'LAPTOP-0001',
-            'brand' => 'Lenovo',
-            'model' => 'ThinkPad X1 Carbon Gen 11',
-            'serial_number' => 'PF123456',
-            'hostname' => 'LAPTOP-0001',
-            'processor' => 'Intel Core i7-1365U',
-            'ram' => '16 GB',
-            'storage' => '512 GB SSD',
-            'os_version' => 'Windows 11 Pro 23H2',
-        ]);
-        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
-        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
-        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
-        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
-        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
-
-        $payload = $service->buildPayload($asset, $template->document_type, [
-            'document_date' => now()->toDateString(),
-            'handover_date' => now()->toDateString(),
-            'received_date' => now()->toDateString(),
-            'purpose' => 'Peminjaman untuk keperluan proyek IT',
-            'signatory_menyerahkan' => 'Ahmad IT',
-            'signatory_menerima' => 'Budi Santoso',
-            'signatory_mengetahui' => 'Manager IT',
-            'signatory_it' => 'Ahmad IT',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
-            'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
-            'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
-        ], null);
-
-        $pdf = $service->renderPdf($template->document_type, $payload, 'PREVIEW-'.$template->document_type.'-001', null);
-
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="preview-'.$template->document_type.'.pdf"',
-        ]);
-    })->name('templates.preview.download');
 
     Route::post('/assets/{asset}/attachments', [AttachmentController::class, 'store'])->name('assets.attachments.store');
     Route::get('/assets/{asset}/attachments/{attachment}', [AttachmentController::class, 'download'])->name('assets.attachments.download');
