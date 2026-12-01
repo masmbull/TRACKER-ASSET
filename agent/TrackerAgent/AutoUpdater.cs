@@ -131,63 +131,102 @@ public static class AutoUpdater
                 : $"{serverUrl.TrimEnd('/')}/agent/download";
             Console.WriteLine($"[*] Downloading latest agent from: {downloadUrl}");
 
-            using (var req = new HttpRequestMessage(HttpMethod.Get, downloadUrl))
+            // A 160 MB transfer over a tunnel can end early ("response ended
+            // prematurely"). Resume with Range requests instead of throwing the
+            // whole download away; the server advertises Accept-Ranges.
+            long expectedTotal = 0;
+            var complete = false;
+            var lastReport = 0;
+            var lastReportAt = DateTime.UtcNow;
+
+            for (var attempt = 1; attempt <= 12 && !complete; attempt++)
             {
-                if (!string.IsNullOrWhiteSpace(token))
+                var offset = File.Exists(tempNewExe) ? new FileInfo(tempNewExe).Length : 0;
+
+                try
                 {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                }
-
-                using var resp = Http.Send(req, HttpCompletionOption.ResponseHeadersRead);
-                if (!resp.IsSuccessStatusCode)
-                {
-                    LastError = $"Download HTTP {(int) resp.StatusCode} {resp.ReasonPhrase}.";
-                    Console.Error.WriteLine($"[X] {LastError}");
-                    return false;
-                }
-
-                using var stream = resp.Content.ReadAsStream();
-                using var fs = new FileStream(tempNewExe, FileMode.Create, FileAccess.Write, FileShare.None);
-
-                // Chunked copy so the bar moves and, more importantly, so the
-                // command keeps a fresh updated_at while the 160 MB downloads. A
-                // single CopyTo reported nothing for the whole transfer, and the
-                // server's stall detector then declared a slow-but-healthy download
-                // dead after its grace window.
-                var total = resp.Content.Headers.ContentLength ?? 0;
-                var buffer = new byte[81920];
-                long copied = 0;
-                var lastReport = 0;
-                var lastReportAt = DateTime.UtcNow;
-
-                int read;
-                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    fs.Write(buffer, 0, read);
-                    copied += read;
-
-                    if (onProgress != null)
+                    using var req = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
+                    if (!string.IsNullOrWhiteSpace(token))
                     {
-                        // 5%..85% spans the transfer. When the server streams
-                        // without Content-Length (Laravel streamDownload), fall
-                        // back to a byte-based estimate and a time heartbeat so
-                        // the bar and the command's updated_at keep moving.
-                        var pct = total > 0
-                            ? 5 + (int)(copied * 80 / total)
-                            : 5 + (int)Math.Min(80, copied / (2L * 1024 * 1024));
+                        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    }
+                    if (offset > 0)
+                    {
+                        req.Headers.Range = new RangeHeaderValue(offset, null);
+                    }
+
+                    using var resp = Http.Send(req, HttpCompletionOption.ResponseHeadersRead);
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        LastError = $"Download HTTP {(int) resp.StatusCode} {resp.ReasonPhrase}.";
+                        Console.Error.WriteLine($"[X] {LastError}");
+                        return false;
+                    }
+
+                    var isPartial = resp.StatusCode == System.Net.HttpStatusCode.PartialContent;
+                    var partLength = resp.Content.Headers.ContentLength ?? 0;
+                    if (expectedTotal == 0)
+                    {
+                        expectedTotal = isPartial && resp.Content.Headers.ContentRange?.Length.HasValue == true
+                            ? resp.Content.Headers.ContentRange.Length.Value
+                            : offset + partLength;
+                    }
+
+                    using var stream = resp.Content.ReadAsStream();
+                    using var fs = new FileStream(tempNewExe, offset > 0 ? FileMode.Append : FileMode.Create,
+                        FileAccess.Write, FileShare.None);
+
+                    var buffer = new byte[81920];
+                    long copied = 0;
+                    int read;
+
+                    while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        fs.Write(buffer, 0, read);
+                        copied += read;
+
+                        if (onProgress == null)
+                        {
+                            continue;
+                        }
+
+                        var downloaded = offset + copied;
+                        var pct = expectedTotal > 0
+                            ? 5 + (int) (downloaded * 80 / expectedTotal)
+                            : 5 + (int) Math.Min(80, downloaded / (2L * 1024 * 1024));
                         var now = DateTime.UtcNow;
                         if (pct >= lastReport + 5 || now - lastReportAt > TimeSpan.FromSeconds(10))
                         {
                             lastReport = Math.Max(lastReport, pct);
                             lastReportAt = now;
-                            // Clean stage: the server's progressLabel() adds the
-                            // percentage itself. Including it here produced
-                            // "…(15%) (15%) · 20s" in the dialog.
-                            var detail = total > 0 ? null : $" ({copied / 1024 / 1024} MB)";
+                            var detail = expectedTotal > 0 ? null : $" ({downloaded / 1024 / 1024} MB)";
                             onProgress(pct, "Downloading the new version…" + detail);
                         }
                     }
+
+                    fs.Flush();
+                    var onDisk = new FileInfo(tempNewExe).Length;
+                    complete = expectedTotal == 0 || onDisk >= expectedTotal;
+
+                    if (!complete)
+                    {
+                        Console.Error.WriteLine($"[!] Transfer ended at {onDisk}/{expectedTotal} bytes; resuming ({attempt}/{12}).");
+                        Thread.Sleep(1000);
+                    }
                 }
+                catch (Exception ex)
+                {
+                    var onDisk = File.Exists(tempNewExe) ? new FileInfo(tempNewExe).Length : 0;
+                    Console.Error.WriteLine($"[!] Download interrupted at {onDisk} bytes ({ex.Message}); resuming ({attempt}/{12}).");
+                    Thread.Sleep(1500);
+                }
+            }
+
+            if (!complete)
+            {
+                LastError = "Download did not complete after 12 attempts.";
+                Console.Error.WriteLine($"[X] {LastError}");
+                return false;
             }
 
             var fi = new FileInfo(tempNewExe);
