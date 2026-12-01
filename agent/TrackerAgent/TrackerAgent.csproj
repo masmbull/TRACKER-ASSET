@@ -23,7 +23,9 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.42</Version><!-- 1.7.42: status window shows the red MITO mark, host-only server,
+          <Version>1.7.43</Version><!-- 1.7.43: status window rebuilt with a red-accent header,
+               solid red logo tile, roomier cards, clearer badges and typography.
+               1.7.42: status window shows the red MITO mark, host-only server,
                clear IPv4 public address and loading state.
                1.7.41: installer no longer dies on a denied Global\ setup mutex;
                tray retries the single-instance guard after an update so the icon
