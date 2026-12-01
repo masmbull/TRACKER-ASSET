@@ -28,6 +28,7 @@ use App\Models\AssetCategory;
 use App\Models\AssetStatus;
 use App\Models\Company;
 use App\Models\Location;
+use App\Models\Template;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
 use Illuminate\Support\Facades\Route;
@@ -249,6 +250,169 @@ Route::middleware('auth')->group(function () {
 
         return view('documents.template-preview', compact('document', 'type'));
     })->name('documents.template-preview.view');
+
+    // Template preview by ID (from templates table) with PDF.js viewer
+    Route::get('/templates/{template}/preview', function (Template $template, DocumentGenerationService $service) {
+        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+
+        $asset = Asset::factory()->make([
+            'asset_id' => 'LAPTOP-0001',
+            'brand' => 'Lenovo',
+            'model' => 'ThinkPad X1 Carbon Gen 11',
+            'serial_number' => 'PF123456',
+            'hostname' => 'LAPTOP-0001',
+            'processor' => 'Intel Core i7-1365U',
+            'ram' => '16 GB',
+            'storage' => '512 GB SSD',
+            'os_version' => 'Windows 11 Pro 23H2',
+        ]);
+        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
+        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
+        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
+        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
+        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
+        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+
+        $payload = $service->buildPayload($asset, $template->document_type, [
+            'document_date' => now()->toDateString(),
+            'handover_date' => now()->toDateString(),
+            'received_date' => now()->toDateString(),
+            'purpose' => 'Peminjaman untuk keperluan proyek IT',
+            'signatory_menyerahkan' => 'Ahmad IT',
+            'signatory_menerima' => 'Budi Santoso',
+            'signatory_mengetahui' => 'Manager IT',
+            'signatory_it' => 'Ahmad IT',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
+            'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
+        ], null);
+
+        $pdf = $service->renderPdf($template->document_type, $payload, 'PREVIEW-'.$template->document_type.'-001', null);
+
+        $path = 'documents/previews/preview-template-'.$template->id.'-'.time().'.pdf';
+        Storage::disk('local')->put($path, $pdf);
+
+        $document = new class($template, $path, $asset)
+        {
+            public $title;
+
+            public $document_number;
+
+            public $document_type;
+
+            public $file_path;
+
+            public $asset;
+
+            public $generated_date;
+
+            public function __construct($template, string $path, $asset)
+            {
+                $this->title = "Pratinjau Template: {$template->name}";
+                $this->document_number = 'PREVIEW-'.$template->document_type.'-001';
+                $this->document_type = $template->document_type;
+                $this->file_path = $path;
+                $this->asset = $asset;
+                $this->generated_date = now();
+            }
+        };
+
+        return view('documents.template-preview', compact('document'));
+    })->name('templates.preview');
+
+    // Template preview data endpoint (for document-preview component)
+    Route::get('/templates/{template}/preview/data', function (Template $template, DocumentGenerationService $service) {
+        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+
+        $asset = Asset::factory()->make([
+            'asset_id' => 'LAPTOP-0001',
+            'brand' => 'Lenovo',
+            'model' => 'ThinkPad X1 Carbon Gen 11',
+            'serial_number' => 'PF123456',
+            'hostname' => 'LAPTOP-0001',
+            'processor' => 'Intel Core i7-1365U',
+            'ram' => '16 GB',
+            'storage' => '512 GB SSD',
+            'os_version' => 'Windows 11 Pro 23H2',
+        ]);
+        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
+        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
+        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
+        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
+        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
+        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+
+        $payload = $service->buildPayload($asset, $template->document_type, [
+            'document_date' => now()->toDateString(),
+            'handover_date' => now()->toDateString(),
+            'received_date' => now()->toDateString(),
+            'purpose' => 'Peminjaman untuk keperluan proyek IT',
+            'signatory_menyerahkan' => 'Ahmad IT',
+            'signatory_menerima' => 'Budi Santoso',
+            'signatory_mengetahui' => 'Manager IT',
+            'signatory_it' => 'Ahmad IT',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
+            'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
+        ], null);
+
+        $pdf = $service->renderPdf($template->document_type, $payload, 'PREVIEW-'.$template->document_type.'-001', null);
+
+        $path = 'documents/previews/preview-template-'.$template->id.'-'.time().'.pdf';
+        Storage::disk('local')->put($path, $pdf);
+
+        return response()->json([
+            'title' => "Pratinjau Template: {$template->name}",
+            'document_number' => 'PREVIEW-'.$template->document_type.'-001',
+            'pages' => 0,
+            'file_url' => route('templates.preview.download', $template).'?inline=1',
+            'download_url' => route('templates.preview.download', $template),
+        ]);
+    })->name('templates.preview.data');
+
+    // Template preview download
+    Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
+        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+
+        $asset = Asset::factory()->make([
+            'asset_id' => 'LAPTOP-0001',
+            'brand' => 'Lenovo',
+            'model' => 'ThinkPad X1 Carbon Gen 11',
+            'serial_number' => 'PF123456',
+            'hostname' => 'LAPTOP-0001',
+            'processor' => 'Intel Core i7-1365U',
+            'ram' => '16 GB',
+            'storage' => '512 GB SSD',
+            'os_version' => 'Windows 11 Pro 23H2',
+        ]);
+        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
+        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
+        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
+        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
+        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
+        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+
+        $payload = $service->buildPayload($asset, $template->document_type, [
+            'document_date' => now()->toDateString(),
+            'handover_date' => now()->toDateString(),
+            'received_date' => now()->toDateString(),
+            'purpose' => 'Peminjaman untuk keperluan proyek IT',
+            'signatory_menyerahkan' => 'Ahmad IT',
+            'signatory_menerima' => 'Budi Santoso',
+            'signatory_mengetahui' => 'Manager IT',
+            'signatory_it' => 'Ahmad IT',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
+            'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
+        ], null);
+
+        $pdf = $service->renderPdf($template->document_type, $payload, 'PREVIEW-'.$template->document_type.'-001', null);
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="preview-'.$template->document_type.'.pdf"',
+        ]);
+    })->name('templates.preview.download');
 
     Route::post('/assets/{asset}/attachments', [AttachmentController::class, 'store'])->name('assets.attachments.store');
     Route::get('/assets/{asset}/attachments/{attachment}', [AttachmentController::class, 'download'])->name('assets.attachments.download');

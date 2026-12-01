@@ -35,7 +35,9 @@
                             </button>
                         </td>
                         <td class="py-3 px-4">
-                            <button type="button" @click="$dispatch('open-modal', 'preview-template-{{ $template->id }}')" class="mr-3 text-theme-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white">Preview</button>
+                            <x-document-preview :document="\App\Models\Document::makePreview($template)" :auto-open="false" class="mr-3">
+                                <button type="button" class="text-theme-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white">Preview</button>
+                            </x-document-preview>
                             @if($template->is_active)
                                 <button type="button" @click="$dispatch('open-modal', 'use-template-{{ $template->id }}')" class="text-theme-sm font-medium text-brand-600 hover:text-brand-700">Use template</button>
                             @endif
@@ -51,8 +53,34 @@
 </x-card>
 
 @foreach($templates as $template)
-    <x-modal id="preview-template-{{ $template->id }}" :title="$template->name" maxWidth="5xl">
-        @include('templates._preview', ['template' => $template])
+    <x-modal id="toggle-template-{{ $template->id }}" title="Toggle template status" maxWidth="md">
+        <div class="space-y-4">
+            <p class="text-theme-sm text-gray-600 dark:text-gray-300">
+                Set template <span class="font-semibold text-gray-800 dark:text-white">{{ $template->name }}</span> to <span class="font-semibold">{{ $template->is_active ? 'Inactive' : 'Active' }}</span>?
+            </p>
+
+            <form method="POST" action="/templates/{{ $template->id }}/toggle" class="space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" @click="$dispatch('close-modal', 'toggle-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="submit" variant="primary">Confirm</x-button>
+                </div>
+            </form>
+        </div>
+    </x-modal>
+
+    <x-modal id="delete-template-{{ $template->id }}" title="Delete template" maxWidth="md">
+        <div class="space-y-4">
+            <p class="text-theme-sm text-gray-600 dark:text-gray-300">Permanently delete <strong>{{ $template->name }}</strong>? This cannot be undone.</p>
+            <form method="POST" action="/templates/{{ $template->id }}" class="flex justify-end gap-3 pt-2" data-modal-action data-close-modal="delete-template-{{ $template->id }}">
+                @csrf
+                @method('DELETE')
+                <button type="button" @click="$dispatch('close-modal', 'delete-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                <x-button type="submit" variant="danger">Delete</x-button>
+            </form>
+        </div>
     </x-modal>
 
     @if($template->is_active)
@@ -83,50 +111,5 @@
             </div>
         </x-modal>
     @endif
-
-    <x-modal id="toggle-template-{{ $template->id }}" title="Toggle template status" maxWidth="md">
-        <div class="space-y-4">
-            <p class="text-theme-sm text-gray-600 dark:text-gray-300">
-                Set template <span class="font-semibold text-gray-800 dark:text-white">{{ $template->name }}</span> to <span class="font-semibold">{{ $template->is_active ? 'Inactive' : 'Active' }}</span>?
-            </p>
-
-            <form method="POST" action="/templates/{{ $template->id }}/toggle" class="space-y-4">
-                @csrf
-                @method('PUT')
-
-                <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'toggle-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                    <x-button type="submit" variant="primary">Confirm</x-button>
-                </div>
-            </form>
-        </div>
-    </x-modal>
-
-    <x-modal id="delete-template-{{ $template->id }}" title="Delete template" maxWidth="md">
-        <div class="space-y-4">
-            <p class="text-theme-sm text-gray-600 dark:text-gray-300">
-                Delete the template <span class="font-semibold text-gray-800 dark:text-white">{{ $template->name }}</span>? This cannot be undone.
-            </p>
-
-            <form method="POST" action="/templates/{{ $template->id }}" class="space-y-4">
-                @csrf
-                @method('DELETE')
-
-                <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'delete-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                    <x-button type="submit" variant="danger">Delete</x-button>
-                </div>
-            </form>
-        </div>
-    </x-modal>
 @endforeach
-<script>
-    document.querySelectorAll('form[data-template-launch]').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            const assetId = form.querySelector('[data-asset-select]')?.value;
-            if (!assetId) { event.preventDefault(); return; }
-            form.action = `/assets/${encodeURIComponent(assetId)}/documents/generate`;
-        });
-    });
-</script>
 @endsection

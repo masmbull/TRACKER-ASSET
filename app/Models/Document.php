@@ -43,4 +43,38 @@ class Document extends Model
     {
         return $this->belongsTo(User::class, 'generated_by');
     }
+
+    /**
+     * Create a preview document object for a template.
+     *
+     * Used by the document-preview component to render a template preview
+     * without persisting to the database.
+     */
+    public static function makePreview(DocumentTemplate $template): object
+    {
+        return new class($template)
+        {
+            public $title;
+
+            public $document_number;
+
+            public $document_type;
+
+            public $file_path;
+
+            public $asset;
+
+            public $generated_date;
+
+            public function __construct($template)
+            {
+                $this->title = "Pratinjau Template: {$template->name}";
+                $this->document_number = 'PREVIEW-'.$template->document_type.'-001';
+                $this->document_type = $template->document_type;
+                $this->file_path = route('templates.preview.data', $template);
+                $this->asset = null;
+                $this->generated_date = now();
+            }
+        };
+    }
 }
