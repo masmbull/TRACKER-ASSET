@@ -17,7 +17,15 @@
 --}}
 
 @php
-    $modalId = 'document-preview-' . $document->getKey();
+    // Support both Document models and template preview objects
+    $isModel = method_exists($document, 'getKey');
+    $modalId = 'document-preview-' . ($isModel ? $document->getKey() : $document->document_type . '-' . $document->document_number);
+    $previewDataRoute = $isModel
+        ? route('documents.preview.data', $document)
+        : route('templates.preview.data', ['template' => $document->template_id ?? $document->id]);
+    $downloadRoute = $isModel
+        ? route('documents.download', $document)
+        : route('templates.preview.download', ['template' => $document->template_id ?? $document->id]);
 @endphp
 
 {{-- A span, not a button: callers pass a button/x-button as the trigger, and a
@@ -30,7 +38,7 @@
 </span>
 
 <dialog id="{{ $modalId }}" class="document-dialog w-full max-w-5xl"
-        data-pdf-src="{{ route('documents.preview.data', $document) }}"
+        data-pdf-src="{{ $previewDataRoute }}"
         data-pdf-auto="{{ $autoOpen ? '1' : '0' }}">
     <div class="flex h-[92vh] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-2xl dark:border-gray-700 dark:bg-gray-900">
         <header class="flex shrink-0 items-start justify-between gap-4 border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
@@ -43,7 +51,7 @@
             </div>
 
             <div class="flex shrink-0 items-center gap-1.5">
-                <a href="{{ route('documents.download', $document) }}"
+                <a href="{{ $downloadRoute }}"
                    class="inline-flex items-center gap-1.5 rounded-lg bg-success-500 px-3 py-2 text-theme-xs font-semibold text-white shadow-theme-xs transition hover:-translate-y-0.5 hover:bg-success-600 hover:shadow-theme-md">
                     <x-icon name="download" class="h-4 w-4" /> Download
                 </a>
