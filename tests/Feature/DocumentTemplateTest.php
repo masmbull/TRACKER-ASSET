@@ -85,7 +85,7 @@ class DocumentTemplateTest extends TestCase
             ->assertSee('BAST Pakem')
             ->assertSee('Use template')
             ->assertSee('Preview')
-            ->assertSee('preview-template-', false)
+            ->assertSee('data-pdf-open', false)
             ->assertSee('Create document from template')
             ->assertSee($this->asset->asset_id);
     }
