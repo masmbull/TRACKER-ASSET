@@ -95,7 +95,7 @@
                 <td>
                     {{ $answer === 'ada' ? 'Ada' : ($answer === 'tidak' ? 'Tidak Ada' : '-') }}
                     @if($answer === 'ada' && filled($kelengkapanDetail[$item] ?? null))
-                        <span class="detail">— {{ $kelengkapanDetail[$item] }}</span>
+                        <span class="detail">- {{ $kelengkapanDetail[$item] }}</span>
                     @endif
                 </td>
             @endforeach
