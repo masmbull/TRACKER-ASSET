@@ -370,7 +370,9 @@ Route::middleware('auth')->group(function () {
             'title' => "Pratinjau Template: {$template->name}",
             'document_number' => 'PREVIEW-'.$template->document_type.'-001',
             'pages' => 0,
-            'file_url' => route('templates.preview.download', $template).'?inline=1',
+            // Unique per request: a stable URL makes the browser reuse a cached
+            // PDF even after a template or the document design has changed.
+            'file_url' => route('templates.preview.download', $template).'?inline=1&v='.time(),
             'download_url' => route('templates.preview.download', $template),
         ]);
     })->name('templates.preview.data');
