@@ -159,7 +159,7 @@
             @else
                 <div class="sign-cell-dashed"></div>
             @endif
-            <div class="sign-cell-name">{{ $blank($sign['menerima'] ?? null) }}</div>
+            <div class="sign-cell-name">{{ $blank($sign['menerima'] ?? $receiver['name'] ?? null) }}</div>
             <div class="sign-cell-date">{{ $blank($sign['menerima_date'] ?? null) }}</div>
         </td>
         {{-- Penyerah / Menyerahkan --}}
@@ -170,7 +170,7 @@
             @else
                 <div class="sign-cell-dashed"></div>
             @endif
-            <div class="sign-cell-name">{{ $blank($sign['menyerahkan'] ?? $sign['it'] ?? null) }}</div>
+            <div class="sign-cell-name">{{ $blank($sign['menyerahkan'] ?? $sign['it'] ?? $sender['name'] ?? null) }}</div>
             <div class="sign-cell-date">{{ $blank($sign['menyerahkan_date'] ?? $sign['it_date'] ?? null) }}</div>
         </td>
         {{-- Mengetahui --}}

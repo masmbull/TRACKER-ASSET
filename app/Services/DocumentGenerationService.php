@@ -171,6 +171,14 @@ class DocumentGenerationService
                 $signatories["{$role}_date"] = $this->longDate($input["signatory_{$role}_date"]);
             }
         }
+        // Auto-fill signatories from party data if not explicitly provided
+        if (empty($signatories['menyerahkan']) && filled($parties['sender']['name'] ?? null)) {
+            $signatories['menyerahkan'] = $parties['sender']['name'];
+        }
+        if (empty($signatories['menerima']) && filled($parties['receiver']['name'] ?? null)) {
+            $signatories['menerima'] = $parties['receiver']['name'];
+        }
+        // 'it' role falls back to 'menyerahkan' in the view
         $payload['signatories'] = $signatories;
 
         $handover = (array) ($payload['handover'] ?? []);

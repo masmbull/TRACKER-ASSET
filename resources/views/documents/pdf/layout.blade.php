@@ -27,54 +27,54 @@
        Improved hierarchy and spacing for a clean official look. */
     .letterhead {
         width: 100%; border-collapse: collapse;
-        border-top: 3px solid #b91c1c;
+        border-top: 3px solid #7f1d1d;
         border-bottom: 2px solid #b91c1c;
-        padding: 8px 0 10px;
-        margin-bottom: 10px;
-        background: linear-gradient(180deg, #fef2f2 0%, #fff 100%);
+        padding: 10px 0 12px;
+        margin-bottom: 12px;
+        background: #fafafa;
     }
     .letterhead td { border: 0; padding: 0; vertical-align: middle; }
-    .logo-cell { width: 68px; padding: 6px 8px; background: #b91c1c; text-align: center; }
-    .logo-cell img { width: 52px; height: auto; display: block; margin: 0 auto; }
-    .entities { padding-left: 12px; }
+    .logo-cell { width: 72px; padding: 8px 10px; background: #7f1d1d; text-align: center; }
+    .logo-cell img { width: 56px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2)); }
+    .entities { padding-left: 14px; }
     .entities .company-name {
-        font-size: 10.5px; font-weight: 800; color: #111827;
-        text-transform: uppercase; letter-spacing: .02em; line-height: 1.25;
-        margin-bottom: 2px;
+        font-size: 11px; font-weight: 800; color: #111827;
+        text-transform: uppercase; letter-spacing: .02em; line-height: 1.3;
+        margin-bottom: 3px;
     }
-    .entities .company-name::before { content: "■ "; color: #b91c1c; font-size: 9px; }
+    .entities .company-name::before { content: "[*] "; color: #7f1d1d; font-size: 9px; }
     .entities .legal {
-        font-size: 7.8px; font-weight: 600; line-height: 1.35; color: #475569;
+        font-size: 8px; font-weight: 600; line-height: 1.4; color: #374151;
     }
-    .entities .legal::before { content: "▸ "; color: #b91c1c; font-weight: 800; }
+    .entities .legal::before { content: ">> "; color: #b91c1c; font-weight: 800; }
     .entities .tagline {
-        margin-top: 4px; font-size: 7px; color: #94a3b8;
+        margin-top: 5px; font-size: 7.2px; color: #6b7280;
         text-transform: uppercase; letter-spacing: .08em;
     }
-    .entities .tagline::before { content: "› "; color: #b91c1c; }
-    .doc-title { text-align: right; width: 42%; padding-right: 8px; }
+    .entities .tagline::before { content: "> "; color: #b91c1c; }
+    .doc-title { text-align: right; width: 40%; padding-right: 10px; }
     .doc-title .badge {
-        display: inline-block; margin-bottom: 3px; padding: 1px 7px;
+        display: inline-block; margin-bottom: 4px; padding: 2px 8px;
         border: 1px solid #fecaca; background: #fef2f2;
-        font-size: 6.8px; font-weight: 800; color: #b91c1c;
+        font-size: 7px; font-weight: 800; color: #7f1d1d;
         text-transform: uppercase; letter-spacing: .08em;
     }
-    .doc-title .badge::before { content: "◆ "; font-size: 6px; }
+    .doc-title .badge::before { content: "[#] "; font-size: 6px; }
     .doc-title h1 {
-        margin: 0 0 4px; padding-bottom: 3px; border-bottom: 2px solid #b91c1c;
-        font-size: 11.5px; font-weight: 800; color: #111827;
+        margin: 0 0 5px; padding-bottom: 4px; border-bottom: 2px solid #b91c1c;
+        font-size: 12px; font-weight: 800; color: #111827;
         text-transform: uppercase; letter-spacing: .03em;
     }
-    .doc-title h1::before { content: "▣ "; color: #b91c1c; }
-    .doc-meta { width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0; background: #f8fafc; }
-    .doc-meta td { border: 0; padding: 1px 6px; font-size: 7.5px; line-height: 1.35; }
-    .doc-meta td.meta-label { width: 28%; color: #94a3b8; text-align: left; font-weight: 600; }
-    .doc-meta td.meta-value { color: #1e293b; text-align: right; font-weight: 700; }
+    .doc-title h1::before { content: "[=] "; color: #7f1d1d; }
+    .doc-meta { width: 100%; border-collapse: collapse; border: 1px solid #d1d5db; background: #f9fafb; }
+    .doc-meta td { border: 0; padding: 2px 8px; font-size: 7.8px; line-height: 1.4; }
+    .doc-meta td.meta-label { width: 28%; color: #6b7280; text-align: left; font-weight: 600; }
+    .doc-meta td.meta-value { color: #111827; text-align: right; font-weight: 700; }
 
     .intro {
-        font-size: 8px; color: #475569; text-align: justify;
-        border-left: 2px solid #e2e8f0; padding: 3px 0 3px 9px; margin-bottom: 8px;
-        background: #f8fafc;
+        font-size: 8.2px; color: #4b5563; text-align: justify;
+        border-left: 3px solid #b91c1c; padding: 4px 0 4px 10px; margin-bottom: 10px;
+        background: #f9fafb;
     }
 
     /* ---- Tables ---- */
@@ -148,6 +148,11 @@
     
     // Company name from asset's company or fallback
     $companyName = $document['company'] ?? 'PT. MAHAKARYA SUKSES INDONESIA';
+    
+    // Entities list - exclude the main company name to avoid duplication
+    $entities = array_values(array_filter((array) config('documents.entities', []), function($e) use ($companyName) {
+        return strcasecmp($e, $companyName) !== 0;
+    }));
 @endphp
 
 <table class="letterhead">
@@ -155,10 +160,12 @@
         <td class="logo-cell"><img src="{{ $logoUri }}" alt="{{ $companyName }}"></td>
         <td class="entities">
             <div class="company-name">{{ $companyName }}</div>
-            @foreach((array) config('documents.entities', []) as $entity)
-                <div class="legal">{{ $entity }}</div>
-            @endforeach
-            <div class="tagline">IT Asset Management &middot; Formulir Terkendali</div>
+            @if(count($entities) > 0)
+                @foreach($entities as $entity)
+                    <div class="legal">{{ $entity }}</div>
+                @endforeach
+            @endif
+            <div class="tagline">IT Asset Management | Formulir Terkendali</div>
         </td>
         <td class="doc-title">
             <span class="badge">Formulir Resmi</span>
