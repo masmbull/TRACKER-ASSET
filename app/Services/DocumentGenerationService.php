@@ -212,6 +212,7 @@ class DocumentGenerationService
         foreach ([
             ['signatory_image', 'signature_image', 'signature_image_data'],
             ['signatory_receiver_image', 'receiver_signature_image', 'receiver_signature_image_data'],
+            ['signatory_mengetahui_image', 'mengetahui_signature_image', 'mengetahui_signature_image_data'],
         ] as [$field, $pathKey, $dataKey]) {
             $image = $input[$field] ?? null;
             if (! $image instanceof UploadedFile) {

@@ -96,18 +96,18 @@
     .check-cell { width: 14%; text-align: center; font-size: 7.8px; }
 
     /* ---- Signatures ---- */
-    .sign-grid { width: 100%; border-collapse: collapse; margin-top: 5px; }
+    .sign-grid { width: 100%; border-collapse: collapse; margin-top: 8px; }
     .sign-grid th {
         border: 1px solid #94a3b8; background: #eef2f7;
         font-weight: 800; text-align: center; font-size: 8.5px;
-        text-transform: uppercase; letter-spacing: .04em; color: #1e293b; padding: 3px;
+        text-transform: uppercase; letter-spacing: .04em; color: #1e293b; padding: 4px;
     }
-    .sign-grid td { border: 1px solid #94a3b8; width: 50%; height: 65px; vertical-align: top; padding: 5px 8px; }
-    .sign-cell-role { font-size: 8px; font-weight: 700; color: #334155; margin-bottom: 2px; }
-    .sign-cell-dashed { border-bottom: 1px dashed #94a3b8; margin: 6px 0 3px; height: 1px; }
-    .sign-cell-name { font-size: 9px; font-weight: 700; text-align: center; color: #111827; margin-top: 2px; }
-    .sign-cell-date { font-size: 7.2px; color: #64748b; text-align: center; }
-    .sign-cell-image { display: block; height: 28px; max-width: 100%; margin: 2px auto; }
+    .sign-grid td { border: 1px solid #94a3b8; width: 33.33%; height: 110px; vertical-align: top; padding: 8px 10px; }
+    .sign-cell-role { font-size: 8.5px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+    .sign-cell-dashed { border-bottom: 1px dashed #94a3b8; margin: 10px 0 6px; height: 1px; }
+    .sign-cell-name { font-size: 9.5px; font-weight: 700; text-align: center; color: #111827; margin-top: 4px; }
+    .sign-cell-date { font-size: 7.5px; color: #64748b; text-align: center; }
+    .sign-cell-image { display: block; height: 42px; max-width: 100%; margin: 4px auto; }
 
     /* Footer stays on the single page. */
     .footer {

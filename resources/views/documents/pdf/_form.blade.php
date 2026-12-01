@@ -148,9 +148,10 @@
 {{-- Signatures --}}
 <table class="sign-grid">
     <tr>
-        <th colspan="2">TANDA TANGAN DAN PENERIMAAN</th>
+        <th colspan="3">TANDA TANGAN DAN PENERIMAAN</th>
     </tr>
     <tr>
+        {{-- Penerima / Menerima --}}
         <td>
             <div class="sign-cell-role">{{ $variant === 'bast' ? 'Penerima Aset (Karyawan)' : 'User / Penerima Aset' }}</div>
             @if(!empty($document['receiver_signature_image_data']))
@@ -161,6 +162,7 @@
             <div class="sign-cell-name">{{ $blank($sign['menerima'] ?? null) }}</div>
             <div class="sign-cell-date">{{ $blank($sign['menerima_date'] ?? null) }}</div>
         </td>
+        {{-- Penyerah / Menyerahkan --}}
         <td>
             <div class="sign-cell-role">{{ $variant === 'bast' ? 'Penyerah Aset (PIC IT)' : 'IT / Penyerah Aset' }}</div>
             @if(!empty($document['signature_image_data']))
@@ -168,8 +170,19 @@
             @else
                 <div class="sign-cell-dashed"></div>
             @endif
-            <div class="sign-cell-name">{{ $blank($sign['it'] ?? null) }}</div>
-            <div class="sign-cell-date">{{ $blank($sign['it_date'] ?? null) }}</div>
+            <div class="sign-cell-name">{{ $blank($sign['menyerahkan'] ?? $sign['it'] ?? null) }}</div>
+            <div class="sign-cell-date">{{ $blank($sign['menyerahkan_date'] ?? $sign['it_date'] ?? null) }}</div>
+        </td>
+        {{-- Mengetahui --}}
+        <td>
+            <div class="sign-cell-role">Mengetahui</div>
+            @if(!empty($document['mengetahui_signature_image_data']))
+                <img class="sign-cell-image" src="{{ $document['mengetahui_signature_image_data'] }}" alt="">
+            @else
+                <div class="sign-cell-dashed"></div>
+            @endif
+            <div class="sign-cell-name">{{ $blank($sign['mengetahui'] ?? null) }}</div>
+            <div class="sign-cell-date">{{ $blank($sign['mengetahui_date'] ?? null) }}</div>
         </td>
     </tr>
 </table>
