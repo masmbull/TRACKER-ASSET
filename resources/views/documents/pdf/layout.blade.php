@@ -34,10 +34,10 @@
         margin-bottom: 8px;
         background: #FFFFFF;
     }
-    .letterhead td { border: 0; padding: 0; vertical-align: top; }
-    .logo-cell { width: 78px; padding: 8px 10px; background: #DC2626; text-align: center; }
+    .letterhead td { border: 0; vertical-align: top; }
+    .letterhead td.logo-cell { width: 78px; padding: 8px 10px; background: #DC2626; text-align: center; }
     .logo-cell img { width: 58px; height: auto; display: block; margin: 0 auto; }
-    .entities { padding-left: 14px; }
+    .letterhead td.entities { padding-left: 14px; }
     .entities .company-name {
         font-size: 11.5px; font-weight: 800; color: #111827;
         text-transform: uppercase; letter-spacing: .02em; line-height: 1.25;
@@ -53,7 +53,7 @@
         margin-top: 5px; font-size: 7px; color: #9CA3AF;
         text-transform: uppercase; letter-spacing: .08em;
     }
-    .doc-title { text-align: right; width: 40%; padding-right: 10px; }
+    .letterhead td.doc-title { text-align: right; width: 40%; padding-right: 10px; }
     .doc-title .badge {
         display: inline-block; margin-bottom: 4px; padding: 2px 7px;
         border: 1px solid #FECACA; background: #FEF2F2;
@@ -72,7 +72,7 @@
 
     .intro {
         font-size: 8.2px; color: #4b5563; text-align: justify;
-        border-left: 3px solid #b91c1c; padding: 4px 0 4px 10px; margin-bottom: 10px;
+        border-left: 3px solid #DC2626; padding: 4px 0 4px 10px; margin-bottom: 10px;
         background: #f9fafb;
     }
 
@@ -89,9 +89,9 @@
     }
     table.form td.label { width: 33%; color: #475569; background: #f8fafc; font-weight: 600; }
     .pass { color: #047857; font-weight: bold; }
-    .fail { color: #b91c1c; font-weight: bold; }
+    .fail { color: #DC2626; font-weight: bold; }
     .statement { text-align: justify; line-height: 1.35; font-size: 8px; }
-    .detail { color: #b91c1c; font-size: 7.2px; font-style: italic; }
+    .detail { color: #DC2626; font-size: 7.2px; font-style: italic; }
     .check-cell { width: 14%; text-align: center; font-size: 7.8px; }
 
     /* ---- Signatures ---- */
