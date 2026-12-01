@@ -23,52 +23,51 @@
     }
 
     /* ---- Letterhead ----
-       Professional letterhead: logo, company name, legal entities, document title.
-       Improved hierarchy and spacing for a clean official look. */
+       One compact band: MITO red accent, logo tile, the legal entities in a
+       readable hierarchy, and the title with its own meta card. No unicode
+       glyphs here - DejaVu Sans in Dompdf renders some of them as "?". */
     .letterhead {
         width: 100%; border-collapse: collapse;
-        border-top: 3px solid #7f1d1d;
-        border-bottom: 2px solid #b91c1c;
-        padding: 10px 0 12px;
-        margin-bottom: 12px;
-        background: #fafafa;
+        border-top: 4px solid #DC2626;
+        border-bottom: 1px solid #E5E7EB;
+        padding: 8px 0 9px;
+        margin-bottom: 8px;
+        background: #FFFFFF;
     }
-    .letterhead td { border: 0; padding: 0; vertical-align: middle; }
-    .logo-cell { width: 72px; padding: 8px 10px; background: #7f1d1d; text-align: center; }
-    .logo-cell img { width: 56px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2)); }
+    .letterhead td { border: 0; padding: 0; vertical-align: top; }
+    .logo-cell { width: 78px; padding: 8px 10px; background: #DC2626; text-align: center; }
+    .logo-cell img { width: 58px; height: auto; display: block; margin: 0 auto; }
     .entities { padding-left: 14px; }
     .entities .company-name {
-        font-size: 11px; font-weight: 800; color: #111827;
-        text-transform: uppercase; letter-spacing: .02em; line-height: 1.3;
+        font-size: 11.5px; font-weight: 800; color: #111827;
+        text-transform: uppercase; letter-spacing: .02em; line-height: 1.25;
         margin-bottom: 3px;
     }
-    .entities .company-name::before { content: "[*] "; color: #7f1d1d; font-size: 9px; }
-    .entities .legal {
-        font-size: 8px; font-weight: 600; line-height: 1.4; color: #374151;
+    .entities .legal-group {
+        border-left: 2px solid #DC2626; padding-left: 7px; margin: 2px 0 0;
     }
-    .entities .legal::before { content: ">> "; color: #b91c1c; font-weight: 800; }
+    .entities .legal {
+        font-size: 8px; font-weight: 600; line-height: 1.45; color: #4B5563;
+    }
     .entities .tagline {
-        margin-top: 5px; font-size: 7.2px; color: #6b7280;
+        margin-top: 5px; font-size: 7px; color: #9CA3AF;
         text-transform: uppercase; letter-spacing: .08em;
     }
-    .entities .tagline::before { content: "> "; color: #b91c1c; }
     .doc-title { text-align: right; width: 40%; padding-right: 10px; }
     .doc-title .badge {
-        display: inline-block; margin-bottom: 4px; padding: 2px 8px;
-        border: 1px solid #fecaca; background: #fef2f2;
-        font-size: 7px; font-weight: 800; color: #7f1d1d;
+        display: inline-block; margin-bottom: 4px; padding: 2px 7px;
+        border: 1px solid #FECACA; background: #FEF2F2;
+        font-size: 6.8px; font-weight: 800; color: #DC2626;
         text-transform: uppercase; letter-spacing: .08em;
     }
-    .doc-title .badge::before { content: "[#] "; font-size: 6px; }
     .doc-title h1 {
-        margin: 0 0 5px; padding-bottom: 4px; border-bottom: 2px solid #b91c1c;
+        margin: 0 0 5px; padding-bottom: 4px; border-bottom: 2px solid #DC2626;
         font-size: 12px; font-weight: 800; color: #111827;
         text-transform: uppercase; letter-spacing: .03em;
     }
-    .doc-title h1::before { content: "[=] "; color: #7f1d1d; }
-    .doc-meta { width: 100%; border-collapse: collapse; border: 1px solid #d1d5db; background: #f9fafb; }
-    .doc-meta td { border: 0; padding: 2px 8px; font-size: 7.8px; line-height: 1.4; }
-    .doc-meta td.meta-label { width: 28%; color: #6b7280; text-align: left; font-weight: 600; }
+    .doc-meta { width: 100%; border-collapse: collapse; border: 1px solid #E5E7EB; background: #F9FAFB; }
+    .doc-meta td { border: 0; padding: 2px 7px; font-size: 7.6px; line-height: 1.4; }
+    .doc-meta td.meta-label { width: 28%; color: #6B7280; text-align: left; font-weight: 600; }
     .doc-meta td.meta-value { color: #111827; text-align: right; font-weight: 700; }
 
     .intro {
@@ -161,9 +160,11 @@
         <td class="entities">
             <div class="company-name">{{ $companyName }}</div>
             @if(count($entities) > 0)
-                @foreach($entities as $entity)
-                    <div class="legal">{{ $entity }}</div>
-                @endforeach
+                <div class="legal-group">
+                    @foreach($entities as $entity)
+                        <div class="legal">{{ $entity }}</div>
+                    @endforeach
+                </div>
             @endif
             <div class="tagline">IT Asset Management | Formulir Terkendali</div>
         </td>
