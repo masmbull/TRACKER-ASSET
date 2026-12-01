@@ -23,7 +23,12 @@
 
                 <div>
                     <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Document Type *</label>
-                    <input type="text" name="document_type" required value="{{ old('document_type') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('document_type') border-error-400 @enderror" placeholder="FAT">
+                    <select name="document_type" required class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('document_type') border-error-400 @enderror">
+                        <option value="">— pilih tipe dokumen —</option>
+                        @foreach((array) config('documents.types', []) as $documentType)
+                            <option value="{{ $documentType }}" {{ old('document_type') === $documentType ? 'selected' : '' }}>{{ $documentType }} — {{ config('documents.labels.'.$documentType, $documentType) }}</option>
+                        @endforeach
+                    </select>
                     @error('document_type') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror
                 </div>
 
@@ -37,13 +42,10 @@
                          red border and no text of its own. --}}
                     <textarea name="template_content" required class="min-h-[180px] w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-mono text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('template_content') border-error-400 @enderror" placeholder='{"field1": {"label": "Asset ID", "type": "text"}}'>{{ old('template_content') }}</textarea>
                     @error('template_content') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror
-                    <p class="mt-2 text-theme-xs text-gray-500">
-                        JSON format: each key is a field identifier, each value has label and type.
-                        {{-- This is the field most worth keeping. Everything else on
-                             this form is a name and a type code, but this is a
-                             hand-written schema, and a stray comma used to throw the
-                             whole thing away with no trace of what had been in it. --}}
-                    </p>
+                    <div class="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/40">
+                        <p class="text-theme-xs font-medium text-gray-600 dark:text-gray-300">Format yang digunakan</p>
+                        <code class="mt-1 block whitespace-pre-wrap text-[11px] leading-5 text-gray-500 dark:text-gray-400">{{ '{"asset_tag":{"label":"Asset Tag","type":"text","section":"C. Informasi Aset"}}' }}</code>
+                    </div>
                 </div>
             </div>
         </x-card>

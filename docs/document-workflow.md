@@ -1,6 +1,6 @@
 # Document workflow — templates, PDFs, and tracking
 
-TRACKER-ASSET creates FAT, BAST, TRANSFER, RETURN, and ASSIGNMENT documents. Documents
+TRACKER-ASSET creates FAT, BAST, REPAIR, and DISPOSAL documents. Documents
 can be linked to an asset or created with manually entered details. Each generated record
 is persistent and discoverable; it is not just a PDF in a temporary browser tab.
 
@@ -59,9 +59,8 @@ create the PDF itself.
 |---|---|
 | FAT | Acceptance / handover form |
 | BAST | Berita Acara Serah Terima |
-| TRANSFER | Asset moved between holders/locations |
-| RETURN | Asset returned by its holder |
-| ASSIGNMENT | Initial or updated assignment |
+| REPAIR | Device submitted for diagnosis or repair |
+| DISPOSAL | Asset proposed and recorded for disposal |
 
 Run `php artisan test --filter=DocumentTemplateTest` to verify template selection,
 generation, and cross-asset tracking behavior.
