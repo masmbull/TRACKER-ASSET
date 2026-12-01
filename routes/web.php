@@ -181,6 +181,75 @@ Route::middleware('auth')->group(function () {
         ]);
     })->name('documents.template-preview');
 
+    // Template preview page with PDF.js viewer (inline preview dialog)
+    Route::get('/documents/template-preview/{type}/view', function (string $type, DocumentGenerationService $service) {
+        $type = strtoupper($type);
+        abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+
+        $asset = Asset::factory()->make([
+            'asset_id' => 'LAPTOP-0001',
+            'brand' => 'Lenovo',
+            'model' => 'ThinkPad X1 Carbon Gen 11',
+            'serial_number' => 'PF123456',
+            'hostname' => 'LAPTOP-0001',
+            'processor' => 'Intel Core i7-1365U',
+            'ram' => '16 GB',
+            'storage' => '512 GB SSD',
+            'os_version' => 'Windows 11 Pro 23H2',
+        ]);
+        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
+        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
+        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
+        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
+        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
+        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+
+        $payload = $service->buildPayload($asset, $type, [
+            'document_date' => now()->toDateString(),
+            'handover_date' => now()->toDateString(),
+            'received_date' => now()->toDateString(),
+            'purpose' => 'Peminjaman untuk keperluan proyek IT',
+            'signatory_menyerahkan' => 'Ahmad IT',
+            'signatory_menerima' => 'Budi Santoso',
+            'signatory_mengetahui' => 'Manager IT',
+            'signatory_it' => 'Ahmad IT',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
+            'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
+        ], null);
+
+        // Store PDF temporarily and create a preview document-like object
+        $path = 'documents/previews/preview-'.$type.'-'.time().'.pdf';
+        Storage::disk('local')->put($path, $pdf);
+
+        $document = new class($type, $path, $asset)
+        {
+            public $title;
+
+            public $document_number;
+
+            public $document_type;
+
+            public $file_path;
+
+            public $asset;
+
+            public $generated_date;
+
+            public function __construct(string $type, string $path, $asset)
+            {
+                $this->title = "Pratinjau Template $type";
+                $this->document_number = 'PREVIEW-'.$type.'-001';
+                $this->document_type = $type;
+                $this->file_path = $path;
+                $this->asset = $asset;
+                $this->generated_date = now();
+            }
+        };
+
+        return view('documents.template-preview', compact('document', 'type'));
+    })->name('documents.template-preview.view');
+
     Route::post('/assets/{asset}/attachments', [AttachmentController::class, 'store'])->name('assets.attachments.store');
     Route::get('/assets/{asset}/attachments/{attachment}', [AttachmentController::class, 'download'])->name('assets.attachments.download');
     Route::delete('/assets/{asset}/attachments/{attachment}', [AttachmentController::class, 'destroy'])->name('assets.attachments.destroy');
