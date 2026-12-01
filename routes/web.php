@@ -110,6 +110,9 @@ Route::get('/templates/{template}/preview/download', function (Template $templat
     return response($pdf, 200, [
         'Content-Type' => 'application/pdf',
         'Content-Disposition' => 'inline; filename="preview-'.$template->document_type.'.pdf"',
+        // Previews change when a template is edited; a browser-cached PDF would
+        // keep showing the old design long after the template was saved.
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
     ]);
 })->name('templates.preview.download');
 
