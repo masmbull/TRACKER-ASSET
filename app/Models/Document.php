@@ -66,14 +66,17 @@ class Document extends Model
 
             public $generated_date;
 
+            public $template_id;
+
             public function __construct($template)
             {
                 $this->title = "Pratinjau Template: {$template->name}";
                 $this->document_number = 'PREVIEW-'.$template->document_type.'-001';
                 $this->document_type = $template->document_type;
-                $this->file_path = route('templates.preview.data', $template);
+                $this->file_path = route('templates.preview.data', ['template' => $template->id]);
                 $this->asset = null;
                 $this->generated_date = now();
+                $this->template_id = $template->id;
             }
         };
     }
