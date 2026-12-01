@@ -122,15 +122,13 @@
 
     <script type="module">
         // Loaded lazily: ~350 KB a page with no documents never pays for.
-        const PDFJS_VERSION = '4.7.76';
         let pdfjsPromise = null;
 
         function loadPdfJs() {
-            pdfjsPromise ??= import(
-                `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.min.mjs`
-            ).then((module) => {
-                module.GlobalWorkerOptions.workerSrc =
-                    `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.min.mjs`;
+            // Served from our own public/ directory: the previous CDN import
+            // made every preview fail on networks that block jsDelivr.
+            pdfjsPromise ??= import('/vendor/pdfjs/pdf.min.js').then((module) => {
+                module.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
                 return module;
             });
 
@@ -234,7 +232,7 @@
                 dialog.querySelector('[data-pdf-loading]')?.classList.add('hidden');
 
                 if (errorBox) {
-                    errorBox.textContent = 'Pratinjau tidak bisa dimuat. Coba unduh dokumennya.';
+                    errorBox.textContent = 'Pratinjau tidak bisa dimuat ('+(e?.message || 'kesalahan tidak diketahui')+'). Coba unduh dokumennya.';
                     errorBox.classList.remove('hidden');
                 }
             }
