@@ -531,7 +531,7 @@ class DocumentGenerationService
         ];
     }
 
-    private function renderPdf(string $type, array $payload, string $number, ?string $signatureImageData): string
+    public function renderPdf(string $type, array $payload, string $number, ?string $signatureImageData): string
     {
         // Copy (date labels, statement) is type-specific and must reach the PDF;
         // it used to be read in the Blade but never passed, so RETURN and
