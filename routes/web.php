@@ -27,11 +27,44 @@ use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetStatus;
 use App\Models\Company;
+use App\Models\DocumentTemplate as Template;
 use App\Models\Location;
-use App\Models\Template;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
 use Illuminate\Support\Facades\Route;
+
+// One sample asset shared by the three template-preview routes. It must be a
+// plain model, not a factory `make()`: factories can create lookup rows, and an
+// unauthenticated preview 500'd on a fresh database because of it.
+function tracker_sample_asset(): Asset
+{
+    $asset = new Asset([
+        'asset_id' => 'LAPTOP-0001',
+        'brand' => 'Lenovo',
+        'model' => 'ThinkPad X1 Carbon Gen 11',
+        'serial_number' => 'PF123456',
+        'hostname' => 'LAPTOP-0001',
+        'processor' => 'Intel Core i7-1365U',
+        'ram' => '16 GB',
+        'storage' => '512 GB SSD',
+        'os_version' => 'Windows 11 Pro 23H2',
+    ]);
+
+    $asset->setRelation('company', new Company(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
+    $asset->setRelation('category', new AssetCategory(['name' => 'Laptop']));
+    $asset->setRelation('status', new AssetStatus(['name' => 'Active']));
+    $asset->setRelation('location', new Location(['name' => 'Head Office']));
+    $asset->setRelation('currentUser', new User([
+        'name' => 'Budi Santoso', 'employee_id' => 'EMP001',
+        'department' => 'IT Support', 'email' => 'budi@mito.co.id',
+    ]));
+    $asset->setRelation('adminItPic', new User([
+        'name' => 'Ahmad IT', 'employee_id' => 'IT001',
+        'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id',
+    ]));
+
+    return $asset;
+}
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
 Route::post('/login', [AuthController::class, 'login'])->middleware('guest');
@@ -56,23 +89,7 @@ Route::get('/agent/releases/{release}/download', [AgentReleaseController::class,
 Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
     abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
 
-    $asset = Asset::factory()->make([
-        'asset_id' => 'LAPTOP-0001',
-        'brand' => 'Lenovo',
-        'model' => 'ThinkPad X1 Carbon Gen 11',
-        'serial_number' => 'PF123456',
-        'hostname' => 'LAPTOP-0001',
-        'processor' => 'Intel Core i7-1365U',
-        'ram' => '16 GB',
-        'storage' => '512 GB SSD',
-        'os_version' => 'Windows 11 Pro 23H2',
-    ]);
-    $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-    $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
-    $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
-    $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
-    $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
-    $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+    $asset = tracker_sample_asset();
 
     $payload = $service->buildPayload($asset, $template->document_type, [
         'document_date' => now()->toDateString(),
@@ -93,6 +110,9 @@ Route::get('/templates/{template}/preview/download', function (Template $templat
     return response($pdf, 200, [
         'Content-Type' => 'application/pdf',
         'Content-Disposition' => 'inline; filename="preview-'.$template->document_type.'.pdf"',
+        // Previews change when a template is edited; a browser-cached PDF would
+        // keep showing the old design long after the template was saved.
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
     ]);
 })->name('templates.preview.download');
 
@@ -187,23 +207,7 @@ Route::middleware('auth')->group(function () {
         $type = strtoupper($type);
         abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
 
-        $asset = Asset::factory()->make([
-            'asset_id' => 'LAPTOP-0001',
-            'brand' => 'Lenovo',
-            'model' => 'ThinkPad X1 Carbon Gen 11',
-            'serial_number' => 'PF123456',
-            'hostname' => 'LAPTOP-0001',
-            'processor' => 'Intel Core i7-1365U',
-            'ram' => '16 GB',
-            'storage' => '512 GB SSD',
-            'os_version' => 'Windows 11 Pro 23H2',
-        ]);
-        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
-        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
-        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
-        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
-        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+        $asset = tracker_sample_asset();
 
         $payload = $service->buildPayload($asset, $type, [
             'document_date' => now()->toDateString(),
@@ -232,23 +236,7 @@ Route::middleware('auth')->group(function () {
         $type = strtoupper($type);
         abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
 
-        $asset = Asset::factory()->make([
-            'asset_id' => 'LAPTOP-0001',
-            'brand' => 'Lenovo',
-            'model' => 'ThinkPad X1 Carbon Gen 11',
-            'serial_number' => 'PF123456',
-            'hostname' => 'LAPTOP-0001',
-            'processor' => 'Intel Core i7-1365U',
-            'ram' => '16 GB',
-            'storage' => '512 GB SSD',
-            'os_version' => 'Windows 11 Pro 23H2',
-        ]);
-        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
-        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
-        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
-        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
-        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+        $asset = tracker_sample_asset();
 
         $payload = $service->buildPayload($asset, $type, [
             'document_date' => now()->toDateString(),
@@ -300,23 +288,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/templates/{template}/preview', function (Template $template, DocumentGenerationService $service) {
         abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
 
-        $asset = Asset::factory()->make([
-            'asset_id' => 'LAPTOP-0001',
-            'brand' => 'Lenovo',
-            'model' => 'ThinkPad X1 Carbon Gen 11',
-            'serial_number' => 'PF123456',
-            'hostname' => 'LAPTOP-0001',
-            'processor' => 'Intel Core i7-1365U',
-            'ram' => '16 GB',
-            'storage' => '512 GB SSD',
-            'os_version' => 'Windows 11 Pro 23H2',
-        ]);
-        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
-        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
-        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
-        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
-        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+        $asset = tracker_sample_asset();
 
         $payload = $service->buildPayload($asset, $template->document_type, [
             'document_date' => now()->toDateString(),
@@ -369,23 +341,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/templates/{template}/preview/data', function (Template $template, DocumentGenerationService $service) {
         abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
 
-        $asset = Asset::factory()->make([
-            'asset_id' => 'LAPTOP-0001',
-            'brand' => 'Lenovo',
-            'model' => 'ThinkPad X1 Carbon Gen 11',
-            'serial_number' => 'PF123456',
-            'hostname' => 'LAPTOP-0001',
-            'processor' => 'Intel Core i7-1365U',
-            'ram' => '16 GB',
-            'storage' => '512 GB SSD',
-            'os_version' => 'Windows 11 Pro 23H2',
-        ]);
-        $asset->setRelation('company', Company::factory()->make(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-        $asset->setRelation('category', AssetCategory::factory()->make(['name' => 'Laptop']));
-        $asset->setRelation('status', AssetStatus::factory()->make(['name' => 'Active']));
-        $asset->setRelation('location', Location::factory()->make(['name' => 'Head Office']));
-        $asset->setRelation('currentUser', User::factory()->make(['name' => 'Budi Santoso', 'employee_id' => 'EMP001', 'department' => 'IT Support', 'email' => 'budi@mito.co.id']));
-        $asset->setRelation('adminItPic', User::factory()->make(['name' => 'Ahmad IT', 'employee_id' => 'IT001', 'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id']));
+        $asset = tracker_sample_asset();
 
         $payload = $service->buildPayload($asset, $template->document_type, [
             'document_date' => now()->toDateString(),

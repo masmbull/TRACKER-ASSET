@@ -75,16 +75,57 @@ class AgentTokenController extends Controller
         // The default 120s may be too short on slow connections.
         set_time_limit(0);
 
-        return response()->streamDownload(function () use ($exePath, $trailer) {
-            self::streamBinaryFile($exePath);
-            echo $trailer;
-        }, 'TrackerAgent.exe', [
+        $headers = [
             'Content-Type' => 'application/vnd.microsoft.portable-executable',
-            'Content-Length' => $size,
             // Lets the agent reject a stale download before it swaps. A HEAD
             // request is cheap; installing the wrong build is not.
             'X-Agent-Version' => $version ?? '',
-        ]);
+            'Accept-Ranges' => 'bytes',
+        ];
+
+        // A 160 MB stream through a tunnel can drop mid-transfer. The agent
+        // resumes with a Range request, so serve exact byte ranges of the exe
+        // (without the config trailer, which belongs to the final full body).
+        $range = $request->header('Range');
+        if ($range && preg_match('/bytes=(\d+)-(\d*)/', $range, $match)) {
+            $binarySize = filesize($exePath);
+            $start = (int) $match[1];
+            $end = $match[2] !== '' ? min((int) $match[2], $binarySize - 1) : $binarySize - 1;
+
+            if ($start > $end || $start >= $binarySize) {
+                return response('', 416)->header('Content-Range', 'bytes */'.$binarySize);
+            }
+
+            $length = $end - $start + 1;
+
+            return response()->stream(function () use ($exePath, $start, $length) {
+                $handle = fopen($exePath, 'rb');
+                if ($handle === false) {
+                    return;
+                }
+                fseek($handle, $start);
+                $remaining = $length;
+
+                while ($remaining > 0 && ! feof($handle)) {
+                    $chunk = fread($handle, (int) min(1024 * 1024, $remaining));
+                    if ($chunk === false || $chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                    $remaining -= strlen($chunk);
+                }
+
+                fclose($handle);
+            }, 206, $headers + [
+                'Content-Length' => $length,
+                'Content-Range' => "bytes {$start}-{$end}/{$binarySize}",
+            ]);
+        }
+
+        return response()->streamDownload(function () use ($exePath, $trailer) {
+            self::streamBinaryFile($exePath);
+            echo $trailer;
+        }, 'TrackerAgent.exe', $headers + ['Content-Length' => $size]);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
+use App\Models\AgentRelease;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -60,6 +61,34 @@ class AgentDistributionTest extends TestCase
                 substr($this->capturedStream($response, 2), 0, 2),
                 'A Windows PE must start with MZ.'
             );
+        });
+    }
+
+    public function test_download_resumes_with_a_byte_range(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        AgentRelease::query()->update(['is_current' => false]);
+        AgentRelease::create([
+            'version' => 'range-test',
+            'file_path' => 'agent/TrackerAgent.exe',
+            'is_current' => true,
+            'released_at' => now(),
+        ]);
+
+        $this->withStubbedExe(function () use ($admin) {
+            $current = AgentRelease::current();
+            $this->assertSame('agent/TrackerAgent.exe', $current->file_path);
+            $this->assertTrue($current->hasBinary());
+
+            $response = $this->actingAs($admin)
+                ->get(route('agent.download.latest'), ['Range' => 'bytes=2-5']);
+
+            $response->assertStatus(206)
+                ->assertHeader('Accept-Ranges', 'bytes');
+
+            $this->assertSame('bytes 2-5/15', $response->headers->get('Content-Range'));
+            $this->assertSame("\x90\x00st", $this->capturedStream($response, 4));
         });
     }
 
@@ -165,7 +194,8 @@ class AgentDistributionTest extends TestCase
      */
     private function withStubbedExe(callable $test): void
     {
-        $exePath = storage_path('app/agent/TrackerAgent.exe');
+        // Storage::disk('local') points at storage/app/private in this app.
+        $exePath = \Illuminate\Support\Facades\Storage::disk('local')->path('agent/TrackerAgent.exe');
         $backup = $exePath.'.realtest';
 
         $hadReal = file_exists($exePath);
