@@ -152,6 +152,14 @@
     $entities = array_values(array_filter((array) config('documents.entities', []), function($e) use ($companyName) {
         return strcasecmp($e, $companyName) !== 0;
     }));
+
+    $introByType = [
+        'FAT' => 'Formulir ini digunakan untuk mencatat penyerahan aset Teknologi Informasi dan perpindahan tanggung jawab penggunaan aset secara resmi.',
+        'BAST' => 'Berita acara ini mencatat pemeriksaan bersama dan serah terima aset Teknologi Informasi beserta kondisi serta kelengkapannya.',
+        'REPAIR' => 'Formulir ini mencatat penyerahan perangkat kepada Tim IT untuk pemeriksaan dan perbaikan.',
+        'DISPOSAL' => 'Berita acara ini mencatat persetujuan dan proses penghapusan aset dari register serta penghapusan data.',
+    ];
+    $documentIntro = $introByType[$document['type'] ?? 'FAT'] ?? 'Formulir resmi untuk mencatat dan mengontrol aset Teknologi Informasi milik perusahaan.';
 @endphp
 
 <table class="letterhead">
@@ -192,7 +200,7 @@
 </table>
 
 <div class="intro">
-    Form ini dibuat secara resmi untuk mencatat, mengontrol, dan memonitor proses peminjaman aset Teknologi Informasi milik perusahaan, yang dipinjam oleh karyawan untuk keperluan operasional, proyek, atau kegiatan resmi perusahaan.
+    {{ $documentIntro }}
 </div>
 
 @yield('content')

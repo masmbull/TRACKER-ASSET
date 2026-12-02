@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\DocumentTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class TemplateController extends Controller
 {
@@ -60,7 +61,7 @@ class TemplateController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'document_type' => 'required|string',
+            'document_type' => ['required', Rule::in((array) config('documents.types', []))],
             'template_content' => 'required',
         ]);
 

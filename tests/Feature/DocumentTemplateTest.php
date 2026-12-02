@@ -157,6 +157,40 @@ class DocumentTemplateTest extends TestCase
         );
     }
 
+    public function test_a_template_can_only_use_a_configured_document_type(): void
+    {
+        $support = User::factory()->create(['role' => 'support']);
+
+        $this->actingAs($support)
+            ->from(route('templates.create'))
+            ->post(route('templates.store'), [
+                'name' => 'Custom Form',
+                'document_type' => 'UNKNOWN',
+                'template_content' => '{"asset_id": {"label": "Asset ID", "type": "text"}}',
+            ])
+            ->assertRedirect(route('templates.create'))
+            ->assertSessionHasErrors('document_type');
+
+        $this->assertDatabaseCount('document_templates', 0);
+    }
+
+    public function test_public_template_preview_download_returns_a_real_pdf(): void
+    {
+        $template = DocumentTemplate::create([
+            'name' => 'FAT Preview',
+            'document_type' => 'FAT',
+            'template_content' => ['asset_tag' => ['label' => 'Asset Tag', 'type' => 'text']],
+            'is_active' => true,
+            'created_by' => User::factory()->create(['role' => 'admin'])->id,
+        ]);
+
+        $response = $this->get(route('templates.preview.download', $template));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+    }
+
     /**
      * Broken JSON has to say what is wrong with the JSON.
      *
