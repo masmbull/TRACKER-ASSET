@@ -150,6 +150,11 @@ class AgentTokenController extends Controller
             $expectedSize = array_sum(array_map('filesize', $parts));
 
             if (! is_file($target) || filesize($target) !== $expectedSize) {
+                $directory = dirname($target);
+                if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+                    throw new \RuntimeException("Unable to create agent binary directory: {$directory}");
+                }
+
                 $tmp = $target.'.tmp';
                 $out = fopen($tmp, 'wb');
 
