@@ -7,6 +7,7 @@ use App\Models\AgentCommand;
 use App\Models\AgentRelease;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -195,7 +196,7 @@ class AgentDistributionTest extends TestCase
     private function withStubbedExe(callable $test): void
     {
         // Storage::disk('local') points at storage/app/private in this app.
-        $exePath = \Illuminate\Support\Facades\Storage::disk('local')->path('agent/TrackerAgent.exe');
+        $exePath = Storage::disk('local')->path('agent/TrackerAgent.exe');
         $backup = $exePath.'.realtest';
 
         $hadReal = file_exists($exePath);
