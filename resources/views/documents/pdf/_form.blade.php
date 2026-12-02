@@ -86,8 +86,8 @@
 
 {{-- Physical completeness, two items per row to keep the sheet to one page --}}
 @if($kelengkapan)
-<table class="form">
-    <tr><th class="section-head" colspan="4">{{ $assetLetter }}. KELENGKAPAN ASET</th></tr>
+<table class="form completeness-grid">
+    <tr><th class="section-head" colspan="4">{{ $variant === 'bast' ? '' : $assetLetter.'. ' }}KELENGKAPAN ASET</th></tr>
     @foreach(collect($kelengkapan)->chunk(2) as $chunk)
         <tr>
             @foreach($chunk as $item => $answer)
@@ -109,7 +109,7 @@
 
 {{-- Acceptance / setup / condition checklist, two per row --}}
 @if(!empty($document['checklist']))
-<table class="form">
+<table class="form checklist-grid">
     <tr><th class="section-head" colspan="4">CHECKLIST {{ strtoupper($variant) }}</th></tr>
     @foreach(collect($document['checklist'])->chunk(2) as $chunk)
         <tr>
