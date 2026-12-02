@@ -113,10 +113,67 @@
         margin-top: 6px; padding-top: 3px; border-top: 1px solid #e2e8f0;
         font-size: 7px; color: #94a3b8; text-align: center;
     }
+
+    .document-form { font-size: 8.5px; line-height: 1.28; }
+    .document-form .letterhead {
+        border-top: 0; border-bottom: 1px solid #DC2626;
+        padding: 5px 0 8px; margin-bottom: 7px;
+    }
+    .document-form .letterhead td.logo-cell { width: 75px; padding: 8px; }
+    .document-form .letterhead td.doc-title { width: 40%; padding-right: 7px; }
+    .document-form .doc-title h1 {
+        font-size: 12px; line-height: 1.2;
+        padding-bottom: 0; border-bottom: 0;
+    }
+    .document-form .intro { font-size: 8.6px; padding-top: 4px; padding-bottom: 4px; margin-bottom: 6px; }
+    .document-form table.form { table-layout: fixed; margin-bottom: 5px; }
+    .document-form table.form th,
+    .document-form table.form td { padding: 1px 5px; line-height: 1.2; }
+    .document-form table.form th.section-head {
+        padding: 2px 5px; background: #F3F4F6; border-color: #CBD5E1;
+        font-size: 8.5px; line-height: 1.2;
+    }
+    .document-form table.form td.label { width: 34%; background: #F9FAFB; }
+    .document-form table.form.completeness-grid td.label { width: 19%; }
+    .document-form table.form.completeness-grid td:nth-child(2),
+    .document-form table.form.completeness-grid td:nth-child(4) { width: 31%; }
+    .document-form table.form.checklist-grid td.check-cell { width: 14%; }
+    .document-form .statement { font-size: 8.2px; line-height: 1.25; }
+    .document-form .sign-grid { margin-top: 4px; }
+    .document-form .sign-grid th { padding: 3px; font-size: 8.5px; }
+    .document-form .sign-grid td { height: 70px; padding: 5px 8px; }
+    .document-form .sign-cell-role { font-size: 8px; margin-bottom: 2px; }
+    .document-form .sign-cell-dashed { margin: 5px 0 4px; }
+    .document-form .sign-cell-image { height: 28px; margin: 2px auto; }
+    .document-form .sign-cell-name { font-size: 8.5px; margin-top: 2px; }
+    .document-form .footer { margin-top: 4px; }
+    .document-form .footer-accent {
+        width: 48px; height: 2px; border-collapse: collapse; margin: 0 auto 4px;
+    }
+    .document-form .footer-accent td { height: 2px; padding: 0; border: 0; }
+    .document-form .footer-accent .accent-red { width: 24px; background: #DC2626; }
+    .document-form .footer-accent .accent-gray { width: 16px; background: #CBD5E1; }
+    .document-form .footer-accent .accent-light { width: 8px; background: #E5E7EB; }
+    .document-bast { font-size: 9px; line-height: 1.3; }
+    .document-bast .doc-title h1 { font-size: 12.5px; }
+    .document-bast table.form th,
+    .document-bast table.form td { padding: 2px 6px; line-height: 1.25; }
+    .document-bast table.form th.section-head {
+        padding: 3px 6px; font-size: 8.8px; line-height: 1.2;
+    }
+    .document-bast .statement { font-size: 8.6px; line-height: 1.3; }
+    .document-bast .sign-grid { margin-top: 5px; }
+    .document-bast .sign-grid th { padding: 4px; font-size: 8.8px; }
+    .document-bast .sign-grid td { height: 100px; padding: 7px 9px; }
+    .document-bast .sign-cell-role { font-size: 8.5px; margin-bottom: 3px; }
+    .document-bast .sign-cell-dashed { margin: 8px 0 6px; }
+    .document-bast .sign-cell-image { height: 40px; }
+    .document-bast .sign-cell-name { font-size: 9px; margin-top: 3px; }
+
     .section-head, table.form, .sign-grid, .sign-grid tr { page-break-inside: avoid; }
 </style>
 </head>
-<body>
+<body class="document-form {{ ($document['type'] ?? '') === 'BAST' ? 'document-bast' : '' }}">
 @php
     // Handle logo: use company logo if available and file exists, else default MITO logo
     $logoPath = $document['company_logo'] ?? null;
@@ -146,7 +203,9 @@
     $logoUri = 'data:image/png;base64,'.base64_encode(file_get_contents($logoFile));
     
     // Company name from asset's company or fallback
-    $companyName = $document['company'] ?? 'PT. MAHAKARYA SUKSES INDONESIA';
+    $companyName = ($document['type'] ?? '') === 'BAST'
+        ? (string) config('documents.entities.0', 'PT. MAHAKARYA SUKSES INDONESIA')
+        : ($document['company'] ?? 'PT. MAHAKARYA SUKSES INDONESIA');
     
     // Entities list - exclude the main company name to avoid duplication
     $entities = array_values(array_filter((array) config('documents.entities', []), function($e) use ($companyName) {
@@ -164,7 +223,9 @@
 
 <table class="letterhead">
     <tr>
-        <td class="logo-cell"><img src="{{ $logoUri }}" alt="{{ $companyName }}"></td>
+        <td class="logo-cell">
+            <img src="{{ $logoUri }}" alt="{{ ($document['type'] ?? '') === 'BAST' ? '' : $companyName }}">
+        </td>
         <td class="entities">
             <div class="company-name">{{ $companyName }}</div>
             @if(count($entities) > 0)
@@ -204,6 +265,14 @@
 </div>
 
 @yield('content')
+
+<table class="footer-accent" aria-hidden="true">
+    <tr>
+        <td class="accent-red"></td>
+        <td class="accent-gray"></td>
+        <td class="accent-light"></td>
+    </tr>
+</table>
 
 <div class="footer">
     Dokumen ini dihasilkan otomatis oleh {{ config('app.name') }} pada {{ now()->translatedFormat('d M Y H:i') }} WIB.
