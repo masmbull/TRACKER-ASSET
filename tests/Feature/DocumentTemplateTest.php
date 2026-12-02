@@ -181,6 +181,7 @@ class DocumentTemplateTest extends TestCase
             'document_type' => 'FAT',
             'template_content' => ['asset_tag' => ['label' => 'Asset Tag', 'type' => 'text']],
             'is_active' => true,
+            'created_by' => User::factory()->create(['role' => 'admin'])->id,
         ]);
 
         $response = $this->get(route('templates.preview.download', $template));

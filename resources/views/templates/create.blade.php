@@ -44,7 +44,7 @@
                     @error('template_content') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror
                     <div class="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/40">
                         <p class="text-theme-xs font-medium text-gray-600 dark:text-gray-300">Format yang digunakan</p>
-                        <code class="mt-1 block whitespace-pre-wrap text-[11px] leading-5 text-gray-500 dark:text-gray-400">{{ '{"asset_tag":{"label":"Asset Tag","type":"text","section":"C. Informasi Aset"}}' }}</code>
+                        <code class="mt-1 block whitespace-pre-wrap text-[11px] leading-5 text-gray-500 dark:text-gray-400">@verbatim{"asset_tag":{"label":"Asset Tag","type":"text","section":"C. Informasi Aset"}}@endverbatim</code>
                     </div>
                 </div>
             </div>
