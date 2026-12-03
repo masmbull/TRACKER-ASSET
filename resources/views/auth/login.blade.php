@@ -63,24 +63,23 @@
         }
     </style>
 </head>
-<body class="h-full font-sans" data-mito-logo="{{ asset('images/mito-icon.png') }}">
+<body class="min-h-full bg-slate-50 font-sans dark:bg-gray-950" data-mito-logo="{{ asset('images/mito-icon.png') }}">
 
     {{-- Ambient animated background with depth --}}
     <div class="fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
         {{-- Base gradient --}}
-        <div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-blue-900/50 to-indigo-900/60 dark:from-slate-950 dark:via-blue-900/40 dark:to-indigo-900/50"></div>
+        <div class="absolute inset-0 bg-gradient-to-br from-slate-100 via-white to-rose-100 dark:from-gray-950 dark:via-gray-950 dark:to-red-950/40"></div>
         
         {{-- Animated aurora blobs --}}
-        <div class="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-brand-500/30 blur-3xl animate-float" style="animation-delay: 0s;"></div>
-        <div class="absolute top-1/3 -left-32 h-80 w-80 rounded-full bg-brand-400/20 blur-3xl animate-float" style="animation-delay: -2s;"></div>
-        <div class="absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-indigo-500/20 blur-3xl animate-float" style="animation-delay: -4s;"></div>
-        <div class="absolute top-1/2 right-1/4 h-72 w-72 rounded-full bg-purple-500/15 blur-3xl animate-float" style="animation-delay: -1s;"></div>
+        <div class="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-brand-500/15 blur-3xl animate-float" style="animation-delay: 0s;"></div>
+        <div class="absolute top-1/3 -left-32 h-80 w-80 rounded-full bg-orange-400/10 blur-3xl animate-float" style="animation-delay: -2s;"></div>
+        <div class="absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-red-500/10 blur-3xl animate-float" style="animation-delay: -4s;"></div>
         
         {{-- Subtle grid pattern --}}
         <div class="absolute inset-0 opacity-[0.04]" style="background-image:linear-gradient(rgba(255,255,255,.8) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.8) 1px,transparent 1px);background-size:60px 60px;"></div>
         
         {{-- Radial vignette --}}
-        <div class="absolute inset-0 bg-gradient-radial from-transparent via-transparent to-black/30"></div>
+        <div class="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-slate-900/5 dark:to-black/30"></div>
     </div>
 
     {{-- Top progress bar (shared with app) --}}
@@ -120,10 +119,10 @@
             {{-- Hero Content --}}
             <div class="relative z-10 max-w-xl animate-fade-in-up stagger-2">
                 <div class="mb-8 animate-slide-in-right stagger-3">
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-white/10 to-white/5 text-brand-300 shadow-xl shadow-black/20"><x-icon name="inventory" class="h-7 w-7" /></span>
+                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-red-500/20 to-orange-400/10 text-red-200 shadow-xl shadow-black/20"><x-fa-icon name="cube" class="text-xl" /></span>
                 </div>
                 <h1 class="text-4xl sm:text-5xl font-extrabold leading-tight text-white animate-slide-in-right stagger-4">
-                    Track every asset,<br><span class="bg-gradient-to-r from-white to-brand-300 bg-clip-text text-transparent">from anywhere.</span>
+                    Track every asset,<br><span class="bg-gradient-to-r from-white to-red-200 bg-clip-text text-transparent">from anywhere.</span>
                 </h1>
                 <p class="mt-6 text-base sm:text-lg leading-relaxed text-white/70 animate-slide-in-right stagger-5">
                     One console for the hardware inventory, the laptops on the floor, and the agents reporting in real-time.
@@ -137,8 +136,8 @@
                         'Document generation (FAT, BAST, REPAIR, DISPOSAL)',
                     ] as $point)
                         <li class="flex items-center gap-4 text-base text-white/80 group">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand-300 shadow-lg group-hover:bg-white/20 group-hover:scale-105 transition-all duration-300">
-                                <x-icon name="check" class="h-5 w-5" />
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-red-200 shadow-lg transition-all duration-300 group-hover:scale-105 group-hover:bg-white/10">
+                                <x-fa-icon name="check" class="text-sm" />
                             </span>
                             {{ $point }}
                         </li>
@@ -154,9 +153,9 @@
         </aside>
 
         {{-- Form Panel --}}
-        <main class="flex flex-col items-center justify-center px-5 py-12 sm:px-8 lg:px-12">
+        <main class="relative flex flex-col items-center justify-center bg-gradient-to-br from-white/85 via-slate-50/90 to-rose-50/90 px-5 py-12 dark:from-gray-950/90 dark:via-gray-950/90 dark:to-red-950/30 sm:px-8 lg:px-12">
             {{-- Glass Card --}}
-            <div class="login-card animate-fade-in-up w-full max-w-lg rounded-3xl border border-white/20 bg-white/10 p-8 sm:p-10 shadow-2xl backdrop-blur-2xl dark:border-white/10 dark:bg-gray-900/20">
+            <div class="login-card animate-fade-in-up w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 shadow-2xl sm:p-10 dark:border-gray-700 dark:bg-gray-900">
 
                 {{-- Mobile Brand Header --}}
                 <div class="mb-10 text-center lg:hidden animate-fade-in-up stagger-1">
@@ -172,7 +171,7 @@
                 {{-- Desktop Form Header --}}
                 <div class="mb-10 hidden lg:block animate-fade-in-up stagger-2">
                     <div class="text-center mb-6">
-                        <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-400 text-white shadow-xl shadow-brand-500/30 animate-pulse-glow"><x-icon name="access" class="h-7 w-7" /></span>
+                        <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-orange-500 text-white shadow-lg shadow-brand-500/25"><x-fa-icon name="shield-halved" class="text-xl" /></span>
                     </div>
                     <h2 class="text-3xl font-extrabold text-center text-gray-900 dark:text-white animate-slide-in-right stagger-3">Welcome Back</h2>
                     <p class="mt-3 text-center text-base text-gray-500 dark:text-gray-400 animate-slide-in-right stagger-4">Sign in to access your dashboard</p>
@@ -195,7 +194,7 @@
                         <label for="email" class="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">Email Address</label>
                         <div class="relative group">
                             <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center">
-                                <x-icon name="mail" class="h-5 w-5 text-gray-400 group-focus-within:text-brand-500 transition-colors" />
+                                <x-fa-icon name="envelope" class="text-sm text-gray-400 transition-colors group-focus-within:text-brand-500" />
                             </div>
                             <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
                                    class="w-full rounded-xl border border-gray-200 bg-white/80 py-4 pl-12 pr-4 text-base text-gray-900 placeholder:text-gray-400 shadow-sm transition-all duration-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 focus:outline-none dark:border-gray-700 dark:bg-gray-800/60 dark:text-white dark:placeholder:text-gray-500 dark:focus:bg-gray-800 dark:focus:border-brand-500"
@@ -211,7 +210,7 @@
                         <label for="password" class="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">Password</label>
                         <div class="relative group">
                             <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center">
-                                <x-icon name="lock" class="h-5 w-5 text-gray-400 group-focus-within:text-brand-500 transition-colors" />
+                                <x-fa-icon name="lock" class="text-sm text-gray-400 transition-colors group-focus-within:text-brand-500" />
                             </div>
                             <input :type="show ? 'text' : 'password'" id="password" name="password" required autocomplete="current-password"
                                    class="w-full rounded-xl border border-gray-200 bg-white/80 py-4 pl-12 pr-14 text-base text-gray-900 placeholder:text-gray-400 shadow-sm transition-all duration-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 focus:outline-none dark:border-gray-700 dark:bg-gray-800/60 dark:text-white dark:placeholder:text-gray-500 dark:focus:bg-gray-800 dark:focus:border-brand-500"
@@ -220,8 +219,8 @@
                                     class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 transition-colors hover:text-brand-600 dark:hover:text-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/50 rounded-r-xl"
                                     :aria-label="show ? 'Hide password' : 'Show password'"
                                     tabindex="0">
-                                <x-icon x-show="!show" name="eye" class="h-5 w-5" />
-                                <x-icon x-show="show" x-cloak name="eye-off" class="h-5 w-5" />
+                                <x-fa-icon x-show="!show" name="eye" class="text-sm" />
+                                <x-fa-icon x-show="show" x-cloak name="eye-slash" class="text-sm" />
                             </button>
                         </div>
                     </div>
@@ -230,7 +229,7 @@
                     <button type="submit"
                             class="group relative flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-brand-600 via-brand-500 to-brand-600 py-4 text-base font-semibold text-white shadow-xl shadow-brand-500/30 transition-all duration-300 hover:-translate-y-1 hover:from-brand-700 hover:via-brand-600 hover:to-brand-700 hover:shadow-brand-500/40 active:translate-y-0 active:scale-[0.99] disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:scale-100 focus:outline-none focus:ring-4 focus:ring-brand-500/30 animate-fade-in-up stagger-5">
                         <span class="relative z-10">Sign In</span>
-                        <x-icon name="arrow-right" class="h-5 w-5 relative z-10 transition-transform group-hover:translate-x-1" />
+                        <x-fa-icon name="arrow-right" class="relative z-10 text-sm transition-transform group-hover:translate-x-1" />
                         {{-- Shimmer overlay --}}
                         <span class="absolute inset-0 rounded-xl overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-300 animate-shimmer"></span>
                     </button>

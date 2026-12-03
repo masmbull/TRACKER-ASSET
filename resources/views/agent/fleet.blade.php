@@ -76,26 +76,7 @@
         </p>
     @else
 
-    {{-- A compact table, because 36 readings per device inline turned the page
-         into a wall of text. The row carries the three things an operator scans
-         a fleet for - is it up, is the battery dying, is the disk full - and
-         everything else waits one click away in the detail modal. --}}
-    <div class="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
-        <table class="min-w-[1000px] w-full">
-            <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900/80 backdrop-blur-sm">
-                <tr class="border-b border-gray-100 dark:border-gray-800">
-                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Device</th>
-                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Status</th>
-                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Version</th>
-                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Battery</th>
-                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Disk</th>
-                    <th class="py-2.5 px-3 text-center text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Remote</th>
-                    <th class="py-2.5 px-3 text-center text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Security</th>
-                    <th class="py-2.5 px-3 text-left text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Register</th>
-                    <th class="py-2.5 px-3 text-right text-theme-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
+    <section class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-label="Active devices">
                 @foreach($paginatedDevices as $device)
                     @php
                         $telemetry = $device->telemetry;
@@ -115,8 +96,8 @@
                             ? ($settledCommand->result['message'] ?? null)
                             : null;
                     @endphp
-                    <tr class="border-b border-gray-100 bg-white/60 hover:bg-gray-50 dark:border-gray-800 dark:bg-[#1d2939]/50 dark:hover:bg-white/5" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
-                        <td class="py-3 px-3">
+                    <article class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition duration-200 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
+                        <div class="col-span-2 min-w-0 border-b border-gray-100 pb-3 dark:border-gray-800">
                             <button type="button"
                                     class="text-left w-full"
                                     @click="$dispatch('open-modal', 'device-{{ $device->id }}')">
@@ -142,11 +123,10 @@
                                     </span>
                                 @endif
                             </button>
-                        </td>
-                        <td class="py-3 px-3">
-                            {{-- Flat for the same reason as the actions column: a
-                                 conditional nested in another one, holding a Blade
-                                 component, does not compile to balanced PHP. --}}
+                        </div>
+                        <div class="min-w-0">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="circle-dot" class="mr-1 text-[10px]" />Status</span>
+                            {{-- Keep this branch flat so the Blade component compiles cleanly. --}}
                             @php
                                 $isSettingUp = $deviceOperation !== null
                                     && in_array($deviceOperation->command, ['install', 'update'], true);
@@ -218,8 +198,10 @@
                                     ]) data-fleet-operation-bar style="width: {{ $isSettingUp ? max($deviceOperation->progress ?? 2, 2) : 2 }}%"></div>
                                 </div>
                             </div>
-                        </td>
-                        <td class="py-3 px-3" data-fleet-agent-version>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="cube" class="mr-1 text-[10px]" />Agent version</span>
+                            <div data-fleet-agent-version>
                             @php
                                 $agentVersion = $device->agent_version;
                                 $isOutdated = $device->isOutdated();
@@ -252,8 +234,11 @@
                                         class="ml-1" />
                                 @endif
                             </div>
-                        </td>
-                        <td class="py-3 px-3 text-theme-sm text-gray-700 dark:text-gray-300" data-fleet-battery>
+                            </div>
+                        </div>
+                        <div class="min-w-0 text-theme-sm text-gray-700 dark:text-gray-300">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="battery-half" class="mr-1 text-[10px]" />Battery</span>
+                            <div data-fleet-battery>
                             @if($telemetry?->battery_percent !== null)
                                 <span @class([
                                     'font-medium',
@@ -264,8 +249,11 @@
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
-                        </td>
-                        <td class="py-3 px-3 text-theme-sm text-gray-700 dark:text-gray-300" data-fleet-disk>
+                            </div>
+                        </div>
+                        <div class="min-w-0 text-theme-sm text-gray-700 dark:text-gray-300">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="hard-drive" class="mr-1 text-[10px]" />Disk</span>
+                            <div data-fleet-disk>
                             @if($telemetry?->disk_free_percent !== null)
                                 <span @class([
                                     'font-medium',
@@ -278,8 +266,10 @@
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
-                        </td>
-                        <td class="py-3 px-3 text-center">
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Remote</span>
                             @if($device->isUsable())
                                 <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action class="inline-flex">
                                     @csrf
@@ -288,18 +278,15 @@
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
-                        </td>
-                        <td class="py-3 px-3 text-theme-sm text-gray-700 dark:text-gray-300" data-fleet-admin-elevated>
+                        </div>
+                        <div class="min-w-0 text-theme-sm text-gray-700 dark:text-gray-300">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Privileges</span>
+                            <div data-fleet-admin-elevated>
                             @php
                                 $elevated = $telemetry?->is_elevated ?? $fp?->is_elevated;
                             @endphp
-                            {{-- Elevation is reported on every heartbeat, so the
-                                 telemetry row is the live answer. This column used
-                                 to read the fingerprint's is_elevated, a column the
-                                 fingerprints table never had: the value was always
-                                 null, so a device that had just been elevated still
-                                 showed "Standard User" and kept offering "Make
-                                 admin" after the command had already succeeded. --}}
+                            {{-- Elevation is reported on every heartbeat, so telemetry
+                                 is the live answer; the fingerprint has no such field. --}}
                             @if($elevated === true)
                                 <span class="inline-flex items-center gap-1 font-medium text-success-600 dark:text-success-400"><x-icon name="access" class="h-3.5 w-3.5" /> Admin Elevated</span>
                             @elseif($elevated === false)
@@ -307,8 +294,10 @@
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
-                        </td>
-                        <td class="py-3 px-3 text-center">
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Security</span>
                             @if($deviceFindings)
                                 <x-badge :variant="collect($deviceFindings)->contains('severity', 'danger') ? 'error' : 'warning'">
                                     {{ count($deviceFindings) }}
@@ -318,8 +307,9 @@
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
-                        </td>
-                        <td class="py-3 px-3">
+                        </div>
+                        <div class="min-w-0">
+                            <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Register</span>
                             @if($telemetry?->asset_id !== null)
                                 <a href="{{ route('assets.show', $telemetry->asset) }}"
                                    class="text-theme-sm font-medium text-brand-500 hover:text-brand-600 whitespace-nowrap">
@@ -339,8 +329,9 @@
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
-                        </td>
-                        <td class="py-3 px-3">
+                        </div>
+                        <div class="col-span-2 flex min-w-0 items-center justify-between border-t border-gray-100 pt-3 dark:border-gray-800">
+                            <span class="text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Actions</span>
                             <div class="flex items-center justify-end gap-1">
                                 {{-- Primary action: Detail (always visible) --}}
                                 <x-row-action variant="brand" icon="eye" @click="$dispatch('open-modal', 'device-{{ $device->id }}')" title="View details" class="p-1.5" />
@@ -453,12 +444,10 @@
                                     </div>
                                 @endif
                             </div>
-                        </td>
-                    </tr>
+                        </div>
+                    </article>
                 @endforeach
-            </tbody>
-        </table>
-    </div>
+    </section>
 
     {{-- Page size is a dropdown rather than a bare number field: the useful
          values are a short fixed set, and a free-text box would invite
@@ -752,50 +741,48 @@
     @endforeach
 </x-card>
 
-{{-- Revoked devices live on their own card. Their token can never authenticate
-     again, so every action in the main table is dead for them: keeping them
-     interleaved only diluted the machines an operator actually manages. --}}
+{{-- Revoked devices stay separate because no action can be queued for them. --}}
 <x-card class="mt-6" title="Revoked Devices" subtitle="These agents can no longer reach the server. Nothing can be queued for them.">
     @if($revokedDevices->isEmpty())
         <p class="py-8 text-center text-theme-sm text-gray-400">No revoked devices.</p>
     @else
-        <x-table
-            :headers="['Device', 'Hostname', 'Asset', 'Last Seen', 'Status', 'Actions']"
-            empty-text="No revoked devices."
-            min-width="720px"
-        >
+        <section class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-label="Revoked devices">
             @foreach($revokedDevices as $device)
                 @php
                     $telemetry = $device->telemetry;
                     $asset = $telemetry?->asset;
                 @endphp
-                <tr class="border-b border-gray-100 dark:border-gray-800">
-                    <td class="py-3 px-4">
-                        <p class="font-medium text-gray-700 dark:text-gray-300">{{ $device->name }}</p>
-                        <p class="text-theme-xs text-gray-500 dark:text-gray-400">{{ $device->device_id ?? '—' }}</p>
-                    </td>
-                    <td class="py-3 px-4 text-theme-sm text-gray-600 dark:text-gray-400">
-                        {{ $telemetry?->hostname ?? '—' }}
-                    </td>
-                    <td class="py-3 px-4 text-theme-sm">
+                <article class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition duration-200 hover:border-error-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-error-500/30" data-revoked-device-card>
+                    <div class="col-span-2 min-w-0 border-b border-gray-100 pb-3 dark:border-gray-800">
+                        <p class="break-words font-medium text-gray-800 dark:text-gray-100">{{ $device->name }}</p>
+                        <p class="mt-0.5 break-all text-theme-xs text-gray-500 dark:text-gray-400">{{ $device->device_id ?? '—' }}</p>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Hostname</span>
+                        <p class="break-words text-theme-sm text-gray-600 dark:text-gray-300">{{ $telemetry?->hostname ?? '—' }}</p>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Asset</span>
                         @if($asset)
-                            <a href="{{ route('assets.show', $asset) }}" class="font-medium text-brand-500 hover:text-brand-600">{{ $asset->asset_id }}</a>
+                            <a href="{{ route('assets.show', $asset) }}" class="text-theme-sm font-medium text-brand-500 hover:text-brand-600">{{ $asset->asset_id }}</a>
                         @else
                             <span class="text-gray-400">—</span>
                         @endif
-                    </td>
-                    <td class="py-3 px-4 text-theme-sm text-gray-600 dark:text-gray-400">
-                        {{ $device->last_used_at?->diffForHumans(['locale' => 'en']) ?? 'never' }}
-                    </td>
-                    <td class="py-3 px-4">
+                    </div>
+                    <div class="min-w-0">
+                        <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Last seen</span>
+                        <p class="text-theme-sm text-gray-600 dark:text-gray-300">{{ $device->last_used_at?->diffForHumans(['locale' => 'en']) ?? 'never' }}</p>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Status</span>
                         <x-badge variant="error" :dot="true">revoked</x-badge>
-                    </td>
-                    <td class="py-3 px-4">
+                    </div>
+                    <div class="col-span-2 flex justify-end border-t border-gray-100 pt-3 dark:border-gray-800">
                         <x-row-action variant="danger" icon="trash" @click.stop="$dispatch('open-modal', 'delete-agent-{{ $device->id }}')">Delete</x-row-action>
-                    </td>
-                </tr>
+                    </div>
+                </article>
             @endforeach
-        </x-table>
+        </section>
     @endif
 </x-card>
 
@@ -902,7 +889,7 @@
     @endif
 @endforeach
 
-{{-- Live row updates are written by resources/js/app.js. These inert templates
+{{-- Live card updates are written by resources/js/app.js. These inert templates
      let that script reuse the shared icon markup instead of carrying its own
      copy of the paths, so a 15-second refresh cannot drift from the style the
      server rendered on first paint. --}}
