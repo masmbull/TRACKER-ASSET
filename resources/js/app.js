@@ -537,21 +537,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     // this is a straight show/hide rather than a second copy of
                     // "which statuses count as healthy".
                     const reason = row.querySelector('[data-fleet-reason]');
+                    const reasonMessage = state.reason || '';
                     if (reason) {
-                        if (state.reason) {
-                            reason.textContent = state.reason;
-                            reason.classList.remove('hidden');
-                        } else {
-                            reason.textContent = '';
-                            reason.classList.add('hidden');
-                        }
+                        reason.textContent = reasonMessage;
+                        reason.title = reasonMessage;
+                        reason.classList.toggle('hidden', !reasonMessage);
                     }
                     // The agent's own explanation of its last settled command,
                     // rather than a generic "maybe it is switched off".
                     const resultMessage = row.querySelector('[data-fleet-result-message]');
                     if (resultMessage) {
-                        resultMessage.textContent = state.result_message || '';
-                        resultMessage.classList.toggle('hidden', !state.result_message);
+                        const message = state.result_message || '';
+                        resultMessage.textContent = message;
+                        resultMessage.title = message;
+                        resultMessage.classList.toggle('hidden', !message || message === reasonMessage);
                     }
 
                     // Install/update bars have to move with the status cell.
