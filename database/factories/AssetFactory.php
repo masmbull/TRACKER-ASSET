@@ -18,7 +18,7 @@ class AssetFactory extends Factory
     {
         return [
             'asset_id' => 'LAPTOP-'.fake()->unique()->numerify('####'),
-            'company_id' => self::lookup(Company::class, 'Test Co', 'TC'),
+            'company_id' => self::lookup(Company::class, 'Test Co', ['code' => 'TC']),
             'category_id' => self::lookup(AssetCategory::class, 'Laptop'),
             'brand' => fake()->company(),
             'model' => fake()->word(),
@@ -59,7 +59,7 @@ class AssetFactory extends Factory
      * @param  class-string<Model>  $model
      * @param  array<string, mixed>  $attributes
      */
-    private static function lookup(string $model, string $name, ...$attributes): int
+    private static function lookup(string $model, string $name, array $attributes = []): int
     {
         $existing = $model::query()->orderBy('id')->first();
 
