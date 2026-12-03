@@ -76,7 +76,7 @@
         </p>
     @else
 
-    <section class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-label="Active devices">
+    <section class="flex flex-col gap-3" aria-label="Active devices">
                 @foreach($paginatedDevices as $device)
                     @php
                         $telemetry = $device->telemetry;
@@ -96,8 +96,8 @@
                             ? ($settledCommand->result['message'] ?? null)
                             : null;
                     @endphp
-                    <article class="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-gray-200 bg-white p-3 shadow-theme-xs transition duration-200 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" x-data="{ actionsOpen: false }" :class="{ 'relative z-20': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
-                        <div class="col-span-2 min-w-0 border-b border-gray-100 pb-2 dark:border-gray-800">
+                    <article class="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-gray-200 bg-white p-3 shadow-theme-xs transition duration-200 hover:border-brand-200 hover:shadow-theme-md xl:flex xl:flex-wrap xl:items-center xl:gap-x-4 xl:gap-y-2 dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" x-data="{ actionsOpen: false }" :class="{ 'relative z-[60]': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
+                        <div class="col-span-2 min-w-0 border-b border-gray-100 pb-2 xl:basis-[12rem] xl:grow xl:border-b-0 xl:pb-0 xl:pr-3 dark:border-gray-800">
                             <button type="button"
                                     class="text-left w-full"
                                     @click="$dispatch('open-modal', 'device-{{ $device->id }}')">
@@ -124,7 +124,7 @@
                                 @endif
                             </button>
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 xl:basis-[8rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="circle-dot" class="mr-1 text-[10px]" />Status</span>
                             {{-- Keep this branch flat so the Blade component compiles cleanly. --}}
                             @php
@@ -199,7 +199,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 xl:basis-[9rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="cube" class="mr-1 text-[10px]" />Agent version</span>
                             <div data-fleet-agent-version>
                             @php
@@ -236,7 +236,7 @@
                             </div>
                             </div>
                         </div>
-                        <div class="min-w-0 text-theme-sm text-gray-700 dark:text-gray-300">
+                        <div class="min-w-0 text-theme-sm text-gray-700 xl:basis-[4rem] xl:grow dark:text-gray-300">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="battery-half" class="mr-1 text-[10px]" />Battery</span>
                             <div data-fleet-battery>
                             @if($telemetry?->battery_percent !== null)
@@ -251,7 +251,7 @@
                             @endif
                             </div>
                         </div>
-                        <div class="min-w-0 text-theme-sm text-gray-700 dark:text-gray-300">
+                        <div class="min-w-0 text-theme-sm text-gray-700 xl:basis-[4.5rem] xl:grow dark:text-gray-300">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="hard-drive" class="mr-1 text-[10px]" />Disk</span>
                             <div data-fleet-disk>
                             @if($telemetry?->disk_free_percent !== null)
@@ -268,7 +268,7 @@
                             @endif
                             </div>
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 xl:basis-[3.5rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Remote</span>
                             @if($device->isUsable())
                                 <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action class="inline-flex">
@@ -279,7 +279,7 @@
                                 <span class="text-gray-400">—</span>
                             @endif
                         </div>
-                        <div class="min-w-0 text-theme-sm text-gray-700 dark:text-gray-300">
+                        <div class="min-w-0 text-theme-sm text-gray-700 xl:basis-[6.5rem] xl:grow dark:text-gray-300">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Privileges</span>
                             <div data-fleet-admin-elevated>
                             @php
@@ -296,7 +296,7 @@
                             @endif
                             </div>
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 xl:basis-[3.5rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Security</span>
                             @if($deviceFindings)
                                 <x-badge :variant="collect($deviceFindings)->contains('severity', 'danger') ? 'error' : 'warning'">
@@ -308,7 +308,7 @@
                                 <span class="text-gray-400">—</span>
                             @endif
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 xl:basis-[7.5rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Register</span>
                             @if($telemetry?->asset_id !== null)
                                 <a href="{{ route('assets.show', $telemetry->asset) }}"
@@ -330,7 +330,7 @@
                                 <span class="text-gray-400">—</span>
                             @endif
                         </div>
-                        <div class="col-span-2 flex min-w-0 items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-800">
+                        <div class="col-span-2 flex min-w-0 items-center justify-between border-t border-gray-100 pt-2 xl:basis-[7rem] xl:grow-0 xl:border-l xl:border-t-0 xl:pl-3 xl:pt-0 dark:border-gray-800">
                             <span class="text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Actions</span>
                             <div class="flex items-center justify-end gap-1">
                                 {{-- Primary action: Detail (always visible) --}}
