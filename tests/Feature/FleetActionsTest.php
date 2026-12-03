@@ -506,6 +506,16 @@ class FleetActionsTest extends TestCase
             'The power form should only close after the async handler accepts the request.'
         );
         $this->assertStringContainsString(
+            'id="ajax-action-modal" class="process-overlay fixed inset-0 z-[10000]',
+            $page,
+            'The progress dialog must stack above the power confirmation dialog.'
+        );
+        $this->assertStringContainsString(
+            "power: 'Executing power action'",
+            $page,
+            'The progress dialog should identify a queued power action.'
+        );
+        $this->assertStringContainsString(
             'form.dataset.noBusy !== undefined ||',
             file_get_contents(resource_path('js/app.js')) ?: ''
         );
