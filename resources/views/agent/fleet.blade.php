@@ -207,8 +207,8 @@
                                 $isOutdated = $device->isOutdated();
                                 $versionLabel = $device->versionLabel();
                             @endphp
-                            <div class="flex items-center gap-2">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-300 hover:scale-[1.02]
+                            <div class="flex min-w-0 items-center gap-2">
+                                <span class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-all duration-300 hover:scale-[1.02]
                                     @if($isOutdated === true)
                                         bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400 border border-warning-200 dark:border-warning-500/20
                                     @elseif($isOutdated === false)
@@ -217,14 +217,14 @@
                                         bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700
                                     @endif"
                                     title="{{ $isOutdated === true ? 'Outdated - Update available' : ($isOutdated === false ? 'Up to date' : 'Version unknown') }}">
-                                    <x-icon name="cube" class="h-3.5 w-3.5" />
-                                    <span class="font-mono">{{ $versionLabel }}</span>
+                                    <x-icon name="cube" class="h-3.5 w-3.5 shrink-0" />
+                                    <span class="min-w-0 truncate font-mono" title="{{ $versionLabel }}">{{ $versionLabel }}</span>
                                     @if($isOutdated === true)
-                                        <span class="animate-pulse flex h-1.5 w-1.5 rounded-full bg-warning-500" aria-hidden="true"></span>
+                                        <span class="animate-pulse flex h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" aria-hidden="true"></span>
                                     @elseif($isOutdated === false)
-                                        <span class="flex h-1.5 w-1.5 rounded-full bg-success-500" aria-hidden="true"></span>
+                                        <span class="flex h-1.5 w-1.5 shrink-0 rounded-full bg-success-500" aria-hidden="true"></span>
                                     @else
-                                        <span class="flex h-1.5 w-1.5 rounded-full bg-gray-400" aria-hidden="true"></span>
+                                        <span class="flex h-1.5 w-1.5 shrink-0 rounded-full bg-gray-400" aria-hidden="true"></span>
                                     @endif
                                 </span>
                                 @if($device->isUsable() && $isOutdated === true)
