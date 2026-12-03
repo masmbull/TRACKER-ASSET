@@ -467,11 +467,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Fleet: the refresh endpoint already returns exactly the fields that
-    // change, so patch cells directly instead of re-rendering the table.
+    // change, so patch fields directly instead of re-rendering each card.
     const fleet = document.querySelector('[data-fleet-refresh-url]');
     if (fleet) {
         // The templates live in resources/views/agent/fleet.blade.php and carry
-        // the same <x-icon> markup as the first paint, so a live row update
+        // the same <x-icon> markup as the first paint, so a live card update
         // cannot swap the rounded-line style for something else.
         const fleetIcon = (name) =>
             document.getElementById(`fleet-icon-${name}`)?.innerHTML.trim() ?? '';
@@ -505,8 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const badge = row.querySelector('[data-fleet-status-badge]');
                     if (badge && state.status !== 'revoked') {
-                        // Same vocabulary as the first paint, in one table rather
-                        // than a nested ternary: anything the server invents later
+                        // Same vocabulary as the first paint: anything the server invents later
                         // renders as itself instead of falling through a chain.
                         const labels = {
                             online: 'online',

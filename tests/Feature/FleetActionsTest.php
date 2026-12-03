@@ -447,12 +447,14 @@ class FleetActionsTest extends TestCase
      *
      * Actions moved into a dropdown; the handlers remain the same.
      */
-    public function test_the_row_actions_still_dispatch_their_modals(): void
+    public function test_active_device_card_actions_still_dispatch_their_modals(): void
     {
         $admin = $this->admin();
         $id = $this->agentToken->id;
 
         $page = $this->actingAs($admin)->get(route('agent.fleet'))->getContent();
+
+        $this->assertStringContainsString('data-fleet-device="'.$id.'"', $page);
 
         // Detail button (always visible as eye icon)
         $this->assertStringContainsString(
@@ -472,6 +474,23 @@ class FleetActionsTest extends TestCase
             'open-modal\', \'uninstall-agent-'.$id.'\'',
             $page,
             'Uninstall no longer opens its confirmation dialog.'
+        );
+    }
+
+    public function test_revoked_device_is_rendered_as_a_card_with_its_delete_action(): void
+    {
+        $this->agentToken->update(['is_active' => false]);
+
+        $page = $this->actingAs($this->admin())
+            ->get(route('agent.fleet'))
+            ->getContent();
+
+        $this->assertStringContainsString('data-revoked-device-card', $page);
+        $this->assertStringContainsString('field-laptop', $page);
+        $this->assertStringContainsString(
+            'open-modal\', \'delete-agent-'.$this->agentToken->id.'\'',
+            $page,
+            'Delete no longer opens the revoked-device confirmation dialog.'
         );
     }
 
