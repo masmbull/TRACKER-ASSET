@@ -96,7 +96,7 @@
                             ? ($settledCommand->result['message'] ?? null)
                             : null;
                     @endphp
-                    <article class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition duration-200 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
+                    <article class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition duration-200 hover:border-brand-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" x-data="{ actionsOpen: false }" :class="{ 'relative z-20': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
                         <div class="col-span-2 min-w-0 border-b border-gray-100 pb-3 dark:border-gray-800">
                             <button type="button"
                                     class="text-left w-full"
@@ -338,17 +338,16 @@
 
                                 @if($device->isUsable())
                                     {{-- Secondary actions in a dropdown --}}
-                                    <div class="relative" x-data="{ open: false }">
+                                    <div class="relative" @click.outside="actionsOpen = false">
                                         <button type="button"
-                                                @click="open = !open"
-                                                @click.outside="open = false"
+                                                @click="actionsOpen = !actionsOpen"
                                                 class="inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
                                                 aria-label="More actions"
-                                                aria-expanded="false">
+                                                :aria-expanded="actionsOpen.toString()">
                                             <x-icon name="more-vertical" class="h-5 w-5" />
                                         </button>
 
-                                        <div x-show="open"
+                                        <div x-show="actionsOpen"
                                              x-transition:enter="transition ease-out duration-100"
                                              x-transition:enter-start="opacity-0 scale-95"
                                              x-transition:enter-end="opacity-100 scale-100"
@@ -373,7 +372,7 @@
                                             @endif
 
                                             <button type="button"
-                                                    @click="$dispatch('open-modal', 'power-agent-{{ $device->id }}'); open = false"
+                                                    @click="$dispatch('open-modal', 'power-agent-{{ $device->id }}'); actionsOpen = false"
                                                     class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-none transition-colors">
                                                 <x-icon name="power" class="h-4 w-4" /> Power
                                             </button>
@@ -388,7 +387,7 @@
 
                                             @if($device->isOutdated() === true)
                                                 <button type="button"
-                                                        @click="$dispatch('open-modal', 'confirm-update-agent-{{ $device->id }}'); open = false"
+                                                        @click="$dispatch('open-modal', 'confirm-update-agent-{{ $device->id }}'); actionsOpen = false"
                                                         class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-warning-700 hover:bg-warning-50 dark:text-warning-300 dark:hover:bg-warning-500/10 rounded-none transition-colors">
                                                     <x-icon name="refresh" class="h-4 w-4" /> Update
                                                 </button>
@@ -396,7 +395,7 @@
 
                                             @if($telemetry?->is_elevated === false)
                                                 <button type="button"
-                                                        @click="$dispatch('open-modal', 'confirm-elevate-agent-{{ $device->id }}'); open = false"
+                                                        @click="$dispatch('open-modal', 'confirm-elevate-agent-{{ $device->id }}'); actionsOpen = false"
                                                         class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-none transition-colors">
                                                     <x-icon name="shield-plus" class="h-4 w-4" /> Make admin
                                                 </button>
@@ -429,14 +428,14 @@
                                                 </div>
                                             @else
                                                 <button type="button"
-                                                        @click="$dispatch('open-modal', 'uninstall-agent-{{ $device->id }}'); open = false"
+                                                        @click="$dispatch('open-modal', 'uninstall-agent-{{ $device->id }}'); actionsOpen = false"
                                                         class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10 rounded-none transition-colors">
                                                     <x-icon name="trash" class="h-4 w-4" /> Uninstall agent
                                                 </button>
                                             @endif
 
                                             <button type="button"
-                                                    @click.stop="$dispatch('open-modal', 'delete-agent-{{ $device->id }}'); open = false"
+                                                    @click.stop="$dispatch('open-modal', 'delete-agent-{{ $device->id }}'); actionsOpen = false"
                                                     class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10 rounded-none transition-colors">
                                                 <x-icon name="trash" class="h-4 w-4" /> Delete device
                                             </button>
