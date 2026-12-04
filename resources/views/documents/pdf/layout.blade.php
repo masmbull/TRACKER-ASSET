@@ -29,45 +29,54 @@
     .letterhead {
         width: 100%; border-collapse: collapse;
         border-top: 4px solid #DC2626;
-        border-bottom: 1px solid #E5E7EB;
-        padding: 8px 0 9px;
-        margin-bottom: 8px;
+        border-bottom: 0;
+        padding: 8px 0 0;
+        margin-bottom: 0;
         background: #FFFFFF;
     }
+    .letterhead-rule {
+        height: 1px; margin: 5px 0 7px;
+        background: #DC2626;
+    }
     .letterhead td { border: 0; vertical-align: top; }
-    .letterhead td.logo-cell { width: 78px; padding: 8px 10px; background: #DC2626; text-align: center; }
-    .logo-cell img { width: 58px; height: auto; display: block; margin: 0 auto; }
-    .letterhead td.entities { padding-left: 14px; }
+    .letterhead td.logo-cell {
+        width: 78px; padding: 8px 10px; background: #DC2626;
+        text-align: center; vertical-align: middle;
+    }
+    .logo-cell img {
+        max-width: 58px; max-height: 40px; width: auto; height: auto;
+        display: block; margin: 0 auto;
+    }
+    .letterhead td.entities { padding-left: 14px; vertical-align: middle; }
+    .entities .entity-name {font-size: 12px; line-height: 1.50;
+        text-transform: uppercase; letter-spacing: .01em;
+    }
     .entities .company-name {
-        font-size: 11.5px; font-weight: 800; color: #111827;
-        text-transform: uppercase; letter-spacing: .02em; line-height: 1.25;
-        margin-bottom: 3px;
+        font-weight: 800; color: #111827;
     }
-    .entities .legal-group {
-        border-left: 2px solid #DC2626; padding-left: 7px; margin: 2px 0 0;
-    }
+    .entities .legal-group { margin: 0; }
     .entities .legal {
-        font-size: 8px; font-weight: 600; line-height: 1.45; color: #4B5563;
+        font-weight: 600; color: #4B5563;
     }
-    .entities .tagline {
-        margin-top: 5px; font-size: 7px; color: #9CA3AF;
+    .footer-tagline {
         text-transform: uppercase; letter-spacing: .08em;
     }
-    .letterhead td.doc-title { text-align: right; width: 40%; padding-right: 10px; }
-    .doc-title .badge {
-        display: inline-block; margin-bottom: 4px; padding: 2px 7px;
-        border: 1px solid #FECACA; background: #FEF2F2;
-        font-size: 6.8px; font-weight: 800; color: #DC2626;
-        text-transform: uppercase; letter-spacing: .08em;
+    .letterhead td.doc-title {
+        width: 40%; padding-right: 10px;
+        text-align: right; vertical-align: middle;
     }
+    .doc-title-content { display: inline-block; max-width: 100%; text-align: right; }
     .doc-title h1 {
         margin: 0 0 5px; padding-bottom: 4px; border-bottom: 2px solid #DC2626;
         font-size: 12px; font-weight: 800; color: #111827;
         text-transform: uppercase; letter-spacing: .03em;
     }
-    .doc-meta { width: 100%; border-collapse: collapse; border: 1px solid #E5E7EB; background: #F9FAFB; }
-    .doc-meta td { border: 0; padding: 2px 7px; font-size: 7.6px; line-height: 1.4; }
-    .doc-meta td.meta-label { width: 28%; color: #6B7280; text-align: left; font-weight: 600; }
+    .doc-meta {
+        width: 100%;
+        border-collapse: collapse; border: 0; background: transparent;
+    }
+    .doc-meta td { border: 0; padding: 2px 0; font-size: 9px; line-height: 1.35; }
+    .doc-meta td.meta-label { width: 28%; color: #4B5563; text-align: left; font-weight: 700; }
     .doc-meta td.meta-value { color: #111827; text-align: right; font-weight: 700; }
 
     .intro {
@@ -116,8 +125,8 @@
 
     .document-form { font-size: 8.5px; line-height: 1.28; }
     .document-form .letterhead {
-        border-top: 0; border-bottom: 1px solid #DC2626;
-        padding: 5px 0 8px; margin-bottom: 7px;
+        border-top: 0; border-bottom: 0;
+        padding: 5px 0 0; margin-bottom: 0;
     }
     .document-form .letterhead td.logo-cell { width: 75px; padding: 8px; }
     .document-form .letterhead td.doc-title { width: 40%; padding-right: 7px; }
@@ -227,38 +236,38 @@
             <img src="{{ $logoUri }}" alt="{{ ($document['type'] ?? '') === 'BAST' ? '' : $companyName }}">
         </td>
         <td class="entities">
-            <div class="company-name">{{ $companyName }}</div>
-            @if(count($entities) > 0)
-                <div class="legal-group">
-                    @foreach($entities as $entity)
-                        <div class="legal">{{ $entity }}</div>
-                    @endforeach
-                </div>
-            @endif
-            <div class="tagline">IT Asset Management | Formulir Terkendali</div>
+            <div class="legal-group">
+                <div class="entity-name company-name">{{ $companyName }}</div>
+                @foreach($entities as $entity)
+                    <div class="entity-name legal">{{ $entity }}</div>
+                @endforeach
+            </div>
         </td>
         <td class="doc-title">
-            <span class="badge">Formulir Resmi</span>
-            <h1>@yield('title')</h1>
-            <table class="doc-meta">
-                <tr>
-                    <td class="meta-label">No.</td>
-                    <td class="meta-value">{{ $document['number'] }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Tanggal</td>
-                    <td class="meta-value">{{ $document['date_long'] ?? $document['date'] }}</td>
-                </tr>
-                @if(filled($document['nomor_surat'] ?? null) && $document['nomor_surat'] !== $document['number'])
+            <div class="doc-title-content">
+                <h1>@yield('title')</h1>
+                <table class="doc-meta">
                     <tr>
-                        <td class="meta-label">No. Surat</td>
-                        <td class="meta-value">{{ $document['nomor_surat'] }}</td>
+                        <td class="meta-label">No.</td>
+                        <td class="meta-value">{{ $document['number'] }}</td>
                     </tr>
-                @endif
-            </table>
+                    <tr>
+                        <td class="meta-label">Tanggal</td>
+                        <td class="meta-value">{{ $document['date_long'] ?? $document['date'] }}</td>
+                    </tr>
+                    @if(filled($document['nomor_surat'] ?? null) && $document['nomor_surat'] !== $document['number'])
+                        <tr>
+                            <td class="meta-label">No. Surat</td>
+                            <td class="meta-value">{{ $document['nomor_surat'] }}</td>
+                        </tr>
+                    @endif
+                </table>
+            </div>
         </td>
     </tr>
 </table>
+
+<div class="letterhead-rule" aria-hidden="true"></div>
 
 <div class="intro">
     {{ $documentIntro }}
@@ -266,13 +275,7 @@
 
 @yield('content')
 
-<table class="footer-accent" aria-hidden="true">
-    <tr>
-        <td class="accent-red"></td>
-        <td class="accent-gray"></td>
-        <td class="accent-light"></td>
-    </tr>
-</table>
+
 
 <div class="footer">
     Dokumen ini dihasilkan otomatis oleh {{ config('app.name') }} pada {{ now()->translatedFormat('d M Y H:i') }} WIB.

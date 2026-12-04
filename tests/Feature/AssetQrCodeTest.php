@@ -378,6 +378,12 @@ class AssetQrCodeTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('MITO GROUP ASSETS');
+        $response->assertSee('asset-lookup-open', false);
+        $response->assertSee('asset-lookup-modal', false);
+        $response->assertSee('document.body.append(assetLookupModal, customQrCreateModal, customQrLoading, customQrModal)', false);
+        $response->assertSee('custom-qr-open', false);
+        $response->assertSee('custom-qr-create-modal', false);
+        $response->assertSee('custom-qr-create-close', false);
         $response->assertSee('Create a QR code');
         $response->assertSee('Paste a link or type text to encode');
         $response->assertSee('custom-qr-loading', false);
@@ -396,6 +402,20 @@ class AssetQrCodeTest extends TestCase
 
         $this->assertSame(1, substr_count($html, '<aside'));
         $this->assertStringNotContainsString('data-sidebar-toggle', $html);
+    }
+
+    public function test_asset_lookup_modal_reopens_with_error_after_code_is_not_found(): void
+    {
+        $code = 'NOPE-QR-123';
+
+        $this->followingRedirects()
+            ->actingAs($this->user)
+            ->from(route('assets.qr.sheet'))
+            ->post(route('barcode.resolve'), ['code' => $code])
+            ->assertOk()
+            ->assertSee('id="asset-lookup-modal" class="no-print fixed inset-0 z-[100000] flex', false)
+            ->assertSee('value="'.$code.'"', false)
+            ->assertSee('No asset found for code', false);
     }
 
     public function test_qr_sheet_can_be_filtered(): void

@@ -63,7 +63,7 @@
         }
     </style>
 </head>
-<body class="min-h-full bg-slate-50 font-sans dark:bg-gray-950" data-mito-logo="{{ asset('images/mito-icon.png') }}">
+<body class="min-h-dvh bg-slate-50 font-sans dark:bg-gray-950" data-mito-logo="{{ asset('images/mito-icon.png') }}">
 
     {{-- Ambient animated background with depth --}}
     <div class="fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -88,10 +88,10 @@
         <span class="top-progress-label" aria-hidden="true">Loading</span>
     </div>
 
-    <div class="relative grid min-h-full lg:grid-cols-2">
+    <div class="relative grid min-h-dvh lg:grid-cols-2">
 
         {{-- Brand Panel (Desktop) --}}
-        <aside class="login-brand-panel relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-10 lg:px-16">
+        <aside class="login-brand-panel relative hidden min-h-dvh overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-10 lg:px-16">
             {{-- Layered glow background --}}
             <div class="pointer-events-none absolute inset-0" aria-hidden="true">
                 <div class="absolute -top-32 -left-32 h-[24rem] w-[24rem] rounded-full bg-brand-500/25 blur-3xl animate-pulse-glow"></div>
@@ -100,81 +100,58 @@
                 <div class="absolute inset-0 opacity-[0.05]" style="background-image:linear-gradient(rgba(255,255,255,.6) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.6) 1px,transparent 1px);background-size:80px 80px;"></div>
             </div>
 
-            {{-- Logo & Brand --}}
-            <div class="relative z-10 animate-fade-in-up stagger-1">
-                <div class="flex items-center gap-4 mb-2">
-                    <div class="relative group">
-                        <img src="{{ asset('images/mito-icon.png') }}" alt="MITO Electronic" width="64" height="64"
-                             class="h-16 w-16 rounded-2xl shadow-2xl ring-2 ring-white/20 transition-all duration-500 group-hover:scale-110 group-hover:ring-brand-400/50">
-                        {{-- Glow ring --}}
-                        <div class="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-500/40 to-brand-400/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10"></div>
-                    </div>
-                    <div class="leading-tight">
-                        <p class="text-xl font-bold tracking-wide text-white">MITO Electronic</p>
-                        <p class="text-sm text-white/60">IT Asset Management</p>
-                    </div>
-                </div>
-            </div>
-
             {{-- Hero Content --}}
-            <div class="relative z-10 max-w-xl animate-fade-in-up stagger-2">
-                <div class="mb-8 animate-slide-in-right stagger-3">
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-red-500/20 to-orange-400/10 text-red-200 shadow-xl shadow-black/20"><x-fa-icon name="cube" class="text-xl" /></span>
+            <div class="relative z-10 flex flex-1 items-center">
+                <div class="max-w-xl animate-fade-in-up stagger-2">
+                    <h1 class="text-4xl sm:text-5xl font-extrabold leading-tight text-white animate-slide-in-right stagger-4">
+                        Track every asset,<br><span class="bg-gradient-to-r from-white to-red-200 bg-clip-text text-transparent">from anywhere.</span>
+                    </h1>
+                    <p class="mt-6 text-base sm:text-lg leading-relaxed text-white/70 animate-slide-in-right stagger-5">
+                        One console for the hardware inventory, the laptops on the floor, and the agents reporting in real-time.
+                    </p>
+
+                    <ul class="mt-10 space-y-4 animate-fade-in stagger-6">
+                        @foreach([
+                            'Live fleet telemetry from every device',
+                            'Push scripts and updates to the fleet',
+                            'Audit trail for every asset movement',
+                            'Document generation (FAT, BAST, REPAIR, DISPOSAL)',
+                        ] as $point)
+                            <li class="flex items-center gap-4 text-base text-white/80 group">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-red-200 shadow-lg transition-all duration-300 group-hover:scale-105 group-hover:bg-white/10">
+                                    @if ($loop->first)
+                                        <x-icon name="laptop-pulse" class="h-5 w-5" />
+                                    @elseif ($loop->iteration === 2)
+                                        <x-icon name="code" class="h-5 w-5" />
+                                    @elseif ($loop->iteration === 3)
+                                        <x-icon name="activity" class="h-5 w-5" />
+                                    @else
+                                        <x-icon name="documents.index" class="h-5 w-5" />
+                                    @endif
+                                </span>
+                                {{ $point }}
+                            </li>
+                        @endforeach
+                    </ul>
                 </div>
-                <h1 class="text-4xl sm:text-5xl font-extrabold leading-tight text-white animate-slide-in-right stagger-4">
-                    Track every asset,<br><span class="bg-gradient-to-r from-white to-red-200 bg-clip-text text-transparent">from anywhere.</span>
-                </h1>
-                <p class="mt-6 text-base sm:text-lg leading-relaxed text-white/70 animate-slide-in-right stagger-5">
-                    One console for the hardware inventory, the laptops on the floor, and the agents reporting in real-time.
-                </p>
-
-                <ul class="mt-10 space-y-4 animate-fade-in stagger-6">
-                    @foreach([
-                        'Live fleet telemetry from every device',
-                        'Push scripts and updates to the fleet',
-                        'Audit trail for every asset movement',
-                        'Document generation (FAT, BAST, REPAIR, DISPOSAL)',
-                    ] as $point)
-                        <li class="flex items-center gap-4 text-base text-white/80 group">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-red-200 shadow-lg transition-all duration-300 group-hover:scale-105 group-hover:bg-white/10">
-                                <x-fa-icon name="check" class="text-sm" />
-                            </span>
-                            {{ $point }}
-                        </li>
-                    @endforeach
-                </ul>
             </div>
 
-            {{-- Footer Copyright (Brand Panel) --}}
-            <div class="relative z-10 pt-8 border-t border-white/10 animate-fade-in stagger-7">
-                <p class="text-sm text-white/40 text-center">&copy; {{ date('Y') }} MITO Electronic. All rights reserved.</p>
-                <p class="mt-1 text-xs text-white/30 text-center">TRACKER-ASSET v{{ config('app.version', '1.0.0') }}</p>
-            </div>
         </aside>
 
         {{-- Form Panel --}}
-        <main class="relative flex flex-col items-center justify-center bg-gradient-to-br from-white/85 via-slate-50/90 to-rose-50/90 px-5 py-12 dark:from-gray-950/90 dark:via-gray-950/90 dark:to-red-950/30 sm:px-8 lg:px-12">
+        <main class="relative grid min-h-dvh grid-rows-[1fr_auto] justify-items-center gap-5 bg-gradient-to-br from-white/85 via-slate-50/90 to-rose-50/90 px-5 py-8 dark:from-gray-950/90 dark:via-gray-950/90 dark:to-red-950/30 sm:px-8 sm:py-12 lg:px-12">
             {{-- Glass Card --}}
-            <div class="login-card animate-fade-in-up w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 shadow-2xl sm:p-10 dark:border-gray-700 dark:bg-gray-900">
+            <div class="login-card self-center animate-fade-in-up w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 shadow-2xl sm:p-10 dark:border-gray-700 dark:bg-gray-900">
 
-                {{-- Mobile Brand Header --}}
-                <div class="mb-10 text-center lg:hidden animate-fade-in-up stagger-1">
-                    <div class="relative inline-block mb-5 group">
+                {{-- Responsive Login Header --}}
+                <div class="mb-10 text-center animate-fade-in-up stagger-1">
+                    <div class="relative inline-block mb-5 lg:mb-6 group">
                         <img src="{{ asset('images/mito-icon.png') }}" alt="MITO Electronic" width="80" height="80"
-                             class="h-20 w-20 rounded-2xl shadow-2xl ring-2 ring-brand-400/30 transition-all duration-500 group-hover:scale-110 group:hover:ring-brand-400/60">
+                             class="h-20 w-20 rounded-2xl shadow-2xl ring-2 ring-brand-400/30 transition-all duration-500 group-hover:scale-110 group-hover:ring-brand-400/60">
                         <div class="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-500/40 to-brand-400/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10"></div>
                     </div>
-                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">TRACKER-ASSET</h1>
-                    <p class="mt-2 text-base text-gray-500 dark:text-gray-400">IT Asset Management System</p>
-                </div>
-
-                {{-- Desktop Form Header --}}
-                <div class="mb-10 hidden lg:block animate-fade-in-up stagger-2">
-                    <div class="text-center mb-6">
-                        <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-orange-500 text-white shadow-lg shadow-brand-500/25"><x-fa-icon name="shield-halved" class="text-xl" /></span>
-                    </div>
-                    <h2 class="text-3xl font-extrabold text-center text-gray-900 dark:text-white animate-slide-in-right stagger-3">Welcome Back</h2>
-                    <p class="mt-3 text-center text-base text-gray-500 dark:text-gray-400 animate-slide-in-right stagger-4">Sign in to access your dashboard</p>
+                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl lg:font-extrabold">TRACKER-ASSET</h1>
+                    <p class="mt-2 text-base text-gray-500 dark:text-gray-400 lg:mt-3">IT Asset Management System</p>
                 </div>
 
                 {{-- Error Alert --}}
@@ -186,7 +163,7 @@
                 @endif
 
                 {{-- Login Form --}}
-                <form method="POST" action="/login" class="space-y-6 animate-fade-in-up stagger-4">
+                <form method="POST" action="/login" class="flex flex-col gap-6 animate-fade-in-up stagger-4">
                     @csrf
                     
                     {{-- Email Field --}}
@@ -194,15 +171,12 @@
                         <label for="email" class="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">Email Address</label>
                         <div class="relative group">
                             <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center">
-                                <x-fa-icon name="envelope" class="text-sm text-gray-400 transition-colors group-focus-within:text-brand-500" />
+                                <x-icon name="mail" class="h-4 w-4 text-gray-400 transition-colors group-focus-within:text-brand-500" />
                             </div>
                             <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
                                    class="w-full rounded-xl border border-gray-200 bg-white/80 py-4 pl-12 pr-4 text-base text-gray-900 placeholder:text-gray-400 shadow-sm transition-all duration-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 focus:outline-none dark:border-gray-700 dark:bg-gray-800/60 dark:text-white dark:placeholder:text-gray-500 dark:focus:bg-gray-800 dark:focus:border-brand-500"
-                                   placeholder="you@company.com">
-                            <div class="absolute inset-y-0 right-0 pr-4 flex items-center">
-                                <span class="text-xs text-gray-400 opacity-0 group-focus-within:opacity-100 transition-opacity">Verified domain</span>
-                            </div>
-                        </div>
+                                   placeholder="Enter your email address">
+                    </div>
                     </div>
 
                     {{-- Password Field --}}
@@ -210,7 +184,7 @@
                         <label for="password" class="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">Password</label>
                         <div class="relative group">
                             <div class="pointer-events-none absolute inset-y-0 left-0 pl-4 flex items-center">
-                                <x-fa-icon name="lock" class="text-sm text-gray-400 transition-colors group-focus-within:text-brand-500" />
+                                <x-icon name="lock" class="h-4 w-4 text-gray-400 transition-colors group-focus-within:text-brand-500" />
                             </div>
                             <input :type="show ? 'text' : 'password'" id="password" name="password" required autocomplete="current-password"
                                    class="w-full rounded-xl border border-gray-200 bg-white/80 py-4 pl-12 pr-14 text-base text-gray-900 placeholder:text-gray-400 shadow-sm transition-all duration-200 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 focus:outline-none dark:border-gray-700 dark:bg-gray-800/60 dark:text-white dark:placeholder:text-gray-500 dark:focus:bg-gray-800 dark:focus:border-brand-500"
@@ -219,8 +193,8 @@
                                     class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 transition-colors hover:text-brand-600 dark:hover:text-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/50 rounded-r-xl"
                                     :aria-label="show ? 'Hide password' : 'Show password'"
                                     tabindex="0">
-                                <x-fa-icon x-show="!show" name="eye" class="text-sm" />
-                                <x-fa-icon x-show="show" x-cloak name="eye-slash" class="text-sm" />
+                                <x-icon x-show="!show" name="eye" class="h-4 w-4" />
+                                <x-icon x-show="show" x-cloak name="eye-off" class="h-4 w-4" />
                             </button>
                         </div>
                     </div>
@@ -229,7 +203,7 @@
                     <button type="submit"
                             class="group relative flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-brand-600 via-brand-500 to-brand-600 py-4 text-base font-semibold text-white shadow-xl shadow-brand-500/30 transition-all duration-300 hover:-translate-y-1 hover:from-brand-700 hover:via-brand-600 hover:to-brand-700 hover:shadow-brand-500/40 active:translate-y-0 active:scale-[0.99] disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:scale-100 focus:outline-none focus:ring-4 focus:ring-brand-500/30 animate-fade-in-up stagger-5">
                         <span class="relative z-10">Sign In</span>
-                        <x-fa-icon name="arrow-right" class="relative z-10 text-sm transition-transform group-hover:translate-x-1" />
+                        <x-icon name="arrow-right" class="relative z-10 h-4 w-4 transition-transform group-hover:translate-x-1" />
                         {{-- Shimmer overlay --}}
                         <span class="absolute inset-0 rounded-xl overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-300 animate-shimmer"></span>
                     </button>
@@ -251,19 +225,20 @@
                     </div>
                 @endif
 
-                {{-- Footer Info --}}
-                <div class="mt-8 pt-6 border-t border-gray-200/50 dark:border-gray-700/50 animate-fade-in-up stagger-7">
+                <div class="mt-8 border-t border-gray-200/50 pt-6 dark:border-gray-700/50 animate-fade-in-up stagger-7">
                     <p class="text-center text-sm text-gray-500 dark:text-gray-400">
                         {{ ($entraEnabled ?? false) ? 'Microsoft Entra ID SSO enabled' : 'Local Development Mode' }}
                     </p>
-                    <p class="mt-3 text-center text-xs text-gray-400 dark:text-gray-500">
-                        &copy; {{ date('Y') }} MITO Electronic. All rights reserved.
-                    </p>
-                    <p class="mt-1 text-center text-xs text-gray-400 dark:text-gray-500">
-                        TRACKER-ASSET v{{ config('app.version', '1.0.0') }}
-                    </p>
                 </div>
             </div>
+            <footer class="flex w-full max-w-md flex-col items-center gap-1 text-center animate-fade-in-up stagger-7">
+                <p class="text-xs text-gray-400 dark:text-gray-500">
+                    &copy; {{ date('Y') }} MITO Electronic. All rights reserved.
+                </p>
+                <p class="text-xs text-gray-400 dark:text-gray-500">
+                    TRACKER-ASSET v{{ config('app.version', '1.0.0') }}
+                </p>
+            </footer>
         </main>
     </div>
 </body>
