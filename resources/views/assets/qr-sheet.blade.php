@@ -290,8 +290,10 @@
             <span class="qr-bulkbar-spacer"></span>
             <x-button type="submit" variant="primary" size="sm">Print selected</x-button>
             <x-button type="submit" variant="secondary" size="sm" formaction="{{ route('assets.qr.pdf') }}">Download PDF</x-button>
+            {{-- An A4 PDF of QR codes only. The operator prints the PDF itself,
+                 not this page through the browser's print dialog. --}}
+            <x-button type="submit" variant="secondary" size="sm" formaction="{{ route('assets.qr.only.pdf') }}">QR saja (PDF A4)</x-button>
         </form>
-        <button type="button" class="qr-print-link" onclick="window.print()">Print this page</button>
     </div>
 
     {{-- The sticker card: the real 90x30mm label on the left, its identity on

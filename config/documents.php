@@ -12,7 +12,7 @@ return [
     // same "serah terima" event with a different direction, so they share one
     // template rather than three near-identical ones. BAST is the signed legal
     // minute; the remaining types are genuinely different documents.
-    'types' => ['FAT', 'BAST', 'DISPOSAL', 'REPAIR'],
+    'types' => ['FAT', 'BAST', 'DISPOSAL', 'REPAIR', 'JUALBELI'],
 
     /*
     | The signed-in operator, used to prefill the party fields on a blank FAT.
@@ -38,6 +38,7 @@ return [
         'BAST' => 'BAST/IT-{month}-{year}/{seq:4}',
         'REPAIR' => 'AST/RPR-{month}-{year}/{seq:4}',
         'DISPOSAL' => 'AST/DSP-{month}-{year}/{seq:4}',
+        'JUALBELI' => 'AST/JB-{month}-{year}/{seq:4}',
     ],
 
     /*
@@ -74,6 +75,7 @@ return [
             'Aset dihapus dari register',
             'Bukti pemusnahan/penjualan dilampirkan',
         ],
+        'JUALBELI' => [],
     ],
 
     /*
@@ -116,10 +118,18 @@ return [
             'statement_sender' => 'Saya selaku penyerah menyatakan aset ini tidak dapat digunakan lagi dan mengusulkannya untuk dihapus dari register setelah data dihapus permanen dan persetujuan diperoleh.',
             'statement_receiver' => 'Saya selaku penerima menyatakan telah menerima aset untuk dicatat penghapusannya dari register. Penghapusan data dilakukan permanen dan persetujuan telah diperoleh sesuai ketentuan yang berlaku.',
         ],
+        'JUALBELI' => [
+            'handover_date' => 'Tanggal Jual Beli',
+            'received_date' => 'Tanggal Serah Aset',
+            'statement' => 'PT penjual menyatakan aset ini dijual dan diserahkan kepada PT pembeli dalam kondisi seperti yang tercantum. PT pembeli menyatakan telah memeriksa dan menerima aset tersebut, serta akan mengelolanya sesuai ketentuan yang berlaku di lingkungannya.',
+            'statement_sender' => 'PT penjual menyatakan aset ini dijual dan diserahkan kepada PT pembeli dalam kondisi seperti yang tercantum. Sejak tanggal jual beli, hak dan tanggung jawab atas aset beralih kepada PT pembeli.',
+            'statement_receiver' => 'PT pembeli menyatakan telah memeriksa dan menerima aset yang dijual oleh PT penjual dalam kondisi seperti yang tercantum, dan akan mengelolanya sesuai ketentuan yang berlaku di lingkungannya.',
+        ],
     ],
 
-    // Signature roles on the document — typed name MVP (PRD §35).
-    'signatories' => ['Yang Menyerahkan', 'Yang Menerima', 'Mengetahui', 'IT'],
+    // Signature roles on the document — typed name MVP (PRD §35). Only the two
+    // people handing over and receiving the asset sign; there is no "Mengetahui".
+    'signatories' => ['Yang Menyerahkan', 'Yang Menerima'],
 
     /*
     | The legal entities printed in the letterhead, exactly as the official
@@ -133,6 +143,7 @@ return [
         'PT. Stein Perkasa Internasional',
         'PT. Mitra Elektro Perkasa',
         'PT. Perkasa Injeksi Indonesia',
+        'PT. SUKA DESSERT INDONESIA',
     ],
 
     /*
@@ -148,6 +159,7 @@ return [
         'BAST' => ['Laptop', 'Charger', 'Mouse', 'Tas Laptop', 'Keyboard External', 'Accessories Lain'],
         'REPAIR' => ['Laptop/PC', 'Charger', 'Mouse', 'Tas', 'Accessories'],
         'DISPOSAL' => ['Unit', 'Charger', 'Mouse', 'Tas', 'Kabel', 'Accessories'],
+        'JUALBELI' => [],
     ],
 
     // Wording carried on the face of the document, per type. The generic
@@ -158,6 +170,7 @@ return [
         'BAST' => 'Berita Acara Serah Terima Aset IT',
         'REPAIR' => 'Form Serah Terima Perangkat untuk Perbaikan',
         'DISPOSAL' => 'Berita Acara Penghapusan Aset IT',
+        'JUALBELI' => 'Berita Acara Jual Beli Aset IT antar PT',
     ],
 
     // Generated PDFs live here (local MVP; SharePoint later, PRD §37).

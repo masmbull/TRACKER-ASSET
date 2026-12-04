@@ -374,8 +374,7 @@ class DocumentGenerationTest extends TestCase
             'document_date' => '2026-09-22',
             'signatory_menyerahkan' => 'Andi',
             'signatory_menerima' => 'Budi',
-            'signatory_mengetahui' => 'Citra',
-            'signatory_it' => 'Deni',
+            'user_name' => 'Citra Karyawan',
             'checklist' => [0 => 'pass', 1 => 'fail'],
             'notes' => 'Unit sealed box',
         ]);
@@ -395,6 +394,7 @@ class DocumentGenerationTest extends TestCase
         $this->assertSame($this->asset->asset_id, $document->payload['asset']['asset_id']);
         $this->assertSame($this->asset->serial_number, $document->payload['asset']['serial_number']);
         $this->assertSame('Andi', $document->payload['signatories']['menyerahkan']);
+        $this->assertSame('Citra Karyawan', $document->payload['user_name']);
         $this->assertSame('Unit sealed box', $document->payload['notes']);
         $this->assertSame('pass', $document->payload['checklist'][0]['result']);
         $this->assertSame('fail', $document->payload['checklist'][1]['result']);
@@ -409,12 +409,11 @@ class DocumentGenerationTest extends TestCase
     }
 
     /**
-     * The signature box on the right is labelled "IT / Penyerah Aset". Its name
-     * must follow "Nama Penyerah", the field on the form people actually edit.
-     * When both boxes showed the derived default, changing the sender on the
-     * form still produced a PDF signed by the administrator for both parties.
+     * There are exactly two signature boxes. Each name follows its party field,
+     * so changing the sender on the form changes the sender on the PDF - there
+     * is no third "Mengetahui" box and no separate IT override shadowing it.
      */
-    public function test_signature_box_follows_the_sender_name_unless_overridden(): void
+    public function test_signature_boxes_follow_the_party_names(): void
     {
         $support = User::factory()->create(['role' => 'support']);
 
@@ -425,18 +424,32 @@ class DocumentGenerationTest extends TestCase
         ]);
 
         $signatories = Document::firstOrFail()->payload['signatories'];
-        $this->assertSame('Andi Penyerah', $signatories['it']);
+        $this->assertSame('Andi Penyerah', $signatories['menyerahkan']);
         $this->assertSame('Budi Penerima', $signatories['menerima']);
+        $this->assertArrayNotHasKey('mengetahui', $signatories);
+        $this->assertArrayNotHasKey('it', $signatories);
 
-        // An explicit IT signer still wins when the two people differ.
-        $this->actingAs($support)->post(route('documents.generate.store', $this->asset), [
-            'document_type' => 'FAT',
-            'signatory_menyerahkan' => 'Andi Penyerah',
-            'signatory_menerima' => 'Budi Penerima',
-            'signatory_it' => 'Deni IT',
-        ]);
+        $form = file_get_contents(resource_path('views/documents/pdf/_form.blade.php')) ?: '';
+        $this->assertStringNotContainsString('Mengetahui', $form);
+        $this->assertSame(2, substr_count($form, 'class="sign-cell-role"'));
+    }
 
-        $this->assertSame('Deni IT', Document::latest('id')->firstOrFail()->payload['signatories']['it']);
+    public function test_role_choice_and_employee_name_are_on_the_generate_form(): void
+    {
+        $support = User::factory()->create(['role' => 'support']);
+        $employee = User::factory()->create(['name' => 'Karyawan Pemegang', 'role' => 'viewer']);
+
+        $this->asset->update(['current_user_id' => $employee->id]);
+
+        $page = $this->actingAs($support)
+            ->get(route('documents.generate', $this->asset))
+            ->assertOk();
+
+        // The role picker is no longer limited to blank documents: whichever
+        // side the operator takes, the employee takes the other one.
+        $page->assertSee('name="operator_role" value="sender"', false)
+            ->assertSee('name="operator_role" value="receiver"', false)
+            ->assertSee('name="user_name" value="Karyawan Pemegang"', false);
     }
 
     public function test_the_clause_follows_the_operator_role_and_accessory_details_are_saved(): void

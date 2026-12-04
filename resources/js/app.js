@@ -513,7 +513,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             stale: 'stale',
                             'never scanned': 'never scanned',
                         };
-                        badge.textContent = labels[state.status] ?? state.status;
+                        // x-badge renders a dot child; badge.textContent would delete
+                        // it, so the label text node is updated in place instead.
+                        const badgeText = Array.from(badge.childNodes)
+                            .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+                        const nextLabel = labels[state.status] ?? state.status;
+                        if (badgeText) {
+                            badgeText.textContent = ' ' + nextLabel;
+                        } else {
+                            badge.textContent = nextLabel;
+                        }
                         badge.classList.toggle('bg-success-50', state.status === 'online');
                         badge.classList.toggle('text-success-600', state.status === 'online');
                         badge.classList.toggle('dark:bg-success-500/15', state.status === 'online');
@@ -580,11 +589,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const battery = row.querySelector('[data-fleet-battery]');
                     if (battery && state.battery_percent !== null && state.battery_percent !== undefined) {
-                        battery.innerHTML = `<span class="font-medium ${state.battery_alert ? 'text-error-500' : 'text-gray-700 dark:text-gray-300'}">${state.battery_percent}%</span><span class="block text-theme-xs text-gray-500 dark:text-gray-400">health ${state.battery_health ?? '—'}%</span>`;
+                        // Same markup as the first paint: percent, a charge bar, then
+                        // health. Writing plain text here would drop the bar the
+                        // server rendered 15 seconds earlier.
+                        const pct = Number(state.battery_percent);
+                        const barColor = pct > 50 ? 'bg-success-500' : (pct > 20 ? 'bg-warning-500' : 'bg-error-500');
+                        battery.innerHTML = `<span class="font-medium ${state.battery_alert ? 'text-error-500' : 'text-gray-700 dark:text-gray-300'}">${pct}%</span><div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"><div class="h-full rounded-full transition-all duration-700 ${barColor}" style="width: ${pct}%"></div></div><span class="block text-theme-xs text-gray-500 dark:text-gray-400">health ${state.battery_health ?? '—'}%</span>`;
                     }
                     const disk = row.querySelector('[data-fleet-disk]');
                     if (disk && state.disk_free_percent !== null && state.disk_free_percent !== undefined) {
-                        disk.innerHTML = `<span class="font-medium ${state.disk_free_percent <= 10 ? 'text-error-500' : 'text-gray-700 dark:text-gray-300'}">${state.disk_free_percent}%</span><span class="block text-theme-xs text-gray-500 dark:text-gray-400">${state.disk_free_gb ?? '—'} GB free</span>`;
+                        const pct = Math.round(Number(state.disk_free_percent));
+                        const barColor = pct > 50 ? 'bg-success-500' : (pct > 20 ? 'bg-warning-500' : 'bg-error-500');
+                        disk.innerHTML = `<span class="font-medium ${pct <= 10 ? 'text-error-500' : 'text-gray-700 dark:text-gray-300'}">${pct}%</span><div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"><div class="h-full rounded-full transition-all duration-700 ${barColor}" style="width: ${pct}%"></div></div><span class="block text-theme-xs text-gray-500 dark:text-gray-400">${state.disk_free_gb ?? '—'} GB free</span>`;
                     }
                     const admin = row.querySelector('[data-fleet-admin-elevated]');
                     if (admin && state.is_elevated !== undefined) {
@@ -592,7 +608,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             ? 'text-success-600 dark:text-success-400'
                             : 'text-gray-500 dark:text-gray-400';
                         const label = state.is_elevated ? 'Admin Elevated' : 'Standard User';
-                        admin.innerHTML = `<span class="inline-flex items-center gap-1 font-medium ${tone}">${fleetIcon(state.is_elevated ? 'access' : 'users')} ${label}</span>`;
+                        admin.innerHTML = `<span class="inline-flex items-center gap-1.5 font-medium ${tone}">${fleetIcon(state.is_elevated ? 'access' : 'users')} ${label}</span>`;
                     }
 
                     // Agent Version column update
@@ -600,8 +616,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (versionCell && state.agent_version !== undefined) {
                         const isOutdated = state.is_outdated;
                         const versionLabel = state.version_label || state.agent_version || 'unknown';
-                        let badgeClasses = 'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-all duration-300 hover:scale-[1.02]';
-                        let iconHtml = '<svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>';
+                        let badgeClasses = 'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all duration-300 hover:scale-[1.02]';
+                        // Same cube icon as the first paint, read from the blade
+                        // template, so a refresh cannot swap FA for a bare SVG.
+                        let iconHtml = fleetIcon('cube') || '<i class="fa-solid fa-cube h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>';
                         let dotHtml = '';
 
                         if (isOutdated === true) {

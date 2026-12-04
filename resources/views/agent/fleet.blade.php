@@ -8,15 +8,19 @@
         <div class="flex flex-wrap items-center gap-2">
             <form method="POST" action="{{ route('agent.scanAll') }}" data-modal-action>
                 @csrf
-                <x-button type="submit" variant="secondary" size="sm">Scan All Devices</x-button>
+                <x-button type="submit" variant="secondary" size="sm">
+                    <x-fa-icon name="rotate" class="shrink-0" /> Scan All Devices
+                </x-button>
             </form>
-            <x-button type="button" variant="primary" size="sm" @click="$dispatch('open-modal', 'confirm-update-all-agents')">Update All Agents</x-button>
+            <x-button type="button" variant="primary" size="sm" @click="$dispatch('open-modal', 'confirm-update-all-agents')">
+                <x-fa-icon name="arrow-up" class="shrink-0" /> Update All Agents
+            </x-button>
             {{-- One-time setup on the operator's own PC: lets the browser open
                  UltraViewer straight from the Remote result dialog. --}}
             <a href="{{ route('agent.remote.protocol') }}" download
                title="Install the tracker-remote protocol once on this PC so Remote opens UltraViewer automatically"
-               class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-theme-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">
-                <x-icon name="remote" class="h-4 w-4" /> Remote setup
+               class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-theme-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:shadow-md transition-all duration-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 group">
+                <x-fa-icon name="computer" class="shrink-0 group-hover:rotate-12 transition-transform duration-200" /> <span class="group-hover:underline">Remote setup</span>
             </a>
         </div>
     </x-slot:actions>
@@ -41,32 +45,55 @@
      only glanceable; the numbers an operator acts on are still here, just
      without the card scaffolding. --}}
 <div class="mb-4 flex flex-col items-start gap-2 text-theme-sm text-gray-600 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2 dark:text-gray-300">
-    <span><span class="font-semibold text-gray-800 dark:text-white" data-fleet-online>{{ $stats['online'] }}</span>/{{ $stats['devices'] }} online</span>
+    <div class="flex items-center gap-2 font-semibold text-gray-800 dark:text-white">
+        <span data-fleet-online>{{ $stats['online'] }}</span>/{{ $stats['devices'] }} online
+        <span class="inline-block w-1.5 h-1.5 rounded-full {{ $stats['online'] > 0 ? 'bg-success-500 animate-pulse' : 'bg-gray-400' }}" aria-hidden="true"></span>
+    </div>
+
     @if($stats['battery_alerts'] > 0)
-        <x-badge variant="warning">{{ $stats['battery_alerts'] }} battery</x-badge>
+        <x-badge variant="warning" class="animate-pulse">
+            <x-fa-icon name="battery-low" class="shrink-0" />
+            {{ $stats['battery_alerts'] }} battery
+        </x-badge>
     @endif
     @if($stats['disk_alerts'] > 0)
-        <x-badge variant="error">{{ $stats['disk_alerts'] }} low disk</x-badge>
+        <x-badge variant="error">
+            <x-fa-icon name="hard-drive" class="shrink-0" />
+            {{ $stats['disk_alerts'] }} low disk
+        </x-badge>
     @endif
     @if($stats['critical_alerts'] > 0)
-        <x-badge variant="error">{{ $stats['critical_alerts'] }} critical</x-badge>
+        <x-badge variant="error" class="animate-pulse">
+            <x-fa-icon name="circle-exclamation" class="shrink-0" />
+            {{ $stats['critical_alerts'] }} critical
+        </x-badge>
     @elseif($stats['security_alerts'] > 0)
-        <x-badge variant="warning">{{ $stats['security_alerts'] }} findings</x-badge>
+        <x-badge variant="warning">
+            <x-fa-icon name="triangle-exclamation" class="shrink-0" />
+            {{ $stats['security_alerts'] }} findings
+        </x-badge>
     @endif
     @if($stats['unregistered'] > 0)
         {{-- The one number that is work waiting on a person rather than on a
              machine. Placed here rather than in a KPI card because it is the
              only line on this page that implies an action. --}}
         <a href="{{ route('agent.fleet', ['unregistered' => 1]) }}"
-           class="inline-flex items-center gap-1 rounded-lg bg-warning-50 px-2 py-1 font-medium text-warning-700 hover:bg-warning-100 dark:bg-warning-500/10 dark:text-warning-300">
-            {{ $stats['unregistered'] }} not on the register
+           class="inline-flex items-center gap-1.5 rounded-xl border border-warning-200 bg-warning-50 px-3 py-2 text-theme-sm font-medium text-warning-700 shadow-sm hover:bg-warning-100 hover:shadow-md transition-all duration-200 dark:border-warning-500/20 dark:bg-warning-500/10 dark:text-warning-600 dark:hover:bg-warning-500/5 group">
+            <x-fa-icon name="user-plus" class="shrink-0 group-hover:rotate-12 transition-transform duration-200" />
+            <span>{{ $stats['unregistered'] }} not on the register</span>
         </a>
     @endif
     @if($stats['pending_commands'] > 0)
-        <x-badge variant="brand">{{ $stats['pending_commands'] }} queued</x-badge>
+        <x-badge variant="brand" class="animate-pulse">
+            <x-fa-icon name="clipboard-list" class="shrink-0" />
+            {{ $stats['pending_commands'] }} queued
+        </x-badge>
     @endif
     @if($stats['battery_alerts'] === 0 && $stats['disk_alerts'] === 0 && $stats['security_alerts'] === 0)
-        <x-badge variant="success">all clear</x-badge>
+            <x-badge variant="success">
+                <x-fa-icon name="circle-check" class="shrink-0" />
+                all clear
+            </x-badge>
     @endif
 </div>
 <x-card title="Active Devices" subtitle="Click any device to see everything it reports. Updates live — no need to refresh." data-fleet-refresh-url="{{ route('agent.fleet.refresh') }}">
@@ -82,10 +109,6 @@
                         $telemetry = $device->telemetry;
                         $fp = $device->fingerprint;
                         $audit = $telemetry?->asset_id ? ($latestAudits[$device->id] ?? null) : null;
-                        // Computed by the controller and shared with the 15-second
-                        // refresh: this page used to derive its own copy of the same
-                        // rule, so a device could load as "stale" and flip to "online"
-                        // a quarter of a minute later without anyone touching it.
                         $state = $deviceStates[$device->id]
                             ?? ['status' => 'revoked', 'reason' => null, 'agent_mode' => 'unknown'];
                         $status = $state['status'];
@@ -95,43 +118,52 @@
                         $settledMessage = is_array($settledCommand?->result)
                             ? ($settledCommand->result['message'] ?? null)
                             : null;
+                        $isSettingUp = $deviceOperation !== null
+                            && in_array($deviceOperation->command, ['install', 'update'], true);
                     @endphp
-                    <article class="group grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-gray-200 bg-white p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" x-data="{ actionsOpen: false }" :class="{ 'relative z-[60]': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
-                        <div class="col-span-2 min-w-0 border-b border-gray-100 pb-2 xl:basis-[12rem] xl:grow xl:border-b-0 xl:pb-0 xl:pr-3 dark:border-gray-800">
+                    <article class="group relative grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-300/50 hover:shadow-md dark:border-gray-800/50 dark:bg-gray-900/50 dark:hover:border-brand-500/30 dark:hover:shadow-lg" x-data="{ actionsOpen: false }" :class="{ 'ring-1 ring-brand-500/30': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
+                        <div class="col-span-2 min-w-0 border-b border-gray-50 pb-2 mb-1 xl:border-b-0 xl:pb-0 xl:pr-3 dark:border-gray-800">
                             <button type="button"
-                                    class="text-left w-full"
+                                    class="text-left w-full group/card"
                                     @click="$dispatch('open-modal', 'device-{{ $device->id }}')">
-                                <span class="block break-words text-theme-sm font-medium text-gray-800 hover:text-brand-600 dark:text-white">
-                                    {{ $device->name }}
-                                </span>
+                                <div class="flex items-center gap-2">
+                                    <span class="block break-words text-theme-sm font-medium text-gray-800 group-hover/card:text-brand-600 dark:text-white dark:group-hover/card:text-brand-400 transition-colors duration-200">
+                                        {{ $device->name }}
+                                    </span>
+                                    <span class="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 text-theme-xs text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                                        {{ $device->device_id }}
+                                    </span>
+                                </div>
                                 <span class="mt-0.5 block break-all text-theme-xs text-gray-500 dark:text-gray-400">
                                     {{ $telemetry?->hostname ?? $device->device_id ?? '—' }}
                                     @if($telemetry?->logged_in_user)
-                                        · {{ $telemetry->logged_in_user }}
+                                        <span class="ml-1">·</span> {{ $telemetry->logged_in_user }}
                                     @endif
                                 </span>
                                 {{-- Admin capability --}}
-                                @if($telemetry?->is_elevated === true)
-                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-theme-xs font-medium text-success-700 dark:bg-success-500/10 dark:text-success-300" title="Agent runs with administrator rights — can run system-level scripts">
-                                        <x-icon name="access" class="h-2.5 w-2.5" />
-                                        admin
-                                    </span>
-                                @elseif($telemetry?->is_elevated === false)
-                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-warning-50 px-2 py-0.5 text-theme-xs font-medium text-warning-700 dark:bg-warning-500/10 dark:text-warning-300" title="Agent runs as a standard user — system-level scripts will fail until it is elevated">
-                                        <x-icon name="settings" class="h-2.5 w-2.5" />
-                                        no admin
-                                    </span>
-                                @endif
+                                <div class="mt-1 flex flex-wrap gap-1.5">
+                                    @if($telemetry?->is_elevated === true)
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-success-50 px-2 py-0.5 text-theme-xs font-medium text-success-700 dark:bg-success-500/10 dark:text-success-300" title="Agent runs with administrator rights — can run system-level scripts">
+                                            <x-fa-icon name="user-shield" class="shrink-0" />
+                                            admin
+                                        </span>
+                                    @elseif($telemetry?->is_elevated === false)
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-warning-50 px-2 py-0.5 text-theme-xs font-medium text-warning-700 dark:bg-warning-500/10 dark:text-warning-300" title="Agent runs as a standard user — system-level scripts will fail until it is elevated">
+                                            <x-fa-icon name="user" class="shrink-0" />
+                                            standard user
+                                        </span>
+                                    @endif
+                                </div>
                             </button>
                         </div>
                         <div class="min-w-0 xl:basis-[8rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><x-fa-icon name="circle-dot" class="mr-1 text-[10px]" />Status</span>
                             {{-- Keep this branch flat so the Blade component compiles cleanly. --}}
-                            @php
-                                $isSettingUp = $deviceOperation !== null
-                                    && in_array($deviceOperation->command, ['install', 'update'], true);
-                            @endphp
 
+                            {{-- The badge's text is owned by resources/js/app.js on
+                                 every 15-second refresh (it replaces textContent), so
+                                 these branches render plain text only — an icon inside
+                                 would silently vanish on the next poll. --}}
                             @if($status === 'revoked')
                                 <x-badge variant="error" :dot="true" data-fleet-status-badge>revoked</x-badge>
                             @elseif($status === 'online')
@@ -185,14 +217,21 @@
                                  page was opened; only its visibility depends on the
                                  first paint. --}}
                             <div class="mt-1.5 w-full max-w-[16rem] {{ $isSettingUp ? '' : 'hidden' }}" data-fleet-operation>
-                                <div @class([
-                                    'mb-1 text-theme-xs break-words',
-                                    'text-gray-500 dark:text-gray-400' => ! $isSettingUp || ! $deviceOperation->isStalled(),
-                                    'font-medium text-error-500' => $isSettingUp && $deviceOperation->isStalled(),
-                                ]) data-fleet-operation-label>{{ $isSettingUp ? $deviceOperation->progressLabel() : '' }}</div>
-                                <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                                {{-- The gear sits outside [data-fleet-operation-label]:
+                                     the 15-second refresh assigns label.textContent,
+                                     which would destroy any child node (the icon) it
+                                     found inside. --}}
+                                <div class="mb-1 flex items-center gap-1.5">
+                                    <x-fa-icon name="gear" class="shrink-0 animate-spin text-gray-400 dark:text-gray-500" />
                                     <div @class([
-                                        'h-full rounded-full transition-all duration-500',
+                                        'min-w-0 break-words text-theme-xs',
+                                        'text-gray-500 dark:text-gray-400' => ! $isSettingUp || ! $deviceOperation->isStalled(),
+                                        'font-medium text-error-500' => $isSettingUp && $deviceOperation->isStalled(),
+                                    ]) data-fleet-operation-label>{{ $isSettingUp ? $deviceOperation->progressLabel() : '' }}</div>
+                                </div>
+                                <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                                    <div @class([
+                                        'h-full rounded-full transition-all duration-700 ease-out',
                                         'bg-brand-500' => ! $isSettingUp || ! $deviceOperation->isStalled(),
                                         'bg-error-500' => $isSettingUp && $deviceOperation->isStalled(),
                                     ]) data-fleet-operation-bar style="width: {{ $isSettingUp ? max($deviceOperation->progress ?? 2, 2) : 2 }}%"></div>
@@ -217,7 +256,7 @@
                                         bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 border border-gray-200 dark:border-gray-700
                                     @endif"
                                     title="{{ $isOutdated === true ? 'Outdated - Update available' : ($isOutdated === false ? 'Up to date' : 'Version unknown') }}">
-                                    <x-icon name="cube" class="h-3.5 w-3.5 shrink-0" />
+                                    <x-fa-icon name="cube" class="shrink-0" />
                                     <span class="min-w-0 truncate font-mono" title="{{ $versionLabel }}">{{ $versionLabel }}</span>
                                     @if($isOutdated === true)
                                         <span class="animate-pulse flex h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" aria-hidden="true"></span>
@@ -245,6 +284,14 @@
                                     'text-error-500' => $telemetry->hasLowBattery() || $telemetry->hasWeakBattery(),
                                     'text-gray-700 dark:text-gray-300' => ! $telemetry->hasLowBattery() && ! $telemetry->hasWeakBattery(),
                                 ])>{{ $telemetry->battery_percent }}%</span>
+                                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                                    <div @class([
+                                        'h-full rounded-full transition-all duration-700',
+                                        'bg-success-500' => $telemetry->battery_percent > 50,
+                                        'bg-warning-500' => $telemetry->battery_percent > 20 && $telemetry->battery_percent <= 50,
+                                        'bg-error-500' => $telemetry->battery_percent <= 20,
+                                    ]) style="width: {{ $telemetry->battery_percent }}%"></div>
+                                </div>
                                 <span class="block text-theme-xs text-gray-500 dark:text-gray-400">health {{ $telemetry->battery_health ?? '—' }}%</span>
                             @else
                                 <span class="text-gray-400">—</span>
@@ -260,6 +307,14 @@
                                     'text-error-500' => $telemetry->hasLowDisk(),
                                     'text-gray-700 dark:text-gray-300' => ! $telemetry->hasLowDisk(),
                                 ])>{{ round((float) $telemetry->disk_free_percent) }}%</span>
+                                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                                    <div @class([
+                                        'h-full rounded-full transition-all duration-700',
+                                        'bg-success-500' => $telemetry->disk_free_percent > 50,
+                                        'bg-warning-500' => $telemetry->disk_free_percent > 20 && $telemetry->disk_free_percent <= 50,
+                                        'bg-error-500' => $telemetry->disk_free_percent <= 20,
+                                    ]) style="width: {{ round((float) $telemetry->disk_free_percent) }}%"></div>
+                                </div>
                                 <span class="block text-theme-xs text-gray-500 dark:text-gray-400">
                                     {{ number_format((float) $telemetry->disk_free_gb, 0) }} GB free
                                 </span>
@@ -268,10 +323,10 @@
                             @endif
                             </div>
                         </div>
-                        <div class="min-w-0 xl:basis-[3.5rem] xl:grow">
+                        <div class="min-w-0 text-theme-sm text-gray-700 xl:basis-[3.5rem] xl:grow dark:text-gray-300">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Remote</span>
                             @if($device->isUsable())
-                                <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action class="inline-flex">
+                                <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action class="inline-flex items-center gap-1.5">
                                     @csrf
                                     <x-row-action type="submit" variant="info" icon="remote" title="Read UltraViewer ID/password and open remote session" class="p-1.5" />
                                 </form>
@@ -281,16 +336,22 @@
                         </div>
                         <div class="min-w-0 text-theme-sm text-gray-700 xl:basis-[6.5rem] xl:grow dark:text-gray-300">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Privileges</span>
-                            <div data-fleet-admin-elevated>
+                            <div data-fleet-admin-elevated class="flex items-center gap-1.5">
                             @php
                                 $elevated = $telemetry?->is_elevated ?? $fp?->is_elevated;
                             @endphp
                             {{-- Elevation is reported on every heartbeat, so telemetry
                                  is the live answer; the fingerprint has no such field. --}}
                             @if($elevated === true)
-                                <span class="inline-flex items-center gap-1 font-medium text-success-600 dark:text-success-400"><x-icon name="access" class="h-3.5 w-3.5" /> Admin Elevated</span>
+                                <span class="inline-flex items-center gap-1.5 font-medium text-success-600 dark:text-success-400">
+                                    <x-fa-icon name="user-shield" class="shrink-0" />
+                                    Admin Elevated
+                                </span>
                             @elseif($elevated === false)
-                                <span class="inline-flex items-center gap-1 font-medium text-gray-500 dark:text-gray-400"><x-icon name="users" class="h-3.5 w-3.5" /> Standard User</span>
+                                <span class="inline-flex items-center gap-1.5 font-medium text-gray-500 dark:text-gray-400">
+                                    <x-fa-icon name="user" class="shrink-0" />
+                                    Standard User
+                                </span>
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
@@ -299,11 +360,15 @@
                         <div class="min-w-0 xl:basis-[3.5rem] xl:grow">
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Security</span>
                             @if($deviceFindings)
-                                <x-badge :variant="collect($deviceFindings)->contains('severity', 'danger') ? 'error' : 'warning'">
+                                <x-badge :variant="collect($deviceFindings)->contains('severity', 'danger') ? 'error' : 'warning'" class="animate-pulse">
+                                    <x-fa-icon name="triangle-exclamation" class="shrink-0" />
                                     {{ count($deviceFindings) }}
                                 </x-badge>
                             @elseif($fp)
-                                <x-badge variant="success">✓</x-badge>
+                                <x-badge variant="success">
+                                    <x-fa-icon name="shield-halved" class="shrink-0" />
+                                    secure
+                                </x-badge>
                             @else
                                 <span class="text-gray-400">—</span>
                             @endif
@@ -312,13 +377,14 @@
                             <span class="mb-0.5 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Register</span>
                             @if($telemetry?->asset_id !== null)
                                 <a href="{{ route('assets.show', $telemetry->asset) }}"
-                                   class="text-theme-sm font-medium text-brand-500 hover:text-brand-600 whitespace-nowrap">
+                                   class="inline-flex items-center gap-1.5 text-theme-sm font-medium text-brand-500 hover:text-brand-600 whitespace-nowrap group">
+                                    <x-fa-icon name="tag" class="shrink-0 group-hover:rotate-12 transition-transform duration-200" />
                                     {{ $telemetry->asset->asset_id }}
                                 </a>
                             @elseif($device->isUsable())
                                 <a href="{{ route('agent.promote', $device) }}"
-                                   class="inline-flex items-center gap-1 text-theme-sm font-medium text-warning-600 hover:text-warning-700 whitespace-nowrap">
-                                    <x-icon name="plus" class="h-3.5 w-3.5" />
+                                   class="inline-flex items-center gap-1.5 text-theme-sm font-medium text-warning-600 hover:text-warning-700 whitespace-nowrap group">
+                                    <x-fa-icon name="plus" class="shrink-0 group-hover:rotate-12 transition-transform duration-200" />
                                     Add to register
                                 </a>
                                 @if(($unmatchedScans[$device->id] ?? 0) > 0)
@@ -330,7 +396,7 @@
                                 <span class="text-gray-400">—</span>
                             @endif
                         </div>
-                        <div class="col-span-2 flex min-w-0 items-center justify-between border-t border-gray-100 pt-2 xl:basis-[7rem] xl:grow-0 xl:border-l xl:border-t-0 xl:pl-3 xl:pt-0 dark:border-gray-800">
+                        <div class="col-span-2 flex min-w-0 items-center justify-between border-t border-gray-50 pt-2 xl:basis-[7rem] xl:grow-0 xl:border-l xl:border-t-0 xl:pl-3 xl:pt-0 dark:border-gray-800">
                             <span class="text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Actions</span>
                             <div class="flex items-center justify-end gap-1">
                                 {{-- Primary action: Detail (always visible) --}}
@@ -341,22 +407,23 @@
                                     <div class="relative" @click.outside="actionsOpen = false">
                                         <button type="button"
                                                 @click="actionsOpen = !actionsOpen"
-                                                class="inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
+                                                class="inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:text-brand-600 hover:bg-brand-50 dark:text-gray-400 dark:hover:bg-gray-800 transition-all duration-200"
+                                                :class="{ 'rotate-90 bg-brand-50 text-brand-600 dark:bg-gray-800': actionsOpen }"
                                                 aria-label="More actions"
                                                 :aria-expanded="actionsOpen.toString()">
-                                            <x-icon name="more-vertical" class="h-5 w-5" />
+                                            <x-fa-icon name="ellipsis-vertical" class="h-4 w-4 transition-transform duration-300" />
                                         </button>
 
                                         <div x-show="actionsOpen"
-                                             x-transition:enter="transition ease-out duration-100"
-                                             x-transition:enter-start="opacity-0 scale-95"
-                                             x-transition:enter-end="opacity-100 scale-100"
-                                             x-transition:leave="transition ease-in duration-75"
+                                             x-transition:enter="transition ease-out duration-200"
+                                             x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                             x-transition:leave="transition ease-in duration-150"
                                              x-transition:leave-start="opacity-100 scale-100"
                                              x-transition:leave-end="opacity-0 scale-95"
-                                             class="absolute right-0 top-full mt-1.5 min-w-[14rem] rounded-lg bg-white shadow-lg ring-1 ring-black/5 dark:bg-gray-800 dark:ring-white/10 z-50 py-1"
+                                             class="absolute right-0 top-full mt-1.5 min-w-[14rem] rounded-xl border border-gray-100 bg-white shadow-xl shadow-gray-200/50 ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800 dark:shadow-gray-900/50 dark:ring-white/10 z-50 py-1.5"
                                              style="display: none;">
-                                            <div class="px-2 py-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                            <div class="px-3 py-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                                 Actions
                                             </div>
                                             <hr class="my-1 border-gray-100 dark:border-gray-700" />
@@ -365,39 +432,39 @@
                                                 <form method="POST" action="{{ route('agent.wake', $device) }}" data-modal-action class="block">
                                                     @csrf
                                                     <button type="submit"
-                                                            class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-none transition-colors">
-                                                        <x-icon name="wake" class="h-4 w-4" /> Wake
+                                                            class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-lg mx-0 transition-all duration-150 group">
+                                                        <span class="inline-flex w-5 justify-center"><x-fa-icon name="sun" class="h-4 w-4 text-warning-500 group-hover:animate-pulse" /></span> Wake
                                                     </button>
                                                 </form>
                                             @endif
 
                                             <button type="button"
                                                     @click="$dispatch('open-modal', 'power-agent-{{ $device->id }}'); actionsOpen = false"
-                                                    class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-none transition-colors">
-                                                <x-icon name="power" class="h-4 w-4" /> Power
+                                                    class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-lg transition-all duration-150 group">
+                                                <span class="inline-flex w-5 justify-center"><x-fa-icon name="power-off" class="h-4 w-4 text-error-500 group-hover:animate-pulse" /></span> Power
                                             </button>
 
                                             <form method="POST" action="{{ route('agent.scan', $device) }}" data-modal-action class="block">
                                                 @csrf
                                                 <button type="submit"
-                                                        class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-none transition-colors">
-                                                    <x-icon name="laptop-pulse" class="h-4 w-4" /> Scan
+                                                        class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-lg transition-all duration-150 group">
+                                                    <span class="inline-flex w-5 justify-center"><x-fa-icon name="magnifying-glass" class="h-4 w-4 text-brand-500 group-hover:animate-spin" /></span> Scan
                                                 </button>
                                             </form>
 
                                             @if($device->isOutdated() === true)
                                                 <button type="button"
                                                         @click="$dispatch('open-modal', 'confirm-update-agent-{{ $device->id }}'); actionsOpen = false"
-                                                        class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-warning-700 hover:bg-warning-50 dark:text-warning-300 dark:hover:bg-warning-500/10 rounded-none transition-colors">
-                                                    <x-icon name="refresh" class="h-4 w-4" /> Update
+                                                        class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-warning-700 hover:bg-warning-50 dark:text-warning-300 dark:hover:bg-warning-500/10 rounded-lg transition-all duration-150 group">
+                                                    <span class="inline-flex w-5 justify-center"><x-fa-icon name="arrow-up" class="h-4 w-4 group-hover:-translate-y-0.5 transition-transform duration-200" /></span> Update
                                                 </button>
                                             @endif
 
                                             @if($telemetry?->is_elevated === false)
                                                 <button type="button"
                                                         @click="$dispatch('open-modal', 'confirm-elevate-agent-{{ $device->id }}'); actionsOpen = false"
-                                                        class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-none transition-colors">
-                                                    <x-icon name="shield-plus" class="h-4 w-4" /> Make admin
+                                                        class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700 dark:text-gray-200 dark:hover:bg-gray-700/50 rounded-lg transition-all duration-150 group">
+                                                    <span class="inline-flex w-5 justify-center"><x-fa-icon name="user-shield" class="h-4 w-4 text-success-500 group-hover:scale-110 transition-transform duration-200" /></span> Make admin
                                                 </button>
                                             @endif
 
@@ -415,10 +482,11 @@
 
                                             @if($isUninstallRunning)
                                                 <div class="px-3 py-2">
-                                                    <div class="text-xs {{ $operation->isStalled() ? 'font-medium text-error-500' : 'text-gray-500 dark:text-gray-400' }}">
+                                                    <div class="text-xs flex items-center gap-1.5 {{ $operation->isStalled() ? 'font-medium text-error-500' : 'text-gray-500 dark:text-gray-400' }}">
+                                                        <x-fa-icon name="gear" class="shrink-0 animate-spin" />
                                                         {{ $operation->progressLabel() }}
                                                     </div>
-                                                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700 mt-1">
+                                                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800 mt-1.5">
                                                         <div class="h-full rounded-full transition-all duration-500 {{ $operation->isStalled() ? 'bg-error-500' : 'bg-brand-500' }}" style="width: {{ max($operation->progress ?? 5, 5) }}%"></div>
                                                     </div>
                                                 </div>
@@ -429,15 +497,15 @@
                                             @else
                                                 <button type="button"
                                                         @click="$dispatch('open-modal', 'uninstall-agent-{{ $device->id }}'); actionsOpen = false"
-                                                        class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10 rounded-none transition-colors">
-                                                    <x-icon name="trash" class="h-4 w-4" /> Uninstall agent
+                                                        class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10 rounded-lg transition-all duration-150 group">
+                                                    <span class="inline-flex w-5 justify-center"><x-fa-icon name="box-open" class="h-4 w-4 group-hover:-translate-x-0.5 transition-transform duration-200" /></span> Uninstall agent
                                                 </button>
                                             @endif
 
                                             <button type="button"
                                                     @click.stop="$dispatch('open-modal', 'delete-agent-{{ $device->id }}'); actionsOpen = false"
-                                                    class="w-full flex items-center gap-2 px-3 py-2 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10 rounded-none transition-colors">
-                                                <x-icon name="trash" class="h-4 w-4" /> Delete device
+                                                    class="w-full flex items-center gap-2.5 px-3 py-2 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10 rounded-lg transition-all duration-150 group">
+                                                <span class="inline-flex w-5 justify-center"><x-fa-icon name="trash" class="h-4 w-4 group-hover:animate-pulse" /></span> Delete device
                                             </button>
                                         </div>
                                     </div>
@@ -507,7 +575,7 @@
                          then decides whether it belongs on the register. --}}
                     <a href="{{ route('agent.promote', $device) }}"
                        class="text-theme-sm font-medium text-warning-600 hover:text-warning-700">
-                        Add to register <x-icon name="arrow-right" class="h-4 w-4" />
+                        Add to register <x-fa-icon name="arrow-right" class="h-4 w-4" />
                     </a>
                 @endif
                     @if($t?->hostname)
@@ -661,7 +729,7 @@
                                     <form method="POST" action="{{ route('audit.apply-scan', $audit) }}" class="mt-2">
                                         @csrf
                                         <button type="submit" class="mt-2 inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 text-theme-xs font-bold text-warning-700 transition-all duration-200 hover:bg-warning-100 active:scale-95 dark:text-warning-300 dark:hover:bg-warning-500/20">
-                                            Update {{ $audit->asset->asset_id }} from this scan <x-icon name="arrow-right" class="h-4 w-4" />
+                                            Update {{ $audit->asset->asset_id }} from this scan <x-fa-icon name="arrow-right" class="h-4 w-4" />
                                         </button>
                                     </form>
                                 </div>
@@ -681,10 +749,12 @@
             </div>
 
             <x-slot:footer>
-                <a href="{{ route('agent.fingerprint', $device) }}" class="text-theme-sm font-medium text-brand-500 hover:text-brand-600">
+                <a href="{{ route('agent.fingerprint', $device) }}" class="inline-flex items-center gap-1.5 text-theme-sm font-medium text-brand-500 hover:text-brand-600 group">
+                    <x-fa-icon name="list" class="shrink-0 group-hover:translate-x-0.5 transition-transform duration-200" />
                     Full inventory & software
                 </a>
-                <a href="{{ route('agent.download', $device) }}" class="text-theme-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400">
+                <a href="{{ route('agent.download', $device) }}" class="inline-flex items-center gap-1.5 text-theme-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 group">
+                    <x-fa-icon name="download" class="shrink-0 group-hover:translate-y-0.5 transition-transform duration-200" />
                     Reinstall
                 </a>
             </x-slot:footer>
@@ -702,7 +772,7 @@
             <div class="space-y-4">
                 <div class="flex items-start gap-3">
                     <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-error-50 text-error-500 dark:bg-error-500/15">
-                        <x-icon name="warning" class="h-5 w-5" />
+                        <x-fa-icon name="box-open" class="h-5 w-5" />
                     </span>
                     <p class="text-theme-sm text-gray-600 dark:text-gray-300">
                         Remove the agent from <span class="font-semibold text-gray-800 dark:text-white">{{ $device->name }}</span>?
@@ -714,26 +784,32 @@
                     program folder on that machine, then the token is revoked.
                 </p>
 
-                <div class="rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-theme-sm text-warning-700 dark:border-warning-500/20 dark:bg-warning-500/10 dark:text-warning-300">
-                    A machine that is currently offline will do this the next time it comes back online.
-                    This cannot be undone from here.
+                <div class="flex items-start gap-2.5 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-theme-sm text-warning-700 dark:border-warning-500/20 dark:bg-warning-500/10 dark:text-warning-300">
+                    <x-fa-icon name="triangle-exclamation" class="mt-0.5 shrink-0" />
+                    <span>A machine that is currently offline will do this the next time it comes back online.
+                    This cannot be undone from here.</span>
                 </div>
 
                 <form method="POST" action="{{ route('agent.uninstall', $device) }}" class="flex justify-end gap-3 pt-2" data-modal-action data-close-modal="uninstall-agent-{{ $device->id }}">
                     @csrf
                     <button type="button" @click="$dispatch('close-modal', 'uninstall-agent-{{ $device->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                    <x-button type="submit" variant="danger">Uninstall agent</x-button>
+                    <x-button type="submit" variant="danger"><x-fa-icon name="box-open" class="shrink-0" /> Uninstall agent</x-button>
                 </form>
             </div>
         </x-modal>
 
         <x-modal id="delete-agent-{{ $device->id }}" title="Delete device" maxWidth="md">
             <div class="space-y-4">
-                <p class="text-theme-sm text-gray-600 dark:text-gray-300">Permanently remove <strong>{{ $device->name }}</strong> from the fleet? This cannot be undone.</p>
+                <div class="flex items-start gap-3">
+                    <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-error-50 text-error-500 dark:bg-error-500/15">
+                        <x-fa-icon name="trash" class="h-5 w-5" />
+                    </span>
+                    <p class="text-theme-sm text-gray-600 dark:text-gray-300">Permanently remove <strong>{{ $device->name }}</strong> from the fleet? This cannot be undone.</p>
+                </div>
                 <form method="POST" action="{{ route('agent.destroy', $device) }}" class="flex justify-end gap-3 pt-2" data-modal-action data-close-modal="delete-agent-{{ $device->id }}">
                     @csrf
                     <button type="button" @click="$dispatch('close-modal', 'delete-agent-{{ $device->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                    <x-button type="submit" variant="danger">Delete</x-button>
+                    <x-button type="submit" variant="danger"><x-fa-icon name="trash" class="shrink-0" /> Delete</x-button>
                 </form>
             </div>
         </x-modal>
@@ -751,10 +827,15 @@
                     $telemetry = $device->telemetry;
                     $asset = $telemetry?->asset;
                 @endphp
-                <article class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition duration-200 hover:border-error-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-error-500/30" data-revoked-device-card>
+                <article class="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition duration-200 hover:-translate-y-0.5 hover:border-error-200 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-error-500/30" data-revoked-device-card>
                     <div class="col-span-2 min-w-0 border-b border-gray-100 pb-3 dark:border-gray-800">
-                        <p class="break-words font-medium text-gray-800 dark:text-gray-100">{{ $device->name }}</p>
-                        <p class="mt-0.5 break-all text-theme-xs text-gray-500 dark:text-gray-400">{{ $device->device_id ?? '—' }}</p>
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-error-50 text-error-500 dark:bg-error-500/15">
+                                <x-fa-icon name="ban" class="h-3.5 w-3.5" />
+                            </span>
+                            <p class="min-w-0 break-words font-medium text-gray-800 dark:text-gray-100">{{ $device->name }}</p>
+                        </div>
+                        <p class="mt-0.5 break-all pl-9 text-theme-xs text-gray-500 dark:text-gray-400">{{ $device->device_id ?? '—' }}</p>
                     </div>
                     <div class="min-w-0">
                         <span class="mb-1 block text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Hostname</span>
@@ -788,11 +869,16 @@
 @foreach($revokedDevices as $device)
     <x-modal id="delete-agent-{{ $device->id }}" title="Delete device" maxWidth="md">
         <div class="space-y-4">
-            <p class="text-theme-sm text-gray-600 dark:text-gray-300">Permanently remove <strong>{{ $device->name }}</strong> from the fleet? This cannot be undone.</p>
+            <div class="flex items-start gap-3">
+                <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-error-50 text-error-500 dark:bg-error-500/15">
+                    <x-fa-icon name="trash" class="h-5 w-5" />
+                </span>
+                <p class="text-theme-sm text-gray-600 dark:text-gray-300">Permanently remove <strong>{{ $device->name }}</strong> from the fleet? This cannot be undone.</p>
+            </div>
             <form method="POST" action="{{ route('agent.destroy', $device) }}" class="flex justify-end gap-3 pt-2" data-modal-action data-close-modal="delete-agent-{{ $device->id }}">
                 @csrf
                 <button type="button" @click="$dispatch('close-modal', 'delete-agent-{{ $device->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                <x-button type="submit" variant="danger">Delete</x-button>
+                <x-button type="submit" variant="danger"><x-fa-icon name="trash" class="shrink-0" /> Delete</x-button>
             </form>
         </div>
     </x-modal>
@@ -800,11 +886,16 @@
 
 <x-modal id="confirm-update-all-agents" title="Update all agents" maxWidth="md">
     <div class="space-y-4">
-        <p class="text-theme-sm text-gray-600 dark:text-gray-300">Outdated agents will download the update and restart. Devices already on the current release are skipped.</p>
+        <div class="flex items-start gap-3">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/15">
+                <x-fa-icon name="arrow-up" class="h-5 w-5" />
+            </span>
+            <p class="text-theme-sm text-gray-600 dark:text-gray-300">Outdated agents will download the update and restart. Devices already on the current release are skipped.</p>
+        </div>
         <form method="POST" action="{{ route('agent.updateAll') }}" class="flex justify-end gap-3" data-modal-action data-close-modal="confirm-update-all-agents">
             @csrf
             <button type="button" @click="$dispatch('close-modal', 'confirm-update-all-agents')" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-            <x-button type="submit" variant="primary">Update agents</x-button>
+            <x-button type="submit" variant="primary"><x-fa-icon name="arrow-up" class="shrink-0" /> Update agents</x-button>
         </form>
     </div>
 </x-modal>
@@ -812,10 +903,15 @@
 @foreach($paginatedDevices as $device)
     @if($device->isUsable())
         <x-modal id="power-agent-{{ $device->id }}" title="Power — {{ $device->name }}" maxWidth="md">
-            <div class="mb-4 rounded-xl bg-yellow-50 p-3 text-sm text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-300">
-                <strong>⚠️ WARNING:</strong> This will execute a power action on the device.
-                The device will restart, shut down, or log off, and all unsaved work will be lost.
-                This action cannot be undone.
+            <div class="mb-4 flex items-start gap-3 rounded-xl border border-warning-200 bg-warning-50 p-3 dark:border-warning-500/20 dark:bg-warning-500/10">
+                <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-warning-100 text-warning-600 dark:bg-warning-500/20 dark:text-warning-400">
+                    <x-fa-icon name="triangle-exclamation" class="h-4 w-4 animate-pulse" />
+                </span>
+                <div class="text-sm text-warning-700 dark:text-warning-300">
+                    <strong class="font-semibold">Warning:</strong> This will execute a power action on the device.
+                    The device will restart, shut down, or log off, and all unsaved work will be lost.
+                    This action cannot be undone.
+                </div>
             </div>
             <form method="POST" action="{{ route('agent.power', $device) }}" class="space-y-4" data-modal-action data-close-modal="power-agent-{{ $device->id }}">
                 @csrf
@@ -824,16 +920,19 @@
                 </p>
 
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 hover:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    <label class="group flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-3 text-theme-sm text-gray-700 transition-all duration-200 hover:border-brand-400 hover:shadow-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:has-[:checked]:border-brand-500/50 dark:has-[:checked]:bg-brand-500/10">
                         <input type="radio" name="action" value="restart" class="h-4 w-4 text-brand-600 focus:ring-brand-500" required>
+                        <x-fa-icon name="rotate-right" class="text-brand-500" />
                         <span>Restart</span>
                     </label>
-                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 hover:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    <label class="group flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-3 text-theme-sm text-gray-700 transition-all duration-200 hover:border-brand-400 hover:shadow-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:has-[:checked]:border-brand-500/50 dark:has-[:checked]:bg-brand-500/10">
                         <input type="radio" name="action" value="shutdown" class="h-4 w-4 text-brand-600 focus:ring-brand-500">
+                        <x-fa-icon name="power-off" class="text-error-500" />
                         <span>Shut down</span>
                     </label>
-                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 hover:border-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    <label class="group flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-3 text-theme-sm text-gray-700 transition-all duration-200 hover:border-brand-400 hover:shadow-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:has-[:checked]:border-brand-500/50 dark:has-[:checked]:bg-brand-500/10">
                         <input type="radio" name="action" value="logoff" class="h-4 w-4 text-brand-600 focus:ring-brand-500">
+                        <x-fa-icon name="right-from-bracket" class="text-warning-500" />
                         <span>Log off</span>
                     </label>
                 </div>
@@ -861,11 +960,16 @@
     @if($device->isUsable() && $device->isOutdated() === true)
         <x-modal id="confirm-update-agent-{{ $device->id }}" title="Update agent" maxWidth="md">
             <div class="space-y-4">
-                <p class="text-theme-sm text-gray-600 dark:text-gray-300">Update <span class="font-semibold text-gray-800 dark:text-white">{{ $device->name }}</span>? It will download the latest agent and restart.</p>
+                <div class="flex items-start gap-3">
+                    <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/15">
+                        <x-fa-icon name="arrow-up" class="h-5 w-5" />
+                    </span>
+                    <p class="text-theme-sm text-gray-600 dark:text-gray-300">Update <span class="font-semibold text-gray-800 dark:text-white">{{ $device->name }}</span>? It will download the latest agent and restart.</p>
+                </div>
                 <form method="POST" action="{{ route('agent.updateOne', $device) }}" class="flex justify-end gap-3" data-modal-action data-close-modal="confirm-update-agent-{{ $device->id }}">
                     @csrf
                     <button type="button" @click="$dispatch('close-modal', 'confirm-update-agent-{{ $device->id }}')" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                    <x-button type="submit" variant="warning">Update agent</x-button>
+                    <x-button type="submit" variant="warning"><x-fa-icon name="arrow-up" class="shrink-0" /> Update agent</x-button>
                 </form>
             </div>
         </x-modal>
@@ -876,17 +980,23 @@
     @if($device->isUsable() && $device->telemetry?->is_elevated === false)
         <x-modal id="confirm-elevate-agent-{{ $device->id }}" title="Make this agent an administrator" maxWidth="md">
             <div class="space-y-4">
-                <p class="text-theme-sm text-gray-600 dark:text-gray-300">
-                    Ask <span class="font-semibold text-gray-800 dark:text-white">{{ $device->name }}</span>
-                    to become a system service, so it can run machine-level scripts (USB disable, registry writes).
-                </p>
-                <p class="rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-700 dark:bg-warning-500/10 dark:text-warning-300">
-                    Someone must be at that machine to approve the Windows administrator prompt. Until it is approved, the agent stays a standard user.
-                </p>
+                <div class="flex items-start gap-3">
+                    <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-success-50 text-success-500 dark:bg-success-500/15">
+                        <x-fa-icon name="user-shield" class="h-5 w-5" />
+                    </span>
+                    <p class="text-theme-sm text-gray-600 dark:text-gray-300">
+                        Ask <span class="font-semibold text-gray-800 dark:text-white">{{ $device->name }}</span>
+                        to become a system service, so it can run machine-level scripts (USB disable, registry writes).
+                    </p>
+                </div>
+                <div class="flex items-start gap-2.5 rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-700 dark:bg-warning-500/10 dark:text-warning-300">
+                    <x-fa-icon name="circle-info" class="mt-0.5 shrink-0" />
+                    <span>Someone must be at that machine to approve the Windows administrator prompt. Until it is approved, the agent stays a standard user.</span>
+                </div>
                 <form method="POST" action="{{ route('agent.elevate', $device) }}" class="flex justify-end gap-3" data-modal-action data-close-modal="confirm-elevate-agent-{{ $device->id }}">
                     @csrf
                     <button type="button" @click="$dispatch('close-modal', 'confirm-elevate-agent-{{ $device->id }}')" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
-                    <x-button type="submit" variant="primary">Request admin</x-button>
+                    <x-button type="submit" variant="primary"><x-fa-icon name="user-shield" class="shrink-0" /> Request admin</x-button>
                 </form>
             </div>
         </x-modal>
@@ -897,8 +1007,10 @@
      let that script reuse the shared icon markup instead of carrying its own
      copy of the paths, so a 15-second refresh cannot drift from the style the
      server rendered on first paint. --}}
-<template id="fleet-icon-access"><x-icon name="access" class="h-3.5 w-3.5" /></template>
-<template id="fleet-icon-users"><x-icon name="users" class="h-3.5 w-3.5" /></template>
+<template id="fleet-icon-access"><x-fa-icon name="user-shield" class="h-3.5 w-3.5" /></template>
+<template id="fleet-icon-users"><x-fa-icon name="user" class="h-3.5 w-3.5" /></template>
+<template id="fleet-icon-refresh"><x-fa-icon name="rotate" class="h-3.5 w-3.5" /></template>
+<template id="fleet-icon-cube"><x-fa-icon name="cube" class="h-3.5 w-3.5" /></template>
 
 @endsection
 

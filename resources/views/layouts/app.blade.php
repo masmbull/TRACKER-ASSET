@@ -298,7 +298,7 @@
                                 <x-icon name="chevron-down" ::class="dropdownOpen && 'rotate-180'" class="hidden h-4 w-4 text-gray-400 transition-transform duration-200 sm:block" />
                             </button>
 
-                            <div x-show="dropdownOpen"
+                            <div x-show="dropdownOpen" x-cloak
                                  x-transition:enter="transition duration-200 ease-out"
                                  x-transition:enter-start="opacity-0 -translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100"
                                  x-transition:leave="transition duration-150 ease-in"
@@ -991,8 +991,14 @@
                     button.classList.add('opacity-80');
                 });
 
+                // Read the URL from the attribute, not form.action: a control
+                // named "action" (the power form's radios) shadows that property
+                // with a RadioNodeList, so fetch() would ask for
+                // agent/[object%20RadioNodeList] instead of the real endpoint.
+                const actionUrl = form.getAttribute('action');
+
                 try {
-                    const response = await fetch(form.action, {
+                    const response = await fetch(actionUrl, {
                         method: 'POST',
                         body: new FormData(form),
                         headers: {
@@ -1052,7 +1058,7 @@
                     setBar(false);
                     window.showToast?.(payload.message || 'Done.', 'success');
                     window.dispatchEvent(new CustomEvent('async-action-done', {
-                        detail: { action: form.action, message: payload.message || '' },
+                        detail: { action: actionUrl, message: payload.message || '' },
                     }));
                 } catch (error) {
                     title.textContent = 'Action not completed';

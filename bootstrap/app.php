@@ -23,7 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // IP from X-Forwarded-For instead of the proxy's own address. REMOTE_ADDR
         // means "trust whoever we are directly connected to" (nginx), so this
         // keeps working when the nginx container is recreated with a new IP.
-        $middleware->trustProxies(env('TRUSTED_PROXIES'));
+        // Older production .env files predate this setting. With no trusted
+        // proxy, Laravel falls back to REMOTE_ADDR - the nginx container's
+        // address - and every ActivityLog row records that instead of the user.
+        $middleware->trustProxies(env('TRUSTED_PROXIES') ?: 'REMOTE_ADDR');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

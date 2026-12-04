@@ -107,6 +107,31 @@ class AssetLabelTest extends TestCase
         $response->assertSee('bulk-label-form', false);
     }
 
+    public function test_qr_only_pdf_is_a_ready_to_print_a4_file(): void
+    {
+        $first = $this->asset(['asset_id' => 'AST-QR-0001']);
+        $second = $this->asset(['asset_id' => 'AST-QR-0002']);
+
+        $response = $this->actingAs($this->user)->get(route('assets.qr.only.pdf', [
+            'ids' => [$first->id, $second->id],
+        ]));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+
+        // A code that encodes a localhost/auth URL is dead once it is stuck on
+        // a machine, so every printed QR gets its public token first.
+        $this->assertNotNull($first->fresh()->qr_token);
+        $this->assertNotNull($second->fresh()->qr_token);
+
+        // The PDF template carries the QR images only - no sticker fields.
+        $view = file_get_contents(resource_path('views/assets/qr-only-pdf.blade.php')) ?: '';
+        $this->assertStringContainsString('size: A4', $view);
+        $this->assertStringContainsString('qrSrc', $view);
+        $this->assertStringNotContainsString('asset-label', $view);
+    }
+
     public function test_the_bulk_sheet_filters_by_category_and_searches_the_model(): void
     {
         $laptop = $this->asset([

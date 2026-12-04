@@ -223,7 +223,7 @@
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Upload & Make Current';
             });
-            xhr.open('POST', form.action);
+            xhr.open('POST', form.getAttribute('action'));
             xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
             xhr.send(formData);
         });

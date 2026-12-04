@@ -163,7 +163,7 @@ class DocumentGenerationService
         $payload['parties'] = $parties;
 
         $signatories = (array) ($payload['signatories'] ?? []);
-        foreach (['menyerahkan', 'menerima', 'mengetahui', 'it'] as $role) {
+        foreach (['menyerahkan', 'menerima'] as $role) {
             if (filled($input["signatory_{$role}"] ?? null)) {
                 $signatories[$role] = $input["signatory_{$role}"];
             }
@@ -178,8 +178,14 @@ class DocumentGenerationService
         if (empty($signatories['menerima']) && filled($parties['receiver']['name'] ?? null)) {
             $signatories['menerima'] = $parties['receiver']['name'];
         }
-        // 'it' role falls back to 'menyerahkan' in the view
         $payload['signatories'] = $signatories;
+
+        if (array_key_exists('user_name', $input)) {
+            $payload['user_name'] = filled($input['user_name']) ? $input['user_name'] : null;
+        }
+        if (array_key_exists('sale_value', $input)) {
+            $payload['sale_value'] = filled($input['sale_value']) ? $input['sale_value'] : null;
+        }
 
         $handover = (array) ($payload['handover'] ?? []);
         foreach (['handover_date' => 'date', 'received_date' => 'received_date'] as $inputKey => $key) {
@@ -220,7 +226,6 @@ class DocumentGenerationService
         foreach ([
             ['signatory_image', 'signature_image', 'signature_image_data'],
             ['signatory_receiver_image', 'receiver_signature_image', 'receiver_signature_image_data'],
-            ['signatory_mengetahui_image', 'mengetahui_signature_image', 'mengetahui_signature_image_data'],
         ] as [$field, $pathKey, $dataKey]) {
             $image = $input[$field] ?? null;
             if (! $image instanceof UploadedFile) {
@@ -310,6 +315,7 @@ class DocumentGenerationService
             'company_logo' => $asset?->company?->logo,
             'location' => $input['receiver_location'] ?? $transfer?->toLocation?->name ?? $asset?->location?->name,
             'current_user' => $asset?->currentUser?->name,
+            'user_name' => filled($input['user_name'] ?? null) ? $input['user_name'] : ($asset?->currentUser?->name ?? null),
             'parties' => $parties,
             'transfer' => $transfer ? [
                 'number' => $transfer->transfer_number,
@@ -333,22 +339,20 @@ class DocumentGenerationService
             // The date the signature block is dated with. Separate from the
             // handover date only so a signed-it-later copy has somewhere to say so.
             'signature_date' => $this->longDate($input['received_date'] ?? $handoverDate),
+            // A sale between PTs carries a value; other document types do not.
+            'sale_value' => filled($input['sale_value'] ?? null) ? $input['sale_value'] : null,
+            // Two signature columns only. Each name follows its party field, so
+            // the operator's role (or the register) decides who signs where and
+            // neither box can silently fall back to the administrator's name.
             'signatories' => [
-                'menyerahkan' => $input['signatory_menyerahkan'] ?? null,
-                'menerima' => filled($input['signatory_menerima'] ?? null) ? $input['signatory_menerima'] : ($parties['receiver']['name'] ?? null),
-                'mengetahui' => $input['signatory_mengetahui'] ?? null,
-                // The signature box is the IT/Penyerah box. Its name must follow
-                // "Nama Penyerah" from section A - that is the field people edit.
-                // "IT / Nama Karyawan" in section F is an override for the case
-                // where the person signing is not the person handing over, and
-                // is deliberately left blank by default so it cannot shadow the
-                // name they just typed.
-                'it' => filled($input['signatory_it'] ?? null)
-                    ? $input['signatory_it']
-                    : ($input['signatory_menyerahkan'] ?? ($parties['sender']['name'] ?? null)),
+                'menyerahkan' => filled($input['signatory_menyerahkan'] ?? null)
+                    ? $input['signatory_menyerahkan']
+                    : ($parties['sender']['name'] ?? null),
+                'menerima' => filled($input['signatory_menerima'] ?? null)
+                    ? $input['signatory_menerima']
+                    : ($parties['receiver']['name'] ?? null),
                 'menyerahkan_date' => $this->longDate($input['signatory_menyerahkan_date'] ?? null),
                 'menerima_date' => $this->longDate($input['signatory_menerima_date'] ?? null),
-                'it_date' => $this->longDate($input['signatory_it_date'] ?? null),
             ],
             'checklist' => $this->checklistFor($type, $input),
             // Completeness answers keyed by the item label, so the document prints
@@ -557,6 +561,7 @@ class DocumentGenerationService
             'BAST' => 'documents.pdf.bast',
             'REPAIR' => 'documents.pdf.repair',
             'DISPOSAL' => 'documents.pdf.disposal',
+            'JUALBELI' => 'documents.pdf.jualbeli',
             // FAT covers transfer, handover and return; a legacy document
             // recorded under one of those retired types still renders the same
             // sheet instead of naming a document type the office no longer uses.

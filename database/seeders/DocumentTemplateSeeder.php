@@ -51,7 +51,7 @@ class DocumentTemplateSeeder extends Seeder
         // The wider document library follows the same field schema. Each type
         // gets a canonical template so the Templates page and the generation
         // form have a real definition to point at, not just FAT/BAST.
-        foreach (['DISPOSAL', 'REPAIR'] as $type) {
+        foreach (['DISPOSAL', 'REPAIR', 'JUALBELI'] as $type) {
             $label = config('documents.labels.'.$type, $type);
 
             DocumentTemplate::updateOrCreate(
@@ -70,7 +70,7 @@ class DocumentTemplateSeeder extends Seeder
         // after those document types were consolidated into FAT.
         DocumentTemplate::whereIn('document_type', ['TRANSFER', 'HANDOVER', 'RETURN', 'ASSIGNMENT'])->delete();
 
-        $this->command?->info('FAT, BAST, DISPOSAL and REPAIR templates seeded.');
+        $this->command?->info('FAT, BAST, DISPOSAL, REPAIR and JUALBELI templates seeded.');
     }
 
     /**
@@ -208,8 +208,8 @@ class DocumentTemplateSeeder extends Seeder
 
             'signatory_menerima' => $f('Penerima Aset — Nama', 'text', $sig),
             'signatory_menerima_date' => $f('Penerima Aset — Tanggal', 'date', $sig),
-            'signatory_it' => $f('Penyerah Aset (IT) — Nama', 'text', $sig),
-            'signatory_it_date' => $f('Penyerah Aset (IT) — Tanggal', 'date', $sig),
+            'signatory_menyerahkan' => $f('Penyerah Aset (IT) — Nama', 'text', $sig),
+            'signatory_menyerahkan_date' => $f('Penyerah Aset (IT) — Tanggal', 'date', $sig),
         ];
     }
 
@@ -226,24 +226,27 @@ class DocumentTemplateSeeder extends Seeder
             'section' => $section,
         ];
 
-        $a = 'A. Informasi Pihak Pertama';
-        $b = 'B. Informasi Pihak Kedua';
+        // A sale between PTs is the same two-party shape, but naming the fields
+        // "Pihak Pertama/Kedua" made an operator guess which PT is selling.
+        $sale = $type === 'JUALBELI';
+        $a = $sale ? 'A. PT Penjual' : 'A. Informasi Pihak Pertama';
+        $b = $sale ? 'B. PT Pembeli' : 'B. Informasi Pihak Kedua';
         $c = 'C. Informasi Aset';
         $d = 'D. Kelengkapan Aset';
         $e = 'E. Waktu';
         $g = 'F. Pernyataan / Tanda Tangan';
 
         $fields = [
-            'sender_name' => $f('Nama Pihak Pertama', 'text', $a),
+            'sender_name' => $f($sale ? 'PIC Penjual' : 'Nama Pihak Pertama', 'text', $a),
             'sender_employee_id' => $f('NIK / ID', 'text', $a),
-            'sender_entity' => $f('Entitas', 'text', $a),
+            'sender_entity' => $f($sale ? 'PT Penjual' : 'Entitas', 'text', $a),
             'sender_division' => $f('Divisi / Jabatan', 'text', $a),
             'sender_email' => $f('Email', 'email', $a),
             'sender_phone' => $f('No. Telepon', 'tel', $a),
 
-            'receiver_name' => $f('Nama Pihak Kedua', 'text', $b),
+            'receiver_name' => $f($sale ? 'PIC Pembeli' : 'Nama Pihak Kedua', 'text', $b),
             'receiver_employee_id' => $f('NIK / ID', 'text', $b),
-            'receiver_entity' => $f('Entitas', 'text', $b),
+            'receiver_entity' => $f($sale ? 'PT Pembeli' : 'Entitas', 'text', $b),
             'receiver_division' => $f('Divisi / Jabatan', 'text', $b),
             'receiver_email' => $f('Email', 'email', $b),
             'receiver_phone' => $f('No. Telepon', 'tel', $b),
@@ -266,13 +269,14 @@ class DocumentTemplateSeeder extends Seeder
         $fields['handover_date'] = $f(config('documents.copy.'.$type.'.handover_date', 'Tanggal Penyerahan'), 'date', $e);
         $fields['received_date'] = $f(config('documents.copy.'.$type.'.received_date', 'Tanggal Diterima'), 'date', $e);
         $fields['purpose'] = $f('Keperluan', 'text', $e);
+        if ($sale) {
+            $fields['sale_value'] = $f('Nilai Jual', 'text', $e);
+        }
         $fields['statement'] = $f('Pernyataan / Klausul', 'textarea', $g);
         $fields['signatory_menerima'] = $f('Penerima — Nama', 'text', $g);
         $fields['signatory_menerima_date'] = $f('Penerima — Tanggal', 'date', $g);
         $fields['signatory_menyerahkan'] = $f('Penyerah — Nama', 'text', $g);
         $fields['signatory_menyerahkan_date'] = $f('Penyerah — Tanggal', 'date', $g);
-        $fields['signatory_it'] = $f('IT — Nama', 'text', $g);
-        $fields['signatory_it_date'] = $f('IT — Tanggal', 'date', $g);
 
         foreach ((array) config('documents.checklists.'.$type, []) as $index => $item) {
             $fields['checklist_'.$index] = $f($item, 'pass_fail_na', 'Checklist '.strtoupper($type));

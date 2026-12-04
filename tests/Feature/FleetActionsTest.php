@@ -526,6 +526,23 @@ class FleetActionsTest extends TestCase
         );
     }
 
+    public function test_async_action_handler_reads_the_endpoint_from_the_form_attribute(): void
+    {
+        $layout = file_get_contents(resource_path('views/layouts/app.blade.php')) ?: '';
+
+        // The power dialog has controls named "action". In a form, those shadow
+        // the action property with a RadioNodeList, so form.action is not the
+        // URL and fetch() ends up calling agent/[object%20RadioNodeList].
+        $this->assertStringContainsString("form.getAttribute('action')", $layout);
+        $this->assertStringNotContainsString('fetch(form.action', $layout);
+
+        $page = $this->actingAs($this->admin())
+            ->get(route('agent.fleet'))
+            ->getContent();
+
+        $this->assertStringContainsString('name="action" value="restart"', $page);
+    }
+
     /**
      * Bind a sender that records instead of touching the network.
      *

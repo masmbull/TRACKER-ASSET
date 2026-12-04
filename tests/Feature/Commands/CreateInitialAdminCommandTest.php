@@ -30,6 +30,6 @@ class CreateInitialAdminCommandTest extends TestCase
             'name' => 'FAT Pakem — Form Transfer Fixed Asset IT v1',
             'created_by' => $admin->id,
         ]);
-        $this->assertSame(4, DocumentTemplate::query()->count());
+        $this->assertSame(5, DocumentTemplate::query()->count());
     }
 }
