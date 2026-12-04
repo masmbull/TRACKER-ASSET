@@ -23,76 +23,124 @@
     <div class="no-print">
         <x-page-header title="QR Labels" subtitle="Printable asset labels · MITO GROUP ASSETS. Each code opens the asset page when scanned.">
             <x-slot:actions>
-                <x-button variant="primary" size="sm" onclick="window.print()">Print</x-button>
+                <x-button type="button" variant="primary" size="sm" id="custom-qr-open">
+                    <x-icon name="plus" class="h-4 w-4" />
+                    Generate QR
+                </x-button>
+                <x-button type="button" variant="secondary" size="sm" id="asset-lookup-open">
+                    <x-icon name="search" class="h-4 w-4" />
+                    Find asset
+                </x-button>
             </x-slot:actions>
         </x-page-header>
 
-        <div class="qr-panel no-print" role="note">
-            <div class="qr-panel-intro">
-                <span class="qr-panel-icon" aria-hidden="true"><x-icon name="info" class="h-5 w-5" /></span>
-                <div>
-                    <h2 class="qr-panel-title">Print setup</h2>
-                    <p class="qr-panel-text">
-                        Use <strong>{{ config('assets.label.page_size', 'A4') }}</strong> paper with
-                        <strong>{{ config('assets.label.page_margin_mm', 10) }} mm</strong> margins.
-                        Print at <strong>100% scale</strong> — turn off “Fit to page” — so each
-                        <strong>{{ config('assets.label.width_mm', 90) }} × {{ config('assets.label.height_mm', 30) }} mm</strong>
-                        sticker keeps its size. Labels are spaced {{ config('assets.label.gap_mm', 4) }} mm apart.
-                        Plain adhesive label paper works best; print one sheet first to check alignment.
-                    </p>
+        <section class="qr-panel qr-print-guide" role="note" aria-labelledby="qr-print-guide-title">
+            <ol class="qr-print-steps">
+                <li class="qr-print-step">
+                    <span class="qr-print-step-icon" aria-hidden="true"><x-icon name="documents.index" class="h-5 w-5" /></span>
+                    <div>
+                        <p class="qr-print-step-number">Step 1</p>
+                        <h3 class="qr-print-step-title">Choose the paper</h3>
+                        <p class="qr-print-step-text">Use <strong>{{ config('assets.label.page_size', 'A4') }}</strong> paper with <strong>{{ config('assets.label.page_margin_mm', 10) }} mm</strong> margins. Adhesive label paper works best.</p>
+                    </div>
+                </li>
+                <li class="qr-print-step">
+                    <span class="qr-print-step-icon" aria-hidden="true"><x-icon name="settings" class="h-5 w-5" /></span>
+                    <div>
+                        <p class="qr-print-step-number">Step 2</p>
+                        <h3 class="qr-print-step-title">Set print scale</h3>
+                        <p class="qr-print-step-text">Choose <strong>100%</strong> scale and turn off <strong>Fit to page</strong>.</p>
+                    </div>
+                </li>
+                <li class="qr-print-step">
+                    <span class="qr-print-step-icon" aria-hidden="true"><x-icon name="assets.qr.sheet" class="h-5 w-5" /></span>
+                    <div>
+                        <p class="qr-print-step-number">Step 3</p>
+                        <h3 class="qr-print-step-title">Check label size</h3>
+                        <p class="qr-print-step-text">Each label is <strong>{{ config('assets.label.width_mm', 90) }} × {{ config('assets.label.height_mm', 30) }} mm</strong>, with {{ config('assets.label.gap_mm', 4) }} mm between labels.</p>
+                    </div>
+                </li>
+                <li class="qr-print-step">
+                    <span class="qr-print-step-icon" aria-hidden="true"><x-icon name="check" class="h-5 w-5" /></span>
+                    <div>
+                        <p class="qr-print-step-number">Step 4</p>
+                        <h3 class="qr-print-step-title">Test alignment</h3>
+                        <p class="qr-print-step-text">Print one sheet first and check the label alignment before printing more.</p>
+                    </div>
+                </li>
+            </ol>
+        </section>
+
+        <div id="asset-lookup-modal" class="no-print fixed inset-0 z-[100000] {{ $errors->has('code') ? 'flex' : 'hidden' }} items-center justify-center bg-gray-950/60 p-4" role="presentation">
+            <section class="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900" role="dialog" aria-modal="true" aria-labelledby="asset-lookup-title" aria-describedby="asset-lookup-description">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                            <x-icon name="search" class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h2 id="asset-lookup-title" class="text-lg font-semibold text-gray-900 dark:text-white">Scan or find an asset</h2>
+                            <p id="asset-lookup-description" class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">Scan a barcode or QR label, or enter an asset ID, serial number, or hostname.</p>
+                        </div>
+                    </div>
+                    <button id="asset-lookup-close" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/10" aria-label="Close asset lookup" title="Close">
+                        <x-icon name="close" class="h-5 w-5" />
+                    </button>
                 </div>
-            </div>
+                <form id="asset-lookup-form" method="POST" action="{{ route('barcode.resolve') }}" class="mt-6 flex flex-col gap-4">
+                    @csrf
+                    <label for="qr-scan-code" class="text-sm font-medium text-gray-700 dark:text-gray-300">Scan or enter asset code</label>
+                    <input type="text" id="qr-scan-code" name="code" value="{{ old('code') }}" required
+                           placeholder="Scan or enter asset code"
+                           class="qr-input qr-mono w-full">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p id="asset-lookup-error" class="qr-error {{ $errors->has('code') ? '' : 'hidden' }}" role="alert">
+                            @error('code'){{ $message }}@enderror
+                        </p>
+                        <x-button type="submit" variant="primary">
+                            <x-icon name="search" class="h-4 w-4" />
+                            Find asset
+                        </x-button>
+                    </div>
+                </form>
+            </section>
         </div>
 
-        {{-- Wide horizontal action panels: the icon and the copy sit on the left,
-             the control runs the rest of the row instead of being boxed into a
-             square card. --}}
-        <section class="qr-panel">
-            <div class="qr-panel-intro">
-                <span class="qr-panel-icon" aria-hidden="true"><x-icon name="plus" class="h-5 w-5" /></span>
-                <div>
-                    <h2 class="qr-panel-title">Create a QR code</h2>
-                    <p class="qr-panel-text">Paste a link or type text. The generated code carries the MITO logo.</p>
+        <div id="custom-qr-create-modal" class="no-print fixed inset-0 z-[100000] hidden items-center justify-center bg-gray-950/60 p-4" role="presentation">
+            <section class="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900" role="dialog" aria-modal="true" aria-labelledby="custom-qr-create-title" aria-describedby="custom-qr-create-description">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                            <x-icon name="assets.qr.sheet" class="h-5 w-5" />
+                        </span>
+                        <div>
+                            <h2 id="custom-qr-create-title" class="text-lg font-semibold text-gray-900 dark:text-white">Create a QR code</h2>
+                            <p id="custom-qr-create-description" class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">Paste a link or type text. The generated code carries the MITO logo.</p>
+                        </div>
+                    </div>
+                    <button id="custom-qr-create-close" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/10" aria-label="Close QR generator" title="Close">
+                        <x-icon name="close" class="h-5 w-5" />
+                    </button>
                 </div>
-            </div>
-            <form id="custom-qr-form" method="POST" action="{{ route('assets.qr.custom') }}" class="qr-panel-form" data-no-busy>
-                @csrf
-                <label for="qr-content" class="qr-sr">Text or URL</label>
-                <textarea id="qr-content" name="content" rows="2" maxlength="500" required
-                          placeholder="Paste a link or type text to encode"
-                          class="qr-input qr-textarea"></textarea>
-                <p class="qr-hint">Up to 500 characters.</p>
-                <div class="qr-panel-actions">
-                    <x-button type="submit" variant="primary">Generate QR</x-button>
+                <form id="custom-qr-form" method="POST" action="{{ route('assets.qr.custom') }}" class="mt-6 flex flex-col gap-4" data-no-busy>
+                    @csrf
+                    <label for="qr-content" class="text-sm font-medium text-gray-700 dark:text-gray-300">Text or URL</label>
+                    <textarea id="qr-content" name="content" rows="4" maxlength="500" required
+                              placeholder="Paste a link or type text to encode"
+                              class="qr-input qr-textarea w-full"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="qr-hint">Up to 500 characters.</p>
+                        <x-button type="submit" variant="primary">
+                            <x-icon name="assets.qr.sheet" class="h-4 w-4" />
+                            Generate QR
+                        </x-button>
+                    </div>
                     <p id="custom-qr-error" class="qr-error hidden" role="alert"></p>
-                </div>
-            </form>
-        </section>
+                </form>
+            </section>
+        </div>
 
-        <section class="qr-panel">
-            <div class="qr-panel-intro">
-                <span class="qr-panel-icon" aria-hidden="true"><x-icon name="search" class="h-5 w-5" /></span>
-                <div>
-                    <h2 class="qr-panel-title">Scan or find an asset</h2>
-                    <p class="qr-panel-text">Scan a barcode or QR label, or type an asset ID, serial number, or hostname.</p>
-                </div>
-            </div>
-            <form method="POST" action="{{ route('barcode.resolve') }}" class="qr-panel-form">
-                @csrf
-                <label for="qr-scan-code" class="qr-sr">Scan or enter asset code</label>
-                <input type="text" id="qr-scan-code" name="code" value="{{ old('code') }}" required
-                       placeholder="Scan or enter asset code"
-                       class="qr-input qr-mono">
-                <div class="qr-panel-actions">
-                    <x-button type="submit" variant="secondary">Find asset</x-button>
-                    @error('code')
-                        <p class="qr-error" role="alert">{{ $message }}</p>
-                    @enderror
-                </div>
-            </form>
-        </section>
-
-        <div id="custom-qr-loading" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-gray-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="custom-qr-loading-title" aria-live="polite">
+        <div id="custom-qr-loading" class="no-print fixed inset-0 z-[100001] hidden items-center justify-center bg-gray-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="custom-qr-loading-title" aria-live="polite">
             <section class="flex w-full max-w-sm flex-col items-center rounded-xl bg-white p-8 text-center shadow-xl dark:bg-gray-900">
                 <div class="h-11 w-11 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" aria-hidden="true"></div>
                 <h2 id="custom-qr-loading-title" class="mt-5 text-lg font-semibold text-gray-900 dark:text-white">Generating QR code</h2>
@@ -100,7 +148,7 @@
             </section>
         </div>
 
-        <div id="custom-qr-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-gray-950/60 p-4" role="presentation">
+        <div id="custom-qr-modal" class="no-print fixed inset-0 z-[100000] hidden items-center justify-center bg-gray-950/60 p-4" role="presentation">
             <section class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900" role="dialog" aria-modal="true" aria-labelledby="custom-qr-modal-title">
                 <div class="flex items-start justify-between gap-4">
                     <div>
@@ -124,7 +172,7 @@
         {{-- Filters are one wide bar rather than a card: the fields line up in a
              single row and the whole strip scrolls horizontally on small
              screens instead of stacking into five boxes. --}}
-        <section class="qr-bar" aria-label="Filter labels">
+        <section class="qr-bar qr-filter-bar" aria-label="Filter labels">
             <form method="GET" action="/assets/qr" class="qr-bar-form">
                 <div class="qr-field">
                     <label for="search">Search</label>
@@ -281,13 +329,55 @@
 </div>
 
 <script>
+    const assetLookupModal = document.getElementById('asset-lookup-modal');
+    const assetLookupOpenButton = document.getElementById('asset-lookup-open');
+    const assetLookupCloseButton = document.getElementById('asset-lookup-close');
+    const assetLookupInput = document.getElementById('qr-scan-code');
+    const assetLookupError = document.getElementById('asset-lookup-error');
     const customQrForm = document.getElementById('custom-qr-form');
+    const customQrCreateModal = document.getElementById('custom-qr-create-modal');
+    const customQrOpenButton = document.getElementById('custom-qr-open');
+    const customQrCreateClose = document.getElementById('custom-qr-create-close');
     const customQrModal = document.getElementById('custom-qr-modal');
     const customQrLoading = document.getElementById('custom-qr-loading');
     const customQrPreview = document.getElementById('custom-qr-preview');
     const customQrDownload = document.getElementById('custom-qr-download');
     const customQrError = document.getElementById('custom-qr-error');
+    const customQrContent = document.getElementById('qr-content');
     let customQrObjectUrl = null;
+
+    document.body.append(assetLookupModal, customQrCreateModal, customQrLoading, customQrModal);
+
+    function openAssetLookupModal() {
+        assetLookupModal.classList.remove('hidden');
+        assetLookupModal.classList.add('flex');
+        assetLookupInput.focus();
+    }
+
+    function closeAssetLookupModal(restoreFocus = true) {
+        assetLookupModal.classList.add('hidden');
+        assetLookupModal.classList.remove('flex');
+
+        if (restoreFocus) {
+            assetLookupOpenButton.focus();
+        }
+    }
+
+    function openCustomQrCreateModal() {
+        customQrError.classList.add('hidden');
+        customQrCreateModal.classList.remove('hidden');
+        customQrCreateModal.classList.add('flex');
+        customQrContent.focus();
+    }
+
+    function closeCustomQrCreateModal(restoreFocus = true) {
+        customQrCreateModal.classList.add('hidden');
+        customQrCreateModal.classList.remove('flex');
+
+        if (restoreFocus) {
+            customQrOpenButton.focus();
+        }
+    }
 
     function closeCustomQrModal() {
         customQrModal.classList.add('hidden');
@@ -299,7 +389,30 @@
             URL.revokeObjectURL(customQrObjectUrl);
             customQrObjectUrl = null;
         }
+
+        customQrOpenButton.focus();
     }
+
+    assetLookupOpenButton.addEventListener('click', openAssetLookupModal);
+    assetLookupCloseButton.addEventListener('click', () => closeAssetLookupModal());
+    assetLookupModal.addEventListener('click', (event) => {
+        if (event.target === assetLookupModal) {
+            closeAssetLookupModal();
+        }
+    });
+    assetLookupInput.addEventListener('input', () => assetLookupError.classList.add('hidden'));
+
+    if (!assetLookupModal.classList.contains('hidden')) {
+        assetLookupInput.focus();
+    }
+
+    customQrOpenButton.addEventListener('click', openCustomQrCreateModal);
+    customQrCreateClose.addEventListener('click', () => closeCustomQrCreateModal());
+    customQrCreateModal.addEventListener('click', (event) => {
+        if (event.target === customQrCreateModal) {
+            closeCustomQrCreateModal();
+        }
+    });
 
     customQrForm.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -345,12 +458,15 @@
             customQrObjectUrl = URL.createObjectURL(svg);
             customQrPreview.src = customQrObjectUrl;
             customQrDownload.href = customQrObjectUrl;
+            const content = customQrContent.value;
             appendHistoryRow({
                 id: response.headers.get('X-QR-History-Id'),
-                content: document.getElementById('qr-content').value,
+                content,
                 createdAt: response.headers.get('X-QR-History-Created-At'),
                 downloadUrl: response.headers.get('X-QR-History-Download'),
             });
+            customQrForm.reset();
+            closeCustomQrCreateModal(false);
             customQrLoading.classList.add('hidden');
             customQrLoading.classList.remove('flex');
             customQrModal.classList.remove('hidden');
@@ -403,8 +519,16 @@
         }
     });
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !customQrModal.classList.contains('hidden')) {
+        if (event.key !== 'Escape') {
+            return;
+        }
+
+        if (!customQrModal.classList.contains('hidden')) {
             closeCustomQrModal();
+        } else if (!assetLookupModal.classList.contains('hidden')) {
+            closeAssetLookupModal();
+        } else if (!customQrCreateModal.classList.contains('hidden')) {
+            closeCustomQrCreateModal();
         }
     });
 
@@ -466,6 +590,10 @@
         margin-top: 16px;
     }
 
+    .asset-qr-page .qr-filter-bar {
+        margin-top: 16px;
+    }
+
     .dark .asset-qr-page {
         --qr-surface: #111827;
         --qr-surface-soft: #1f2937;
@@ -499,6 +627,73 @@
         border: 1px solid var(--qr-border);
         border-radius: var(--qr-radius);
         box-shadow: var(--qr-shadow);
+    }
+
+    .asset-qr-page .qr-print-guide {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        align-items: stretch;
+    }
+
+    .asset-qr-page .qr-print-guide-heading {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .asset-qr-page .qr-print-steps {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .asset-qr-page .qr-print-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--qr-border);
+        border-radius: 12px;
+        background: var(--qr-surface-soft);
+    }
+
+    .asset-qr-page .qr-print-step-icon {
+        display: grid;
+        place-items: center;
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        color: var(--qr-accent);
+        background: color-mix(in srgb, var(--qr-accent) 10%, transparent);
+    }
+
+    .asset-qr-page .qr-print-step-number {
+        margin: 0;
+        color: var(--qr-accent);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .asset-qr-page .qr-print-step-title {
+        margin: 3px 0 0;
+        color: var(--qr-text);
+        font-size: 13px;
+        font-weight: 650;
+    }
+
+    .asset-qr-page .qr-print-step-text {
+        margin: 4px 0 0;
+        color: var(--qr-muted);
+        font-size: 12px;
+        line-height: 1.5;
     }
 
     .asset-qr-page .qr-panel-intro {
@@ -981,9 +1176,19 @@
         }
     }
 
+    @media (max-width: 1023px) {
+        .asset-qr-page .qr-print-steps {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
     @media (max-width: 640px) {
         .asset-qr-page .qr-panel {
             padding: 14px 16px;
+        }
+
+        .asset-qr-page .qr-print-steps {
+            grid-template-columns: minmax(0, 1fr);
         }
 
         .asset-qr-page .qr-panel-intro {
