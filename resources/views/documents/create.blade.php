@@ -81,6 +81,31 @@
                     <input type="text" name="file_type" required value="{{ old('file_type') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('file_type') border-error-400 @enderror" placeholder="pdf, docx, etc.">
                     @error('file_type') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror
                 </div>
+                <div class="mb-3">
+                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Penyerah (IT) *</label>
+                    <input type="text" name="penyerah" value="{{ old('penyerah') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('penyerah') border-error-400 @enderror" placeholder="Nama Penyerah">
+                    @error('penyerah') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror>
+                </div>
+                <div class="mb-3">
+                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Penerima (IT) *</label>
+                    <input type="text" name="penerima" value="{{ old('penerima') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('penerima') border-error-400 @enderror" placeholder="Nama Penerima">
+                    @error('penerima') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror>
+                </div>
+                <div class="mb-3">
+                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">USER / Nama *</label>
+                    <input type="text" name="user_name" value="{{ old('user_name') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('user_name') border-error-400 @enderror" placeholder="Nama User">
+                    @error('user_name') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror>
+                </div>
+                <div class="mb-3">
+                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tangan Tangan</label>
+                    <p class="text-theme-xs text-gray-500 dark:text-gray-400">* Kolom ini bisa dihapus jika tidak relevan</p>
+                    <input type="text" name="tangan_tangan" value="{{ old('tangan_tangan') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 @error('tangan_tangan') border-error-400 @enderror" placeholder="Contoh: SE, MENGETAHUI, dan sebagainya">
+                    @error('tangan_tangan') <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p> @enderror>
+                </div>
+                <div class="mb-3">
+                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Catatan</label>
+                    <p class="text-theme-xs text-gray-500 dark:text-gray-400">* Kolom MENGETAHUI di atas bisa dihapus jika tidak relevan untuk dokumen ini</p>
+                </div>
                 <div class="md:col-span-2">
                     <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Status</label>
                     <select name="status" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
