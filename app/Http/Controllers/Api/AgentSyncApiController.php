@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use Illuminate\Http\Request;
@@ -187,7 +188,7 @@ class AgentSyncApiController extends Controller
         }
 
         // Activity trail so an operator can see who queued what on which fleet.
-        \App\Models\ActivityLog::create([
+        ActivityLog::create([
             'actor_id' => $request->user()?->id,
             'action' => strtoupper($command).'_BROADCAST',
             'entity_type' => 'agent_commands',
