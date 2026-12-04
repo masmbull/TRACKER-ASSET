@@ -447,6 +447,7 @@
                     </article>
                 @endforeach
     </section>
+    @endif
 
     {{-- Page size is a dropdown rather than a bare number field: the useful
          values are a short fixed set, and a free-text box would invite
@@ -689,7 +690,6 @@
             </x-slot:footer>
         </x-modal>
     @endforeach
-    @endif
 
     {{-- Uninstall stays a separate dialog rather than living inside the detail
          modal: it deletes files on someone else's machine, and a confirmation
