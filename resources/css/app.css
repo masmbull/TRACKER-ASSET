@@ -1371,7 +1371,7 @@
 .app-main-inner { max-width: 1480px !important; padding: clamp(18px, 2.3vw, 34px) clamp(16px, 3vw, 42px) 42px !important; }
 
 .app-topbar {
-  min-height: 72px;
+  min-height: 80px;
   border-color: var(--ui-border) !important;
   background: color-mix(in srgb, var(--ui-surface) 94%, transparent) !important;
   box-shadow: 0 1px 3px rgba(16, 24, 40, .035);
@@ -1390,7 +1390,7 @@
   box-shadow: 6px 0 24px -24px rgba(16,24,40,.4);
 }
 
-.sidebar-header { min-height: 78px; border-color: var(--ui-border) !important; }
+.sidebar-header { min-height: 80px; border-color: var(--ui-border) !important; }
 .sidebar nav { padding-inline: 12px; margin-bottom: 14px !important; }
 .sidebar .menu-item { min-height: 46px; padding: 8px 10px; border-radius: 10px; color: var(--ui-muted); font-weight: 550; }
 .sidebar > .no-scrollbar { padding-top: 14px !important; padding-bottom: 14px !important; }
@@ -1564,15 +1564,6 @@
   box-shadow: 0 28px 80px -38px rgba(16,24,40,.42), 0 10px 24px -16px rgba(16,24,40,.22) !important;
   position: relative;
 }
-.login-card::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  content: "";
-  border-radius: inherit;
-  background: linear-gradient(90deg, #B42318, #F04438 55%, #FDB022);
-  pointer-events: none;
-}
 .dark .login-card { background: #151F2E !important; }
 .login-brand-panel {
   background:
@@ -1692,6 +1683,7 @@
 
 @media (max-width: 767px) {
   .sidebar { flex-basis: 68px !important; width: 68px !important; }
+  .sidebar-header { min-height: 60px !important; padding-block: 8px !important; }
   .app-main-inner { padding: 18px 16px 32px !important; }
   .app-topbar { min-height: 60px; }
   .app-topbar > div { min-height: 60px; padding-inline: 12px !important; }
