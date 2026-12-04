@@ -637,14 +637,15 @@
                          apply, and on an INCOMPLETE scan the missing sensors are
                          not evidence of anything. --}}
                     <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                        <p class="text-theme-xs text-gray-500 dark:text-gray-400">
-                            Last audit {{ $audit->result }} · {{ $audit->audit_date?->diffForHumans(['locale' => 'en']) }}
-                            @if($fp?->collected_at)
-                                · inventory {{ $fp->collected_at->diffForHumans(['locale' => 'en']) }}
-                            @endif
-                        </p>
+                        @if($audit)
+                            <p class="text-theme-xs text-gray-500 dark:text-gray-400">
+                                Last audit {{ $audit->result }} · {{ $audit->audit_date?->diffForHumans(['locale' => 'en']) }}
+                                @if($fp?->collected_at)
+                                    · inventory {{ $fp->collected_at->diffForHumans(['locale' => 'en']) }}
+                                @endif
+                            </p>
 
-                        @if($audit->result === 'MISMATCH' && $audit->mismatches && $device->isUsable())
+                            @if($audit->result === 'MISMATCH' && $audit->mismatches && $device->isUsable())
                             @can('update', $audit->asset)
                                 <div class="mt-2 rounded-lg bg-warning-50 p-2.5 dark:bg-warning-500/10">
                                     <p class="text-theme-xs font-medium text-warning-800 dark:text-warning-300">
@@ -673,6 +674,7 @@
                             @endcan
                         @endif
                     </div>
+                @endif
                 @elseif($fp?->collected_at)
                     <p class="mt-4 border-t border-gray-100 pt-3 text-theme-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
                         Inventory {{ $fp->collected_at->diffForHumans(['locale' => 'en']) }}
