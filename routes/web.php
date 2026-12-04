@@ -103,7 +103,7 @@ Route::get('/templates/{template}/preview/download', function (Template $templat
         'signatory_menyerahkan' => 'Ahmad IT',
         'signatory_menerima' => 'Budi Santoso',
         'user_name' => 'Budi Santoso',
-                'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
         'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
         'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
     ], null);
@@ -221,7 +221,7 @@ Route::middleware('auth')->group(function () {
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
             'user_name' => 'Budi Santoso',
-                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -249,7 +249,7 @@ Route::middleware('auth')->group(function () {
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
             'user_name' => 'Budi Santoso',
-                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -300,7 +300,7 @@ Route::middleware('auth')->group(function () {
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
             'user_name' => 'Budi Santoso',
-                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -352,7 +352,7 @@ Route::middleware('auth')->group(function () {
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
             'user_name' => 'Budi Santoso',
-                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
