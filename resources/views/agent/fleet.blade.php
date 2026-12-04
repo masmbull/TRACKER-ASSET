@@ -636,8 +636,7 @@
                          Only offered on MISMATCH. On a MATCH there is nothing to
                          apply, and on an INCOMPLETE scan the missing sensors are
                          not evidence of anything. --}}
-                    <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                        @if($audit)
+                     <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
                             <p class="text-theme-xs text-gray-500 dark:text-gray-400">
                                 Last audit {{ $audit->result }} · {{ $audit->audit_date?->diffForHumans(['locale' => 'en']) }}
                                 @if($fp?->collected_at)
@@ -674,7 +673,6 @@
                             @endcan
                         @endif
                     </div>
-                @endif
                 @elseif($fp?->collected_at)
                     <p class="mt-4 border-t border-gray-100 pt-3 text-theme-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
                         Inventory {{ $fp->collected_at->diffForHumans(['locale' => 'en']) }}
