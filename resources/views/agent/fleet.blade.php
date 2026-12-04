@@ -96,7 +96,7 @@
                             ? ($settledCommand->result['message'] ?? null)
                             : null;
                     @endphp
-                    <article class="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-gray-200 bg-white p-3 shadow-theme-xs transition duration-200 hover:border-brand-200 hover:shadow-theme-md xl:flex xl:flex-wrap xl:items-center xl:gap-x-4 xl:gap-y-2 dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" x-data="{ actionsOpen: false }" :class="{ 'relative z-[60]': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
+                    <article class="group grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-gray-200 bg-white p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900/70 dark:hover:border-brand-500/40" x-data="{ actionsOpen: false }" :class="{ 'relative z-[60]': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
                         <div class="col-span-2 min-w-0 border-b border-gray-100 pb-2 xl:basis-[12rem] xl:grow xl:border-b-0 xl:pb-0 xl:pr-3 dark:border-gray-800">
                             <button type="button"
                                     class="text-left w-full"

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AgentCommandApiController;
 use App\Http\Controllers\Api\AgentFingerprintController;
 use App\Http\Controllers\Api\AgentRegistrationController;
+use App\Http\Controllers\Api\AgentSyncApiController;
 use App\Http\Controllers\Api\AuditApiController;
 use App\Http\Controllers\Api\InternalScriptCommandController;
 use App\Http\Middleware\AuthenticateAuditAgent;
@@ -44,6 +45,15 @@ Route::middleware(AuthenticateAuditAgent::class)->group(function () {
     // these take a free-text sentence rather than a server-side enum.
     Route::post('/agent/commands/{command}/progress', [AgentCommandApiController::class, 'progress']);
     Route::post('/agent/install-progress', [AgentCommandApiController::class, 'installProgress']);
+
+    // Fleet sync endpoints: manual status push (agent-authenticated).
+    Route::post('/agent/sync', [AgentSyncApiController::class, 'sync']);
 });
 
 Route::middleware('throttle:20,1')->post('/internal/agent/commands/script', [InternalScriptCommandController::class, 'dispatch']);
+
+// Fleet sync endpoints called from the web UI (session auth, not agent Bearer token).
+Route::middleware('auth')->group(function () {
+    Route::get('/agent/health/{token}', [AgentSyncApiController::class, 'health']);
+    Route::post('/agent/commands/broadcast', [AgentSyncApiController::class, 'broadcast']);
+});
