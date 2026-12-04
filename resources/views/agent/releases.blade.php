@@ -159,7 +159,7 @@
 </x-card>
 
 <x-modal id="upload-release-modal" title="Upload a Build" maxWidth="lg">
-    <form method="POST" action="{{ route('agent.releases.store') }}" enctype="multipart/form-data" class="space-y-4">
+    <form id="upload-release-form" method="POST" action="{{ route('agent.releases.store') }}" enctype="multipart/form-data" class="space-y-4">
         @csrf
         <div>
             <label for="version" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Version</label>
@@ -178,11 +178,56 @@
                    class="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-theme-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-brand-500 file:px-3 file:py-1.5 file:text-white dark:border-gray-700 dark:text-gray-300">
             <p class="mt-1 text-theme-xs text-gray-500">The self-contained build (~160 MB). Its size and SHA-256 are recorded automatically.</p>
         </div>
+        <div id="upload-progress" class="hidden">
+            <div class="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                <div id="upload-progress-bar" class="h-full rounded-full bg-brand-500 transition-all" style="width: 0%"></div>
+            </div>
+            <p id="upload-progress-text" class="mt-1 text-theme-xs text-gray-500">0%</p>
+        </div>
         <div class="flex justify-end gap-3 pt-2">
             <x-button type="button" variant="secondary" @click="$dispatch('close-modal', 'upload-release-modal')">Cancel</x-button>
-            <x-button type="submit" variant="primary">Upload &amp; Make Current</x-button>
+            <x-button type="submit" variant="primary" id="upload-submit-btn">Upload &amp; Make Current</x-button>
         </div>
     </form>
+    <script>
+        document.getElementById('upload-release-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var form = this;
+            var formData = new FormData(form);
+            var xhr = new XMLHttpRequest();
+            var progressDiv = document.getElementById('upload-progress');
+            var progressBar = document.getElementById('upload-progress-bar');
+            var progressText = document.getElementById('upload-progress-text');
+            var submitBtn = document.getElementById('upload-submit-btn');
+            progressDiv.classList.remove('hidden');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Uploading...';
+            xhr.upload.addEventListener('progress', function (ev) {
+                if (ev.lengthComputable) {
+                    var pct = Math.round(ev.loaded / ev.total * 100);
+                    progressBar.style.width = pct + '%';
+                    progressText.textContent = pct + '% (' + (ev.loaded / 1024 / 1024).toFixed(1) + ' / ' + (ev.total / 1024 / 1024).toFixed(1) + ' MB)';
+                }
+            });
+            xhr.addEventListener('load', function () {
+                if (xhr.status >= 200 && xhr.status < 400) {
+                    window.location.reload();
+                } else {
+                    alert('Upload failed: ' + xhr.statusText);
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Upload & Make Current';
+                }
+            });
+            xhr.addEventListener('error', function () {
+                alert('Upload failed. Check your connection.');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Upload & Make Current';
+            });
+            xhr.open('POST', form.action);
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            xhr.send(formData);
+        });
+    </script>
 </x-modal>
 
 {{-- Confirmation dialogs, replacing window.confirm(): the native box is
