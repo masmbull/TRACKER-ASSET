@@ -1331,9 +1331,11 @@ Roles:
 ```text
 Yang Menyerahkan
 Yang Menerima
-Mengetahui
-IT
 ```
+
+The two signature names come from the parties on the document. The operator's
+role decides which side they take; the employee ("Nama Karyawan / User") takes
+the other side. There is no "Mengetahui" column.
 
 Do not implement legally binding digital signatures unless separately requested.
 

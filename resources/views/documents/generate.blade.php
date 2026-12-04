@@ -82,15 +82,13 @@
                 </select>
             </div>
 
-            @if(! $asset)
-                {{-- A blank FAT has no register to say who is handing over and who
-                     is receiving. The operator picks their own side; the fields
-                     for that side are filled from the signed-in profile (with the
-                     office defaults for fields Entra does not send). The other
-                     party stays empty for the operator to type. --}}
+                {{-- The operator's side decides both signature names. Whichever
+                     side is not chosen belongs to the employee in "Nama Karyawan
+                     (User)" below, so the two columns can never both carry the
+                     administrator's name. --}}
                 <div id="party-role-card" class="rounded-2xl border border-brand-100 bg-brand-50/60 p-4 dark:border-brand-500/20 dark:bg-brand-500/5" data-operator="{{ json_encode($operator ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}">
                     <h3 class="mb-1 text-theme-base font-semibold text-gray-800 dark:text-white">Saya pada dokumen ini</h3>
-                    <p class="mb-3 text-theme-xs text-gray-600 dark:text-gray-400">Pilih peran Anda — data Anda akan terisi otomatis. Pihak satunya tetap diketik manual.</p>
+                    <p class="mb-3 text-theme-xs text-gray-600 dark:text-gray-400">Pilih peran Anda — data Anda dan tanda tangan akan terisi otomatis. Pihak satunya memakai nama karyawan di bawah.</p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
                             <input type="radio" name="operator_role" value="sender" checked class="h-4 w-4 accent-brand-600">
@@ -102,7 +100,6 @@
                         </label>
                     </div>
                 </div>
-            @endif
 
             @if($asset)
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -125,7 +122,7 @@
             @endif
 
             <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">A. Informasi Yang Menyerahkan</h3>
+                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">{{ $formType === 'JUALBELI' ? 'A. Informasi PT Penjual' : 'A. Informasi Yang Menyerahkan' }}</h3>
                 {{-- Prefilled from the register instead of from whoever happens to
                      be logged in.
 
@@ -164,7 +161,7 @@
                                  payroll sheet on every document. --}}
                     </div>
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Entitas Penyerah *</label>
+                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $formType === 'JUALBELI' ? 'Entitas PT Penjual *' : 'Entitas Penyerah *' }}</label>
                         {{-- A choice, not free text. Two spellings of one company
                              ("PT Mito" / "PT. Mito") make one organisation look
                              like two on a document people sign, and the sender is
@@ -214,7 +211,7 @@
                         <input type="text" name="receiver_employee_id" value="{{ old('receiver_employee_id', $asset?->currentUser?->employee_id ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                     </div>
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Entitas Penerima *</label>
+                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $formType === 'JUALBELI' ? 'Entitas PT Pembeli *' : 'Entitas Penerima *' }}</label>
                         {{-- Was free text defaulting to "Company / Location" mashed
                              together with a slash. Two master-data concepts in one
                              string matches nothing, so it could not be a choice and
@@ -363,19 +360,13 @@
                 <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">F. Persetujuan</h3>
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">USER / Nama</label>
-                        <input type="text" name="signatory_mengetahui" value="{{ old('signatory_mengetahui') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Karyawan (User)</label>
+                        <input type="text" name="user_name" value="{{ old('user_name', $asset?->currentUser?->name ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" placeholder="Nama karyawan pemegang aset">
+                        <p class="mt-1 text-theme-xs text-gray-500">Dipakai otomatis untuk kolom tanda tangan yang tidak Anda pilih di atas.</p>
                     </div>
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">IT / Nama Karyawan <span class="font-normal text-gray-400">(opsional)</span></label>
-                        {{-- Left blank on purpose: the signature box follows
-                             "Nama Penyerah" in section A. Prefilling this field
-                             with the derived sender name made a typed change to
-                             that box invisible in the generated PDF - both
-                             signature cells ended up with the old default. Fill
-                             this only when the signer is a different person. --}}
-                        <input type="text" name="signatory_it" value="{{ old('signatory_it') }}" placeholder="{{ $defaultSenderName ? 'Sama dengan Nama Penyerah: '.$defaultSenderName : 'Isi hanya jika berbeda dengan Nama Penyerah' }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        <p class="mt-1 text-theme-xs text-gray-500">Kosongkan untuk memakai nama di kolom “Nama Penyerah” pada tanda tangan.</p>
+                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama di tanda tangan</label>
+                        <p class="mt-1 text-theme-xs text-gray-500">Hanya dua kolom: Penyerah dan Penerima. Nama diambil dari kolom A dan B, mengikuti peran Anda — tidak ada kolom Mengetahui.</p>
                     </div>
                 </div>
 
@@ -392,13 +383,6 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 mt-4">
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tanda Tangan Mengetahui (PNG/JPG, max 2MB)</label>
-                        <input type="file" name="signatory_mengetahui_image" accept="image/png,image/jpeg" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        <p class="mt-1 text-theme-xs text-gray-500">Dicetak di kotak kanan: Mengetahui.</p>
-                    </div>
-                </div>
             </div>
 
             @foreach($types as $checklistType)
@@ -565,32 +549,49 @@
                 if (entity) entity.value = '';
             };
 
-            const applyRole = (role, onlyEmpty) => {
-                if (role === 'sender') {
-                    fill('sender', 'signatory_menyerahkan', onlyEmpty);
-                    if (!onlyEmpty) clear('receiver', 'signatory_menerima');
-                } else {
-                    fill('receiver', 'signatory_menerima', onlyEmpty);
-                    if (!onlyEmpty) clear('sender', 'signatory_menyerahkan');
-                }
-
-                // An explicit IT signer from an earlier attempt would shadow the
-                // role-based signature. Clear it so the signature follows the
-                // party fields again.
-                if (!onlyEmpty) {
-                    const it = document.querySelector('[name="signatory_it"]');
-                    if (it) it.value = '';
-                    applyStatement();
-                }
+            const setField = (name, value) => {
+                const input = document.querySelector(`[name="${name}"]`);
+                if (input) input.value = value ?? '';
             };
 
             const checkedRole = () => roleCard.querySelector('input[name="operator_role"]:checked')?.value || 'sender';
+
+            // The employee always takes the side the operator did not choose.
+            // Both signature names then come from the A/B party fields, so a
+            // change of role can never leave the administrator's name on both.
+            const syncEmployee = () => {
+                const employeeName = document.querySelector('[name="user_name"]')?.value.trim() || '';
+                setField(checkedRole() === 'sender' ? 'signatory_menerima' : 'signatory_menyerahkan', employeeName);
+            };
+
+            const applyRole = (role, onlyEmpty) => {
+                if (role === 'sender') {
+                    fill('sender', 'signatory_menyerahkan', onlyEmpty);
+                    if (!onlyEmpty) {
+                        clear('receiver', 'signatory_menerima');
+                        syncEmployee();
+                    }
+                } else {
+                    fill('receiver', 'signatory_menerima', onlyEmpty);
+                    if (!onlyEmpty) {
+                        clear('sender', 'signatory_menyerahkan');
+                        syncEmployee();
+                    }
+                }
+
+                if (!onlyEmpty) applyStatement();
+            };
+
             applyRole(checkedRole(), true);
 
             roleCard.querySelectorAll('input[name="operator_role"]').forEach((radio) => {
                 radio.addEventListener('change', () => {
                     if (radio.checked) applyRole(radio.value, false);
                 });
+            });
+
+            document.querySelector('[name="user_name"]')?.addEventListener('input', () => {
+                if (document.querySelector('[name="operator_role"]')) syncEmployee();
             });
         }
 

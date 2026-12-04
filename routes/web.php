@@ -91,7 +91,7 @@ Route::get('/agent/releases/{release}/download', [AgentReleaseController::class,
 // Public template preview download (for PDF.js viewer) - outside auth middleware
 // These are sample previews with fake data, no sensitive information exposed.
 Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
-    abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+    abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
     $asset = tracker_sample_asset();
 
@@ -102,9 +102,8 @@ Route::get('/templates/{template}/preview/download', function (Template $templat
         'purpose' => 'Peminjaman untuk keperluan proyek IT',
         'signatory_menyerahkan' => 'Ahmad IT',
         'signatory_menerima' => 'Budi Santoso',
-        'signatory_mengetahui' => 'Manager IT',
-        'signatory_it' => 'Ahmad IT',
-        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+        'user_name' => 'Budi Santoso',
+                'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
         'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
         'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
     ], null);
@@ -161,6 +160,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/assets/qr', [QrController::class, 'sheet'])->name('assets.qr.sheet');
     Route::get('/assets/qr/print', [QrController::class, 'printSheet'])->name('assets.qr.print');
     Route::get('/assets/qr/pdf', [QrController::class, 'sheetPdf'])->name('assets.qr.pdf');
+    Route::get('/assets/qr/only/pdf', [QrController::class, 'qrOnlyPdf'])->name('assets.qr.only.pdf');
     Route::post('/assets/qr/custom', [QrController::class, 'custom'])->name('assets.qr.custom');
     Route::get('/assets/qr/history/{customQrHistory}/download', [QrController::class, 'downloadHistory'])->name('assets.qr.history.download');
     Route::get('/assets/{asset}/qr', [QrController::class, 'show'])->name('assets.qr');
@@ -209,7 +209,7 @@ Route::middleware('auth')->group(function () {
     // Template preview with sample data (for design review)
     Route::get('/documents/template-preview/{type}', function (string $type, DocumentGenerationService $service) {
         $type = strtoupper($type);
-        abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+        abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
         $asset = tracker_sample_asset();
 
@@ -220,9 +220,8 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
-            'signatory_mengetahui' => 'Manager IT',
-            'signatory_it' => 'Ahmad IT',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'user_name' => 'Budi Santoso',
+                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -238,7 +237,7 @@ Route::middleware('auth')->group(function () {
     // Template preview page with PDF.js viewer (inline preview dialog)
     Route::get('/documents/template-preview/{type}/view', function (string $type, DocumentGenerationService $service) {
         $type = strtoupper($type);
-        abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+        abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
         $asset = tracker_sample_asset();
 
@@ -249,9 +248,8 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
-            'signatory_mengetahui' => 'Manager IT',
-            'signatory_it' => 'Ahmad IT',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'user_name' => 'Budi Santoso',
+                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -290,7 +288,7 @@ Route::middleware('auth')->group(function () {
 
     // Template preview by ID (from templates table) with PDF.js viewer
     Route::get('/templates/{template}/preview', function (Template $template, DocumentGenerationService $service) {
-        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
         $asset = tracker_sample_asset();
 
@@ -301,9 +299,8 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
-            'signatory_mengetahui' => 'Manager IT',
-            'signatory_it' => 'Ahmad IT',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'user_name' => 'Budi Santoso',
+                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -343,7 +340,7 @@ Route::middleware('auth')->group(function () {
 
     // Template preview data endpoint (for document-preview component)
     Route::get('/templates/{template}/preview/data', function (Template $template, DocumentGenerationService $service) {
-        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL']), 404);
+        abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
         $asset = tracker_sample_asset();
 
@@ -354,9 +351,8 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
-            'signatory_mengetahui' => 'Manager IT',
-            'signatory_it' => 'Ahmad IT',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'user_name' => 'Budi Santoso',
+                        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);

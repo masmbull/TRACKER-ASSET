@@ -110,7 +110,7 @@
         font-weight: 800; text-align: center; font-size: 8.5px;
         text-transform: uppercase; letter-spacing: .04em; color: #1e293b; padding: 4px;
     }
-    .sign-grid td { border: 1px solid #94a3b8; width: 33.33%; height: 110px; vertical-align: top; padding: 8px 10px; }
+    .sign-grid td { border: 1px solid #94a3b8; width: 50%; height: 110px; vertical-align: top; padding: 8px 10px; }
     .sign-cell-role { font-size: 8.5px; font-weight: 700; color: #334155; margin-bottom: 4px; }
     .sign-cell-dashed { border-bottom: 1px dashed #94a3b8; margin: 10px 0 6px; height: 1px; }
     .sign-cell-name { font-size: 9.5px; font-weight: 700; text-align: center; color: #111827; margin-top: 4px; }
@@ -226,6 +226,7 @@
         'BAST' => 'Berita acara ini mencatat pemeriksaan bersama dan serah terima aset Teknologi Informasi beserta kondisi serta kelengkapannya.',
         'REPAIR' => 'Formulir ini mencatat penyerahan perangkat kepada Tim IT untuk pemeriksaan dan perbaikan.',
         'DISPOSAL' => 'Berita acara ini mencatat persetujuan dan proses penghapusan aset dari register serta penghapusan data.',
+        'JUALBELI' => 'Berita acara ini mencatat jual beli aset Teknologi Informasi antara PT penjual dan PT pembeli beserta kondisi dan nilainya.',
     ];
     $documentIntro = $introByType[$document['type'] ?? 'FAT'] ?? 'Formulir resmi untuk mencatat dan mengontrol aset Teknologi Informasi milik perusahaan.';
 @endphp

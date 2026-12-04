@@ -49,6 +49,11 @@
             ['B. PIHAK PENERIMA / VERIFIKATOR', 'Nama Verifikator', $receiver],
             'C', 'D', 'E',
         ],
+        'jualbeli' => [
+            ['A. INFORMASI PT PENJUAL', 'PIC Penjual', $sender],
+            ['B. INFORMASI PT PEMBELI', 'PIC Pembeli', $receiver],
+            'C', 'D', 'E',
+        ],
     ];
 
     [$firstRole, $secondRole, $assetLetter, $timeLetter, $statementLetter] = $roles[$variant] ?? $roles['fat'];
@@ -130,10 +135,12 @@
 
 {{-- Timing --}}
 <table class="form">
-    <tr><th class="section-head" colspan="2">{{ $timeLetter }}. WAKTU SERAH TERIMA</th></tr>
+    <tr><th class="section-head" colspan="2">{{ $timeLetter }}. {{ $variant === 'jualbeli' ? 'WAKTU JUAL BELI' : 'WAKTU SERAH TERIMA' }}</th></tr>
     <tr><td class="label">{{ $copyView['handover_date'] ?? 'Tanggal Penyerahan' }}</td><td>{{ $blank($handover['date_long'] ?? ($handover['date'] ?? null)) }}</td></tr>
     <tr><td class="label">{{ $copyView['received_date'] ?? 'Tanggal Diterima' }}</td><td>{{ $blank($handover['received_long'] ?? ($handover['received_date'] ?? null)) }}</td></tr>
-    <tr><td class="label">Keperluan</td><td>{{ $blank($handover['purpose'] ?? null) }}</td></tr>
+    @if($variant === 'jualbeli')
+        <tr><td class="label">Nilai Jual</td><td>{{ $blank($document['sale_value'] ?? null) }}</td></tr>
+    @endif
     @if(filled($document['location'] ?? null))
         <tr><td class="label">Lokasi</td><td>{{ $document['location'] }}</td></tr>
     @endif
@@ -148,12 +155,12 @@
 {{-- Signatures --}}
 <table class="sign-grid">
     <tr>
-        <th colspan="3">TANDA TANGAN DAN PENERIMAAN</th>
+        <th colspan="2">TANDA TANGAN DAN PENERIMAAN</th>
     </tr>
     <tr>
         {{-- Penerima / Menerima --}}
         <td>
-            <div class="sign-cell-role">{{ $variant === 'bast' ? 'Penerima Aset (Karyawan)' : 'User / Penerima Aset' }}</div>
+            <div class="sign-cell-role">{{ $variant === 'jualbeli' ? 'PT Pembeli (PIC)' : ($variant === 'bast' ? 'Penerima Aset (Karyawan)' : 'User / Penerima Aset') }}</div>
             @if(!empty($document['receiver_signature_image_data']))
                 <img class="sign-cell-image" src="{{ $document['receiver_signature_image_data'] }}" alt="">
             @else
@@ -164,25 +171,14 @@
         </td>
         {{-- Penyerah / Menyerahkan --}}
         <td>
-            <div class="sign-cell-role">{{ $variant === 'bast' ? 'Penyerah Aset (PIC IT)' : 'IT / Penyerah Aset' }}</div>
+            <div class="sign-cell-role">{{ $variant === 'jualbeli' ? 'PT Penjual (PIC)' : ($variant === 'bast' ? 'Penyerah Aset (PIC IT)' : 'IT / Penyerah Aset') }}</div>
             @if(!empty($document['signature_image_data']))
                 <img class="sign-cell-image" src="{{ $document['signature_image_data'] }}" alt="">
             @else
                 <div class="sign-cell-dashed"></div>
             @endif
-            <div class="sign-cell-name">{{ $blank($sign['menyerahkan'] ?? $sign['it'] ?? $sender['name'] ?? null) }}</div>
-            <div class="sign-cell-date">{{ $blank($sign['menyerahkan_date'] ?? $sign['it_date'] ?? null) }}</div>
-        </td>
-        {{-- Mengetahui --}}
-        <td>
-            <div class="sign-cell-role">Mengetahui</div>
-            @if(!empty($document['mengetahui_signature_image_data']))
-                <img class="sign-cell-image" src="{{ $document['mengetahui_signature_image_data'] }}" alt="">
-            @else
-                <div class="sign-cell-dashed"></div>
-            @endif
-            <div class="sign-cell-name">{{ $blank($sign['mengetahui'] ?? null) }}</div>
-            <div class="sign-cell-date">{{ $blank($sign['mengetahui_date'] ?? null) }}</div>
+            <div class="sign-cell-name">{{ $blank($sign['menyerahkan'] ?? $sender['name'] ?? null) }}</div>
+            <div class="sign-cell-date">{{ $blank($sign['menyerahkan_date'] ?? null) }}</div>
         </td>
     </tr>
 </table>

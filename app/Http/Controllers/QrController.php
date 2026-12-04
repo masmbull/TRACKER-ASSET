@@ -118,6 +118,37 @@ class QrController extends Controller
     }
 
     /**
+     * An A4 sheet of QR codes only - no labels, no text, no browser print dialog.
+     *
+     * The PDF is already sized for A4, so printing it means sending one ready
+     * file to the printer instead of asking the operator to tame a web page's
+     * print preview (headers, margins, 90x30mm label boxes) by hand.
+     */
+    public function qrOnlyPdf(Request $request): Response
+    {
+        $this->authorize('viewAny', Asset::class);
+
+        $qr = AssetQrCode::fromConfig();
+        $assets = $this->selectedAssets($request);
+
+        // A code printed for an asset without a public token would encode a
+        // localhost / authenticated URL and be dead the moment it was scanned.
+        foreach ($assets as $asset) {
+            if (! $asset->hasQr()) {
+                $asset->mintQrToken();
+            }
+        }
+
+        $codes = $assets->map(fn (Asset $asset) => [
+            'qrSrc' => 'data:image/svg+xml;base64,'.base64_encode($qr->code($asset)),
+        ])->all();
+
+        return Pdf::loadView('assets.qr-only-pdf', ['codes' => $codes])
+            ->setPaper($this->paper())
+            ->download('qr-only-'.now()->format('Ymd-His').'.pdf');
+    }
+
+    /**
      * The QR for a label, inlined so a PDF does not depend on a network fetch.
      *
      * DomPDF does not request URLs, so an <img src="https://..."> in a PDF is a

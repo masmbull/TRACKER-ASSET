@@ -161,18 +161,14 @@
             </div>
         </x-card>
 
-        <x-card title="E. Tanda Tangan">
+        <x-card title="E. Karyawan (User)">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama penyerah (tanda tangan)</label>
-                    <input type="text" name="signatory_it" value="{{ old('signatory_it', $signatories['it'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Mengetahui</label>
-                    <input type="text" name="signatory_mengetahui" value="{{ old('signatory_mengetahui', $signatories['mengetahui'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Karyawan (User)</label>
+                    <input type="text" name="user_name" value="{{ old('user_name', $payload['user_name'] ?? $receiver['name'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                 </div>
             </div>
-            <p class="mt-2 text-theme-xs text-gray-500">Tanda tangan penerima memakai nama di kolom B; tanda tangan penyerah memakai kolom A bila “Nama penyerah (tanda tangan)” dikosongkan.</p>
+            <p class="mt-2 text-theme-xs text-gray-500">Tanda tangan hanya dua kolom: Penyerah memakai nama di kolom A, Penerima memakai nama di kolom B. Tidak ada kolom Mengetahui.</p>
         </x-card>
 
         <div class="flex justify-end gap-3">

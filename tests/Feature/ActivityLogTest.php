@@ -101,6 +101,41 @@ class ActivityLogTest extends TestCase
         $this->assertSame('Desktop', $log->deviceType());
     }
 
+    public function test_a_proxied_login_records_the_client_ip_not_the_proxy(): void
+    {
+        $user = User::factory()->create(['role' => 'support']);
+
+        // Simulates nginx/php-fpm: the app is connected to the proxy, and the
+        // visitor's address arrives in X-Forwarded-For (from Cloudflare).
+        $this->withServerVariables(['REMOTE_ADDR' => '172.21.0.1'])
+            ->withHeaders(['X-Forwarded-For' => '203.0.113.77'])
+            ->post(route('login'), [
+                'email' => $user->email,
+                'password' => 'password',
+            ]);
+
+        $this->assertSame(
+            '203.0.113.77',
+            ActivityLog::where('action', 'LOGIN')->firstOrFail()->ip_address,
+        );
+    }
+
+    public function test_a_direct_login_still_records_the_peer_address(): void
+    {
+        $user = User::factory()->create(['role' => 'support']);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.78'])
+            ->post(route('login'), [
+                'email' => $user->email,
+                'password' => 'password',
+            ]);
+
+        $this->assertSame(
+            '203.0.113.78',
+            ActivityLog::where('action', 'LOGIN')->firstOrFail()->ip_address,
+        );
+    }
+
     public function test_detail_shows_ip_request_context_changes_and_mismatches(): void
     {
         $support = User::factory()->create(['role' => 'support']);

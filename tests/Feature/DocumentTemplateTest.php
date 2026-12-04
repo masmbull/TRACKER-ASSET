@@ -67,7 +67,7 @@ class DocumentTemplateTest extends TestCase
         $this->assertArrayHasKey('it_name', $bast->template_content);
         $this->assertArrayHasKey('asset_os', $bast->template_content);
         $this->assertArrayHasKey('handover_location', $bast->template_content);
-        $this->assertArrayHasKey('signatory_it_date', $bast->template_content);
+        $this->assertArrayHasKey('signatory_menyerahkan_date', $bast->template_content);
         $this->assertGreaterThan(30, count($bast->template_content));
     }
 
