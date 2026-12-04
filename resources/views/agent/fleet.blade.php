@@ -812,6 +812,13 @@
 @foreach($paginatedDevices as $device)
     @if($device->isUsable())
         <x-modal id="power-agent-{{ $device->id }}" title="Power — {{ $device->name }}" maxWidth="md">
+<x-modal id="power-agent-{{ $device->id }}" title="Power {{ $device->name }}" maxWidth="md">
+            <div class="mb-3 p-3 bg-yellow-50 rounded-xl text-yellow-700 text-sm mb-4">
+                <strong>⚠️ WARNING:</strong> This will execute a power action on the device.
+                The device will {{ $action == 'restart' ? 'restart' : $action == 'shutdown' ? 'shut down' : 'log off' }},
+                and all unsaved work will be lost. This action cannot be undone.
+            </div>
+            <form method="POST" action="{{ route('agent.power', $device) }}" class="space-y-4" data-modal-action data-close-modal="power-agent-{{ $device->id }}">
             <form method="POST" action="{{ route('agent.power', $device) }}" class="space-y-4" data-modal-action data-close-modal="power-agent-{{ $device->id }}">
                 @csrf
                 <p class="text-theme-sm text-gray-600 dark:text-gray-300">
