@@ -20,12 +20,12 @@ use App\Models\Location;
 use App\Models\User;
 use App\Services\AuditComparisonService;
 use App\Services\DocumentGenerationService;
+use App\Support\AssetHistoryGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -316,7 +316,7 @@ class AssetController extends Controller
         // history - who held it, what was repaired, where it moved - so the
         // correct answer is to keep them and say so, not to delete them quietly
         // or cascade into them.
-        $blocking = $this->assetHistoryCounts($asset);
+        $blocking = AssetHistoryGuard::blockingCounts($asset);
 
         if ($blocking !== []) {
             $summary = collect($blocking)
@@ -344,42 +344,6 @@ class AssetController extends Controller
 
         return redirect()->route('assets.index')
             ->with('success', "Asset {$assetId} permanently deleted.");
-    }
-
-    /**
-     * Rows that reference an asset and block its deletion.
-     *
-     * @return array<string, int> human label => count, only non-empty entries
-     */
-    private function assetHistoryCounts(Asset $asset): array
-    {
-        $relations = [
-            'audit' => ['asset_audits', 'catatan audit'],
-            'repairs' => ['asset_repairs', 'catatan perbaikan'],
-            'transfers' => ['asset_transfers', 'riwayat transfer'],
-            'assignments' => ['asset_assignments', 'riwayat penugasan'],
-            'attachments' => ['attachments', 'lampiran'],
-            'documents' => ['documents', 'dokumen'],
-            'inspections' => ['ike_bast_inspection_sessions', 'sesi inspeksi'],
-        ];
-
-        $counts = [];
-
-        foreach ($relations as [$table, $label]) {
-            if (! Schema::hasTable($table)) {
-                continue;
-            }
-
-            $count = DB::table($table)
-                ->where('asset_id', $asset->getKey())
-                ->count();
-
-            if ($count > 0) {
-                $counts[$label] = $count;
-            }
-        }
-
-        return $counts;
     }
 
     /**

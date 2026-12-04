@@ -112,6 +112,20 @@ docker compose down
 `docker compose down -v` deletes local database and Redis volumes. Use only when you
 intend to reset local data.
 
+## Permanently deleting an asset
+
+Archive assets for normal removal so their history remains available. To permanently
+delete an asset that has no history, run this from an interactive terminal and replace
+`ASSET-ID` with its exact asset number:
+
+```bash
+docker compose exec app php artisan assets:delete ASSET-ID
+```
+
+The command displays the matching asset and asks you to type its exact number before
+deleting. It refuses to delete assets with audit, repair, transfer, assignment, attachment,
+document, or inspection history.
+
 ## Existing database and legacy seed accounts
 
 The current `UserSeeder` does not create fixed demo accounts. Existing databases are not
