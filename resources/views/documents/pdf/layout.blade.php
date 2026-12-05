@@ -48,11 +48,16 @@
         display: block; margin: 0 auto;
     }
     .letterhead td.entities { padding-left: 14px; vertical-align: middle; }
-    .entities .entity-name {font-size: 12px; line-height: 1.50;
-        text-transform: uppercase; letter-spacing: .01em;
+    /* One hero line for the company, a compact block for the rest of the
+       group. Five lines at one size read as a wall; splitting the sizes
+       gives the eye an entry point and buys back the vertical space. */
+    .entities .entity-name {
+        font-size: 10px; line-height: 1.5;
+        text-transform: uppercase; letter-spacing: .04em;
     }
     .entities .company-name {
-        font-weight: 800; color: #111827;
+        font-size: 13.5px; line-height: 1.25;
+        font-weight: 800; color: #111827; letter-spacing: .01em;
     }
     .entities .legal-group { margin: 0; }
     .entities .legal {
@@ -71,12 +76,15 @@
         font-size: 12px; font-weight: 800; color: #111827;
         text-transform: uppercase; letter-spacing: .03em;
     }
+    /* Shrink-wrapped and pushed right, so label and value sit next to each
+       other under the title instead of being flung to opposite ends of the
+       column. The old width:100% left a ~100px hole between them. */
     .doc-meta {
-        width: 100%;
+        width: auto; max-width: 100%; margin-left: auto;
         border-collapse: collapse; border: 0; background: transparent;
     }
-    .doc-meta td { border: 0; padding: 2px 0; font-size: 9px; line-height: 1.35; }
-    .doc-meta td.meta-label { width: 28%; color: #4B5563; text-align: left; font-weight: 700; }
+    .doc-meta td { border: 0; padding: 1.5px 0; font-size: 9px; line-height: 1.35; }
+    .doc-meta td.meta-label { color: #6B7283; text-align: right; font-weight: 600; padding-right: 9px; }
     .doc-meta td.meta-value { color: #111827; text-align: right; font-weight: 700; }
 
     .intro {
@@ -125,14 +133,18 @@
 
     .document-form { font-size: 8.5px; line-height: 1.28; }
     .document-form .letterhead {
-        border-top: 0; border-bottom: 0;
-        padding: 5px 0 0; margin-bottom: 0;
+        /* The base rule promises a MITO red accent on the top edge; zeroing
+           it here left every sheet with a plain white top and the accent
+           existed only on paper. Keep the bottom edge off - the .letterhead-rule
+           below the band already draws that line - and keep the band tight. */
+        border-top: 4px solid #DC2626; border-bottom: 0;
+        padding: 6px 0 0; margin-bottom: 0;
     }
     .document-form .letterhead td.logo-cell { width: 75px; padding: 8px; }
     .document-form .letterhead td.doc-title { width: 40%; padding-right: 7px; }
     .document-form .doc-title h1 {
         font-size: 12px; line-height: 1.2;
-        padding-bottom: 0; border-bottom: 0;
+        padding-bottom: 3px; border-bottom: 2px solid #DC2626;
     }
     .document-form .intro { font-size: 8.6px; padding-top: 4px; padding-bottom: 4px; margin-bottom: 6px; }
     .document-form table.form { table-layout: fixed; margin-bottom: 5px; }
