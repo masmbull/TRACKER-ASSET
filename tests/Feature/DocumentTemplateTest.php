@@ -129,6 +129,52 @@ class DocumentTemplateTest extends TestCase
     }
 
     /**
+     * The "Use template" form has to post to /assets/0/... in the HTML, because
+     * the asset id is not known until the operator picks one. The submit
+     * handler swaps the real id in; when nothing did that, every launch asked
+     * for asset 0, the route-model binding found nothing, and the operator got
+     * a 404 on a page that otherwise worked.
+     */
+    public function test_the_use_template_launcher_rewrites_the_placeholder_asset_before_submitting(): void
+    {
+        User::factory()->create(['role' => 'admin']);
+        $this->seed(DocumentTemplateSeeder::class);
+
+        $support = User::factory()->create(['role' => 'support']);
+        $template = DocumentTemplate::where('document_type', 'JUALBELI')->firstOrFail();
+
+        $this->actingAs($support)
+            ->get(route('templates.index'))
+            ->assertOk()
+            ->assertSee('data-template-launch', false)
+            ->assertSee('data-asset-select', false)
+            ->assertSee('/assets/0/documents/generate', false);
+
+        $script = file_get_contents(resource_path('js/app.js')) ?: '';
+
+        $this->assertStringContainsString(
+            "form.matches('[data-template-launch]')",
+            $script,
+            'The launcher needs its own submit handler; nothing else rewrites the placeholder action.'
+        );
+        $this->assertStringContainsString(
+            '/assets/${encodeURIComponent(assetId)}/documents/generate',
+            $script,
+            'The handler must build the URL the documents.generate route expects.'
+        );
+
+        // The URL the handler produces has to resolve for a real asset, with
+        // both hidden fields travelling as the query string the form appends.
+        $this->actingAs($support)
+            ->get(route('documents.generate', [
+                $this->asset,
+                'template_id' => $template->id,
+                'document_type' => $template->document_type,
+            ]))
+            ->assertOk();
+    }
+
+    /**
      * The create form posts a JSON string, because that is all a textarea can send.
      *
      * The rule said `required|array`, which a textarea can never satisfy, so this
