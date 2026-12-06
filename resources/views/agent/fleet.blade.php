@@ -430,7 +430,7 @@
                                              x-transition:leave="transition ease-in duration-150"
                                              x-transition:leave-start="opacity-100 scale-100"
                                              x-transition:leave-end="opacity-0 scale-95"
-                                             class="absolute right-0 top-full mt-1.5 min-w-[14rem] rounded-xl border border-gray-100 bg-white shadow-xl shadow-gray-200/50 ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800 dark:shadow-gray-900/50 dark:ring-white/10 z-50 py-1.5"
+                                             class="absolute left-1/2 -translate-x-1/2 bottom-full mt-2 max-w-full rounded-xl border border-gray-100 bg-white shadow-xl shadow-gray-200/50 ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800 dark:shadow-gray-900/50 dark:ring-white/10 z-50 py-1.5"
                                              style="display: none;">
                                             <div class="px-3 py-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                                 Actions

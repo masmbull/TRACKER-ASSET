@@ -261,7 +261,7 @@ class DocumentGenerationTest extends TestCase
             ->get(route('documents.generate', ['asset' => $this->asset, 'document_type' => 'REPAIR']))
             ->assertOk()
             ->assertSee('Tanggal Penyerahan ke IT')
-            ->assertSee('Saya selaku user menyerahkan perangkat kepada IT untuk didiagnosa');
+            ->assertSee('Dengan ini, user menyerahkan perangkat yang tercantum kepada Tim IT untuk didiagnosa');
 
         $this->actingAs($admin)
             ->get(route('documents.generate', ['asset' => $this->asset, 'document_type' => 'FAT']))
@@ -468,7 +468,7 @@ class DocumentGenerationTest extends TestCase
         ]);
 
         $document = Document::firstOrFail();
-        $this->assertStringContainsString('Saya sebagai penyerah', $document->payload['statement']);
+        $this->assertStringContainsString('Dengan ini penyerah menyatakan bahwa aset yang tercantum', $document->payload['statement']);
         $this->assertSame('Charger, mouse', $document->payload['kelengkapan_detail']['Accessories']);
 
         $this->actingAs($support)->post(route('documents.generate.blank.store'), [
@@ -481,7 +481,7 @@ class DocumentGenerationTest extends TestCase
         ]);
 
         $this->assertStringContainsString(
-            'Saya sebagai penerima',
+            'Dengan ini penerima menyatakan telah menerima aset',
             Document::latest('id')->firstOrFail()->payload['statement']
         );
     }
