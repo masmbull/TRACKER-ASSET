@@ -345,6 +345,54 @@ document.addEventListener('submit', (event) => {
     }
 });
 
+// --- "Use template" launcher: rewrite /assets/0/ with the chosen asset ------
+// The form on the Templates page posts to a placeholder path, because the
+// asset id is only known once the operator picks one from the select. The
+// markup contract is:
+//   form[data-template-launch]     the GET form, action="/assets/0/documents/generate"
+//   select[data-asset-select]      the asset picker inside it
+// Without this rewrite the submit always hits a non-existent asset 0 and
+// Laravel answers 404 on a page that otherwise works.
+const rewriteTemplateLaunch = (form) => {
+    const select = form.querySelector('[data-asset-select]');
+    const assetId = select?.value;
+
+    if (!assetId) {
+        return false;
+    }
+
+    form.action = `/assets/${encodeURIComponent(assetId)}/documents/generate`;
+
+    return true;
+};
+
+document.addEventListener('change', (event) => {
+    if (!(event.target instanceof HTMLSelectElement)) {
+        return;
+    }
+
+    const form = event.target.closest('form[data-template-launch]');
+    if (form) {
+        rewriteTemplateLaunch(form);
+    }
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+
+    if (!(form instanceof HTMLFormElement) || !form.matches('[data-template-launch]')) {
+        return;
+    }
+
+    // Re-run on submit rather than trusting the change handler: a select set
+    // by autofill, a back/forward restore, or a programmatic submit never
+    // fires "change", and those are exactly the paths that would 404 again.
+    if (!rewriteTemplateLaunch(form)) {
+        event.preventDefault();
+        form.querySelector('[data-asset-select]')?.reportValidity();
+    }
+});
+
 // Show navigation feedback for regular links as well as GET form submissions.
 // Ignore links that do not start a same-tab page navigation (menus, downloads,
 // new tabs, modified clicks, and external destinations).
