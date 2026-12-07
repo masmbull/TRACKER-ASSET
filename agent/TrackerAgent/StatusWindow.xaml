@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TRACKER-ASSET — Status"
         Icon="pack://application:,,,/TrackerAgent;component/mito-icon.png"
-        Width="600"
+        Width="340"
         Height="Auto"
         SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
@@ -15,347 +15,122 @@
         AllowsTransparency="True"
         Background="Transparent">
 
-    <Window.Resources>
-        <FontFamily x:Key="FA">pack://application:,,,/TrackerAgent;component/Fonts/fa-solid-900.ttf#Font Awesome 6 Free Solid</FontFamily>
-        <SolidColorBrush x:Key="Red" Color="#DC2626"/>
-        <SolidColorBrush x:Key="Ink" Color="#111827"/>
-        <SolidColorBrush x:Key="Muted" Color="#6B7280"/>
-        <SolidColorBrush x:Key="Faint" Color="#9CA3AF"/>
-        <SolidColorBrush x:Key="Border" Color="#E5E7EB"/>
-        <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="Canvas" Color="#F8FAFC"/>
-        <SolidColorBrush x:Key="Green" Color="#059669"/>
-        <LinearGradientBrush x:Key="HeaderGradient" StartPoint="0,0.5" EndPoint="1,0.5">
-            <GradientStop Color="#111827" Offset="0"/>
-            <GradientStop Color="#1F2937" Offset="0.58"/>
-            <GradientStop Color="#7F1D1D" Offset="1"/>
-        </LinearGradientBrush>
-
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="14,12"/>
-            <Setter Property="MinHeight" Value="68"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#FFFEFE"/>
-                    <Setter Property="BorderBrush" Value="#FECACA"/>
-                    <Setter Property="Effect">
-                        <Setter.Value>
-                            <DropShadowEffect Color="#DC2626" BlurRadius="16" ShadowDepth="1" Opacity="0.10"/>
-                        </Setter.Value>
-                    </Setter>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="Badge" TargetType="Border">
-            <Setter Property="Width" Value="38"/>
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="CornerRadius" Value="11"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="Icon" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource FA}"/>
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="Label" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
-        </Style>
-
-        <Style x:Key="Value" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="MaxWidth" Value="210"/>
-        </Style>
-    </Window.Resources>
-
-    <Border CornerRadius="20" Background="{StaticResource Canvas}" BorderBrush="#D1D5DB" BorderThickness="1" Margin="18">
+    <Border CornerRadius="12" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1" Margin="12">
         <Border.Effect>
-            <DropShadowEffect ShadowDepth="0" BlurRadius="36" Opacity="0.20" Color="#0F172A"/>
+            <DropShadowEffect ShadowDepth="0" BlurRadius="16" Opacity="0.12" Color="#0F172A"/>
         </Border.Effect>
-
         <StackPanel>
-            <!-- ================= HEADER ================= -->
-            <Border Height="118" CornerRadius="20,20,0,0" Background="{StaticResource HeaderGradient}" Padding="24,0">
+            <Border Background="#111827" CornerRadius="12,12,0,0" Padding="16,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
-                    <!-- red accent stripe -->
-                    <Rectangle Width="4" Height="118" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                               Fill="{StaticResource Red}" Margin="-24,0,0,0"/>
-
-                    <!-- red tile with the white MITO mark -->
-                    <Border Grid.Column="0" Width="58" Height="58" CornerRadius="14"
-                            Background="{StaticResource Red}" BorderBrush="#F87171" BorderThickness="1"
-                            VerticalAlignment="Center">
+                    <Border Width="32" Height="32" CornerRadius="8" Background="#DC2626" VerticalAlignment="Center">
                         <Image Source="pack://application:,,,/TrackerAgent;component/mito-logo-white-tight.png"
-                               Width="38" Height="38" Stretch="Uniform"
+                               Width="20" Height="20" Stretch="Uniform"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-
-                    <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="TRACKER-ASSET" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF"/>
-                        <TextBlock Text="Status agen · MITO Electronic" FontSize="12" Foreground="#CBD5E1" Margin="0,4,0,0"/>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="TRACKER-ASSET" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                        <TextBlock Text="Status agen" FontSize="10" Foreground="#9CA3AF"/>
                     </StackPanel>
-
-                    <Border Grid.Column="2" CornerRadius="20" Padding="12,6"
-                            Background="#16A34A" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="StatusHalo" Width="8" Height="8" Fill="#FFFFFF" Opacity="0.4"
-                                     VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="LIVE" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Border Grid.Column="2" CornerRadius="10" Padding="8,4" Background="#059669" VerticalAlignment="Center">
+                        <TextBlock Text="LIVE" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF"/>
                     </Border>
                 </Grid>
             </Border>
 
-            <!-- ================= BODY ================= -->
-            <StackPanel Margin="22,20,22,14">
-
-                <!-- SISTEM -->
-                <Grid Margin="0,0,0,10">
+            <StackPanel Margin="14,12,14,6">
+                <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="24"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="24" Height="24" CornerRadius="7" Background="#FEE2E2">
-                        <TextBlock Text="&#xf085;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource Red}"/>
-                    </Border>
-                    <TextBlock Grid.Column="1" Text="SISTEM" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Ink}"
-                               Margin="9,0,0,0" VerticalAlignment="Center"/>
-                    <Rectangle Grid.Column="2" Height="1" Fill="{StaticResource Border}" Margin="12,0,0,0"
-                               VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                        <TextBlock Text="SERVER" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="ServerText" Text="—" FontSize="12" Foreground="#111827" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                        <TextBlock Text="VERSI AGEN" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="VersionText" Text="—" FontSize="12" Foreground="#111827"/>
+                    </StackPanel>
                 </Grid>
 
-                <Grid>
+                <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1*"/>
-                        <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="1*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition/>
-                        <RowDefinition Height="12"/>
-                        <RowDefinition/>
-                        <RowDefinition Height="12"/>
-                        <RowDefinition/>
-                    </Grid.RowDefinitions>
-
-                    <!-- SERVER -->
-                    <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource Card}"
-                            ToolTip="{Binding ElementName=ServerText, Path=ToolTip}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#EEF2FF">
-                                <TextBlock Text="&#xf233;" Style="{StaticResource Icon}" Foreground="#4F46E5"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="SERVER" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="ServerText" Text="—" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- VERSI -->
-                    <Border Grid.Column="2" Grid.Row="0" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#FEF2F2">
-                                <TextBlock Text="&#xf0e7;" Style="{StaticResource Icon}" Foreground="{StaticResource Red}"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="VERSI AGEN" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="VersionText" Text="—" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- TERPASANG -->
-                    <Border Grid.Column="0" Grid.Row="2" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#FFF7ED">
-                                <TextBlock Text="&#xf017;" Style="{StaticResource Icon}" Foreground="#EA580C"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="TERPASANG" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="InstalledText" Text="—" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- STATUS -->
-                    <Border Grid.Column="2" Grid.Row="2" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#ECFDF5">
-                                <Grid>
-                                    <Ellipse x:Name="StatusDot" Width="11" Height="11" Fill="{StaticResource Green}"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="20" Height="20" Stroke="{StaticResource Green}" StrokeThickness="1"
-                                             Opacity="0.20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Grid>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="STATUS AGEN" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="StatusText" Text="Berjalan" FontSize="14" FontWeight="Bold"
-                                           Foreground="{StaticResource Green}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- PERANGKAT -->
-                    <Border Grid.Column="0" Grid.Row="4" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#F0FDF4">
-                                <TextBlock Text="&#xf390;" Style="{StaticResource Icon}" Foreground="#16A34A"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="PERANGKAT" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="DeviceText" Text="—" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- ROLE -->
-                    <Border Grid.Column="2" Grid.Row="4" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#FFF7ED">
-                                <TextBlock Text="&#xf3ed;" Style="{StaticResource Icon}" Foreground="#EA580C"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="ROLE" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="RoleText" Text="Pengguna" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-
-                <!-- PENGGUNA & JARINGAN -->
-                <Grid Margin="0,18,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="24"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="24" Height="24" CornerRadius="7" Background="#FEE2E2">
-                        <TextBlock Text="&#xf0c0;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource Red}"/>
-                    </Border>
-                    <TextBlock Grid.Column="1" Text="PENGGUNA &amp; JARINGAN" FontSize="11" FontWeight="Bold"
-                               Foreground="{StaticResource Ink}" Margin="9,0,0,0" VerticalAlignment="Center"/>
-                    <Rectangle Grid.Column="2" Height="1" Fill="{StaticResource Border}" Margin="12,0,0,0"
-                               VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                        <TextBlock Text="TERPASANG" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="InstalledText" Text="—" FontSize="12" Foreground="#111827"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                        <TextBlock Text="STATUS AGEN" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="#059669" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="StatusText" Text="Berjalan" FontSize="12" FontWeight="SemiBold" Foreground="#059669"/>
+                        </StackPanel>
+                    </StackPanel>
                 </Grid>
 
-                <Grid>
+                <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1*"/>
-                        <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="1*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition/>
-                        <RowDefinition Height="12"/>
-                        <RowDefinition/>
-                    </Grid.RowDefinitions>
-
-                    <!-- USER -->
-                    <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#F5F3FF">
-                                <TextBlock Text="&#xf007;" Style="{StaticResource Icon}" Foreground="#7C3AED"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="PENGGUNA" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="UserText" Text="—" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- IP LOKAL -->
-                    <Border Grid.Column="2" Grid.Row="0" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#EFF6FF">
-                                <TextBlock Text="&#xf6ff;" Style="{StaticResource Icon}" Foreground="#2563EB"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="IP LOKAL" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="IpText" Text="—" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- IP PUBLIK -->
-                    <Border Grid.Column="0" Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Card}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Background="#ECFEFF">
-                                <TextBlock Text="&#xf0ac;" Style="{StaticResource Icon}" Foreground="#0891B2"/>
-                            </Border>
-                            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="IP PUBLIK" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="PublicIpText" Text="Memeriksa…" Style="{StaticResource Value}"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
+                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                        <TextBlock Text="PERANGKAT" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="DeviceText" Text="—" FontSize="12" Foreground="#111827" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                        <TextBlock Text="ROLE" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="RoleText" Text="Pengguna" FontSize="12" Foreground="#111827"/>
+                    </StackPanel>
                 </Grid>
+
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                        <TextBlock Text="PENGGUNA" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="UserText" Text="—" FontSize="12" Foreground="#111827" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                        <TextBlock Text="IP LOKAL" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                        <TextBlock x:Name="IpText" Text="—" FontSize="12" Foreground="#111827"/>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Margin="0,0,0,6">
+                    <TextBlock Text="IP PUBLIK" FontSize="9" FontWeight="SemiBold" Foreground="#9CA3AF"/>
+                    <TextBlock x:Name="PublicIpText" Text="Memeriksa…" FontSize="12" Foreground="#111827"/>
+                </StackPanel>
             </StackPanel>
 
-            <!-- ================= FOOTER ================= -->
-            <Border BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Background="#FFFFFF"
-                    CornerRadius="0,0,18,18" Padding="22,14">
+            <Border BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Background="#F9FAFB"
+                    CornerRadius="0,0,12,12" Padding="14,10">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xf05a;" FontFamily="{StaticResource FA}" FontSize="11"
-                                       Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                            <TextBlock Text="Untuk bantuan teknis, hubungi tim IT." FontSize="11.5"
-                                       Foreground="{StaticResource Muted}"/>
-                        </StackPanel>
-                        <TextBlock FontSize="10.5" Foreground="{StaticResource Faint}" Margin="18,3,0,0"
-                                   Text="{Binding ElementName=VersionText, Path=Text, StringFormat=TRACKER-ASSET v{0}}"/>
-                    </StackPanel>
-
-                    <Button x:Name="CloseBtn" Grid.Column="1" Height="38" Width="112" Cursor="Hand" IsCancel="True"
-                            ToolTip="Tutup jendela status"
-                            BorderThickness="0" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"
-                            Background="{StaticResource Red}" Click="CloseButton_Click">
+                    <TextBlock Text="Hubungi tim IT untuk bantuan." FontSize="10" Foreground="#6B7280" VerticalAlignment="Center"/>
+                    <Button x:Name="CloseBtn" Grid.Column="1" Height="28" Width="72" Cursor="Hand" IsCancel="True"
+                            BorderThickness="0" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF"
+                            Background="#DC2626" Click="CloseButton_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="Transparent"
-                                        BorderThickness="1" CornerRadius="10">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xf00d;" FontFamily="{StaticResource FA}" FontSize="12"
-                                                   Foreground="White" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                        <ContentPresenter VerticalAlignment="Center"/>
-                                    </StackPanel>
+                                <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="6">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Bg" Property="Background" Value="#B91C1C"/>
-                                    </Trigger>
-                                    <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="Bg" Property="Background" Value="#991B1B"/>
-                                    </Trigger>
-                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                        <Setter TargetName="Bg" Property="BorderBrush" Value="#FCA5A5"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
