@@ -23,7 +23,10 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.43</Version><!-- 1.7.43: status window rebuilt with a red-accent header,
+          <Version>1.7.44</Version><!-- 1.7.44: self-update resumes a broken download with an
+               HTTP Range request instead of restarting from zero, so a flaky link no
+               longer fails the whole update after ~80 MB.
+               1.7.43: status window rebuilt with a red-accent header,
                solid red logo tile, roomier cards, clearer badges and typography.
                1.7.42: status window shows the red MITO mark, host-only server,
                clear IPv4 public address and loading state.
