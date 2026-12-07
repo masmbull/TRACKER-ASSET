@@ -126,7 +126,7 @@
                         $isSettingUp = $deviceOperation !== null
                             && in_array($deviceOperation->command, ['install', 'update'], true);
                     @endphp
-                    <article class="group relative grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-300/50 hover:shadow-md dark:border-gray-800/50 dark:bg-gray-900/50 dark:hover:border-brand-500/30 dark:hover:shadow-lg" x-data="{ actionsOpen: false }" :class="{ 'ring-1 ring-brand-500/30': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
+                    <article class="group relative grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-300/50 hover:shadow-md dark:border-gray-800/50 dark:bg-gray-900/50 dark:hover:border-brand-500/30 dark:hover:shadow-lg" x-data="{ actionsOpen: false, actionsUp: false }" :class="{ 'ring-1 ring-brand-500/30': actionsOpen }" data-fleet-device="{{ $device->id }}" data-device-usable="{{ $device->isUsable() ? 'true' : 'false' }}">
                         <div class="col-span-2 min-w-0 border-b border-gray-50 pb-2 mb-1 dark:border-gray-800">
                             <button type="button"
                                     class="text-left w-full group/card"
@@ -415,7 +415,15 @@
                                     {{-- Secondary actions in a dropdown --}}
                                     <div class="relative" @click.outside="actionsOpen = false">
                                         <button type="button"
-                                                @click="actionsOpen = !actionsOpen"
+                                                @click="
+                                                    if (!actionsOpen) {
+                                                        // Open upward when the card sits near the bottom of the
+                                                        // viewport, so the last items are not pushed off-screen.
+                                                        const room = window.innerHeight - $el.getBoundingClientRect().bottom;
+                                                        actionsUp = room < 280;
+                                                    }
+                                                    actionsOpen = !actionsOpen;
+                                                "
                                                 class="inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:text-brand-600 hover:bg-brand-50 dark:text-gray-400 dark:hover:bg-gray-800 transition-all duration-200"
                                                 :class="{ 'rotate-90 bg-brand-50 text-brand-600 dark:bg-gray-800': actionsOpen }"
                                                 aria-label="More actions"
@@ -430,7 +438,8 @@
                                              x-transition:leave="transition ease-in duration-150"
                                              x-transition:leave-start="opacity-100 scale-100"
                                              x-transition:leave-end="opacity-0 scale-95"
-                                             class="absolute right-0 top-full mt-1.5 min-w-[14rem] rounded-xl border border-gray-100 bg-white shadow-xl shadow-gray-200/50 ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800 dark:shadow-gray-900/50 dark:ring-white/10 z-50 py-1.5"
+                                             class="absolute left-1/2 -translate-x-1/2 max-w-full min-w-[14rem] max-h-[70vh] overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl shadow-gray-200/50 ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800 dark:shadow-gray-900/50 dark:ring-white/10 z-50 py-1.5"
+                                             :style="actionsUp ? 'bottom: 100%; margin-bottom: 6px;' : 'top: 100%; margin-top: 6px;'"
                                              style="display: none;">
                                             <div class="px-3 py-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                                 Actions
