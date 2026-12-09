@@ -502,6 +502,41 @@ PS;
      * Deliberately NOT in definitions(): it is not an operator-facing preset
      * and it does download code, which the published presets never do.
      */
+    /** Allow incoming Remote Desktop. Only Windows Pro/Enterprise can host it. */
+    public const ENABLE_RDP = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+$edition = (Get-CimInstance Win32_OperatingSystem).Caption
+if ($edition -match 'Home') {
+    Write-Log "FAIL: $edition cannot host Remote Desktop (Windows Home has no RDP server). Use RustDesk or UltraViewer instead."
+    exit 1
+}
+try {
+    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+    Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Out-Null
+    $state = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections').fDenyTSConnections
+    if ($state -ne 0) { throw "fDenyTSConnections is $state, expected 0" }
+    Write-Log "OK: Remote Desktop enabled on $edition."
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS
+
+    /** Turn incoming Remote Desktop off again. */
+    public const DISABLE_RDP = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 1
+    Disable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Out-Null
+    Write-Log 'OK: Remote Desktop disabled.'
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS
+
     public const AGENT_BOOTSTRAP = <<<'PS'
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -604,6 +639,8 @@ PS;
             'disk-health' => ['Disk Health Check', self::DISK_HEALTH, 'current-user', 'all', 'Read-only physical disk and volume health report in the log.', 'Diagnostics'],
             'battery-health' => ['Battery Health Report', self::BATTERY_HEALTH, 'current-user', 'all', 'Read-only: writes a powercfg battery report and logs the charge state.', 'Diagnostics'],
             'restart-audio' => ['Restart Audio Service', self::RESTART_AUDIO, 'system', 'device', 'Restarts Audiosrv and AudioEndpointBuilder. Fixes sound gone after an update.', 'Maintenance'],
+            'enable-rdp' => ['Enable Remote Desktop', self::ENABLE_RDP, 'system', 'device', 'Allows incoming RDP and opens its firewall group. Windows Pro/Enterprise only - Home cannot host it.', 'Remote'],
+            'disable-rdp' => ['Disable Remote Desktop', self::DISABLE_RDP, 'system', 'all', 'Turns incoming RDP off and closes its firewall rules.', 'Remote'],
         ];
 
         return collect($definitions)->mapWithKeys(fn (array $preset, string $key) => [
