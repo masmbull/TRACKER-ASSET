@@ -26,11 +26,18 @@ class SidebarNavigationTest extends TestCase
     /** How many times the sidebar links to this route. */
     private function linksTo(string $path, User $user): int
     {
-        $response = $this->actingAs($user)->get(route('dashboard'));
+        $response = $this->actingAs($user)->get(route('documents.index'));
 
         $response->assertOk();
 
-        return substr_count($response->getContent(), 'href="'.url($path).'"');
+        // Scoped to the sidebar: counting the whole page also counted the
+        // "Templates" shortcut inside the Documents page content, which is a
+        // different thing from the menu offering the same page twice.
+        $doc = new \DOMDocument;
+        @$doc->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($doc);
+
+        return $xpath->query('//nav[@aria-label="Main navigation"]//a[@href="'.url($path).'"]')->length;
     }
 
     public function test_templates_is_linked_once_for_an_admin(): void
@@ -66,7 +73,7 @@ class SidebarNavigationTest extends TestCase
     public function test_sidebar_is_permanent_and_has_no_toggle_control(): void
     {
         $html = $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->get(route('dashboard'))
+            ->get(route('documents.index'))
             ->assertOk()
             ->getContent();
 
