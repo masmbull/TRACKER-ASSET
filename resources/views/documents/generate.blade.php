@@ -381,6 +381,7 @@
                     [`${prefix}_employee_id`]: operator.employee_id,
                     [`${prefix}_division`]: operator.division,
                     [`${prefix}_email`]: operator.email,
+                [`${prefix}_location`]: operator.location,
                 };
 
                 Object.entries(fields).forEach(([name, value]) => {

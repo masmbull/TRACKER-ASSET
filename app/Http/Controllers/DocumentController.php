@@ -125,6 +125,7 @@ class DocumentController extends Controller
             'employee_id' => filled($user?->employee_id) ? $user->employee_id : ($defaults['employee_id'] ?? ''),
             'division' => filled($user?->department) ? $user->department : ($defaults['division'] ?? ''),
             'entity' => filled($user?->company) ? $user->company : ($defaults['entity'] ?? ''),
+            'location' => filled($user?->location?->name) ? $user->location->name : ($defaults['location'] ?? ''),
             'email' => filled($user?->email) ? $user->email : ($defaults['email'] ?? ''),
         ];
     }
