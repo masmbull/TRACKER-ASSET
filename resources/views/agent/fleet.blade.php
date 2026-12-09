@@ -258,10 +258,10 @@
                                  positioned fixed from the button's own rect, so the
                                  scrolling table cannot clip it. --}}
                             <td class="min-w-[64px] text-right">
-                                <div x-data="{ open: false, top: 0, left: 0 }" @click.outside="open = false" class="inline-block">
+                                <div x-data="{ open: false, top: 0, left: 0, toggle(event) { this.open = ! this.open; if (! this.open) return; const r = event.currentTarget.getBoundingClientRect(); this.top = Math.min(r.bottom + 4, window.innerHeight - 340); this.left = Math.max(8, r.right - 200); } }" @click.outside="open = false" class="inline-block">
                                     <button type="button" title="Actions" aria-label="Device actions"
                                             class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
-                                            @click="open = !open; if (open) { const r = $event.currentTarget.getBoundingClientRect(); top = Math.min(r.bottom + 4, window.innerHeight - 340); left = Math.max(8, r.right - 200) }"
+                                            @click="toggle($event)"
                                             :aria-expanded="open.toString()">
                                         <x-icon name="more-vertical" class="h-4 w-4" />
                                     </button>
