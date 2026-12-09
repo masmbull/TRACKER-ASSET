@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,10 @@ class UserController extends Controller
 
     public function create()
     {
-        return view('users.form', ['user' => null]);
+        return view('users.form', [
+            'user' => null,
+            'companies' => Company::query()->orderBy('name')->pluck('name'),
+        ]);
     }
 
     public function store(Request $request)
@@ -66,7 +70,10 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        return view('users.form', compact('user'));
+        return view('users.form', [
+            'user' => $user,
+            'companies' => Company::query()->orderBy('name')->pluck('name'),
+        ]);
     }
 
     public function update(Request $request, User $user)
