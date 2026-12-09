@@ -40,6 +40,13 @@
                         <option value="{{ $currentCompany }}" selected>{{ $currentCompany }} (tidak ada di master data)</option>
                     @endif
                 </x-select>
+                @php($currentLocation = old('location_id', $user?->location_id))
+                <x-select name="location_id" label="Location">
+                    <option value="">- none -</option>
+                    @foreach($locations as $location)
+                        <option value="{{ $location->id }}" @selected((string) $currentLocation === (string) $location->id)>{{ $location->name }}</option>
+                    @endforeach
+                </x-select>
                 <x-input type="password" name="password" label="{{ $user ? 'New Password (leave blank to keep)' : 'Password * (min 8)' }}" :required="!$user" />
                 <x-input type="password" name="password_confirmation" label="Confirm Password {{ $user ? '' : '*' }}" :required="!$user" />
             </div>
