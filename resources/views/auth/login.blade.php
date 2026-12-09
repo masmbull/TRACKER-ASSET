@@ -555,7 +555,7 @@ html.dark .lp-dm:hover{border-color:#4276E0;color:#4276E0;}
 
                         <p class="lp-forgot-admin-note">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
-                            Can't reach your inbox? Your IT administrator can reset your password from <strong>Access Control</strong>.
+                            Can't reach your inbox? Ask your IT administrator to reset your password.
                         </p>
                     </div>
                 </div>{{-- /.lp-panel-forgot --}}
