@@ -308,26 +308,16 @@ class AssetController extends Controller
         $assetId = $asset->asset_id;
         $assetDbId = $asset->getKey();
 
-        // Refuse while the asset still has history.
+        // History is removed with the asset, not kept as a reason to refuse.
         //
-        // Seven tables reference assets without ON DELETE CASCADE, and deleting
-        // one with rows in them raised a foreign-key violation: a full 500 page,
-        // no explanation, and nothing done. The audit rows are the machine's
-        // history - who held it, what was repaired, where it moved - so the
-        // correct answer is to keep them and say so, not to delete them quietly
-        // or cascade into them.
+        // Seven tables reference assets without ON DELETE CASCADE. The old
+        // code refused when any of them had rows, which meant an asset with a
+        // single audit could never be deleted - the operator was told to
+        // archive instead. The typed asset id above is the explicit
+        // confirmation, so a force delete now purges that history (files
+        // included) and says what it removed.
         $blocking = AssetHistoryGuard::blockingCounts($asset);
-
-        if ($blocking !== []) {
-            $summary = collect($blocking)
-                ->map(fn (int $count, string $label) => "{$count} {$label}")
-                ->implode(', ');
-
-            return back()->withErrors([
-                'delete' => "Aset {$assetId} tidak bisa dihapus permanen karena masih punya riwayat: {$summary}. "
-                    .'Gunakan Arsipkan untuk menonaktifkannya tanpa menghilangkan riwayat.',
-            ]);
-        }
+        $purged = $blocking !== [] ? AssetHistoryGuard::purge($asset) : [];
 
         // Written before the delete: afterwards there is no row left to name.
         ActivityLog::create([
@@ -366,8 +356,13 @@ class AssetController extends Controller
 
         $asset->delete();
 
+        $purgeSummary = collect($purged)
+            ->map(fn (int $count, string $label) => "{$count} {$label}")
+            ->implode(', ');
+
         return redirect()->route('assets.index')
-            ->with('success', "Asset {$assetId} permanently deleted.");
+            ->with('success', "Asset {$assetId} permanently deleted."
+                .($purgeSummary !== '' ? " Removed history: {$purgeSummary}." : ''));
     }
 
     /**
