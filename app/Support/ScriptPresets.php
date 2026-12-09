@@ -437,6 +437,53 @@ try {
 }
 PS;
 
+    /** Read-only disk and volume health, for a laptop that feels slow or at risk. */
+    public const DISK_HEALTH = self::SILENT_HEADER.<<<'PS'
+
+try {
+    Get-PhysicalDisk | ForEach-Object {
+        Write-Log ('Disk {0}: {1} {2} health={3} size={4} GB' -f $_.DeviceId, $_.FriendlyName, $_.MediaType, $_.HealthStatus, [math]::Round($_.Size / 1GB))
+    }
+    Get-Volume | Where-Object { $_.DriveLetter } | ForEach-Object {
+        Write-Log ('Volume {0}: free {1} GB of {2} GB' -f $_.DriveLetter, [math]::Round($_.SizeRemaining / 1GB), [math]::Round($_.Size / 1GB))
+    }
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Writes a powercfg battery report and logs the current charge state. */
+    public const BATTERY_HEALTH = self::SILENT_HEADER.<<<'PS'
+
+$report = Join-Path $env:TEMP 'battery-report.html'
+powercfg /batteryreport /output $report | Out-Null
+if (-not (Test-Path $report)) {
+    Write-Log 'FAIL: powercfg could not write a battery report.'
+    exit 1
+}
+Write-Log "Battery report written to $report"
+Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Log ('Battery: {0}% charge, status code {1}' -f $_.EstimatedChargeRemaining, $_.BatteryStatus)
+}
+exit 0
+PS;
+
+    /** Restarts the audio services, the usual fix for sound gone after an update. */
+    public const RESTART_AUDIO = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    foreach ($svc in 'Audiosrv', 'AudioEndpointBuilder') {
+        Restart-Service $svc -Force -ErrorAction Stop
+        Write-Log "Restarted $svc"
+    }
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
     /**
      * Internal bootstrap for agents still on 1.7.38 or older. Their own updater
      * waits for the swap helper while still holding the exe open, so every
@@ -546,6 +593,9 @@ PS;
             'system-health' => ['System Health Check', self::SYSTEM_HEALTH_CHECK, 'current-user', 'all', 'Read-only OS, disk, memory and stopped-services report in the log.', 'Diagnostics'],
             'sfc-dism' => ['SFC + DISM Scan', self::SFC_DISM_SCAN, 'system', 'device', 'Repairs the component store and system files. Allow a long timeout.', 'Diagnostics'],
             'ultraviewer-credentials' => ['Read UltraViewer ID/Password', self::READ_ULTRAVIEWER_CREDENTIALS, 'current-user', 'device', 'Read-only: reports the current UltraViewer ID and password so the Remote button can open a session.', 'Diagnostics'],
+            'disk-health' => ['Disk Health Check', self::DISK_HEALTH, 'current-user', 'all', 'Read-only physical disk and volume health report in the log.', 'Diagnostics'],
+            'battery-health' => ['Battery Health Report', self::BATTERY_HEALTH, 'current-user', 'all', 'Read-only: writes a powercfg battery report and logs the charge state.', 'Diagnostics'],
+            'restart-audio' => ['Restart Audio Service', self::RESTART_AUDIO, 'system', 'device', 'Restarts Audiosrv and AudioEndpointBuilder. Fixes sound gone after an update.', 'Maintenance'],
         ];
 
         return collect($definitions)->mapWithKeys(fn (array $preset, string $key) => [
