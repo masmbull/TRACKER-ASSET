@@ -521,7 +521,7 @@ try {
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
 }
-PS
+PS;
 
     /** Turn incoming Remote Desktop off again. */
     public const DISABLE_RDP = self::SILENT_HEADER.<<<'PS'
@@ -535,7 +535,7 @@ try {
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
 }
-PS
+PS;
 
     public const AGENT_BOOTSTRAP = <<<'PS'
 $ErrorActionPreference = 'Stop'
