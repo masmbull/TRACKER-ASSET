@@ -20,6 +20,8 @@
         'users' => '<path d="M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20"/><circle cx="10" cy="7" r="3.5"/><path d="M17 4.2a3.5 3.5 0 0 1 0 6.7M20 20v-1.5a4 4 0 0 0-2.8-3.8"/>',
         'agent.fleet' => '<rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8m-4-4v4M8 10l2.5 2.5L16 7"/>',
         'services.index' => '<path d="M3 12h4l2.5-6 5 12 2.5-6H21"/><circle cx="9.5" cy="6" r="1"/><circle cx="14.5" cy="18" r="1"/>',
+        'cpu' => '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+        'filter' => '<path d="M3 5h18l-7 8.5V20l-4-2v-4.5Z"/>',
         'success' => '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
         'error' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>',
         'warning' => '<path d="M10.3 4.3 2.8 17.2A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/>',

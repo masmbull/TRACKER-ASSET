@@ -1,9 +1,20 @@
 @props(['label' => null, 'error' => null, 'rows' => 3])
+@php
+    // Same auto-detection as x-input: the field's name is the validator key.
+    $fieldId = $attributes->get('id') ?? $attributes->get('name');
+    $error = $error ?? (isset($errors) && $fieldId ? ($errors->first($fieldId) ?: null) : null);
+    $classes = [
+        'w-full rounded-[4px] border border-[#D5D7DD] bg-white px-3 py-2 text-[13px] text-[#17181C] placeholder:text-[#98A2B3] transition focus:border-[#4276E0] focus:ring-3 focus:ring-[#4276E0]/15 focus:outline-none dark:border-[#475467] dark:bg-[#182230] dark:text-white dark:placeholder:text-gray-500',
+        'border-error-400 focus:border-error-500 focus:ring-error-500/15' => $error !== null,
+        $attributes->get('class'),
+    ];
+@endphp
 <div>
-    @if($label)<label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-400">{{ $label }}</label>@endif
-    <textarea rows="{{ $rows }}" {{ $attributes->class([
-        'w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-theme-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:ring-brand-500/10 focus:ring-3 focus:outline-none dark:border-gray-700 dark:text-white/90',
-        'border-error-300' => $error,
-    ]) }}></textarea>
-    @if($error)<p class="mt-1 text-theme-xs text-error-500">{{ $error }}</p>@endif
+    @if($label)
+        <label for="{{ $fieldId }}" class="mb-1.5 block text-[12px] font-bold text-[#17181C] dark:text-gray-200">{{ $label }}</label>
+    @endif
+    <textarea @if($fieldId && ! $attributes->has('id')) id="{{ $fieldId }}" @endif rows="{{ $rows }}" {{ $attributes->except('class') }} @class($classes)></textarea>
+    @if($error)
+        <p class="mt-1 text-[12px] text-[#B42318]">{{ $error }}</p>
+    @endif
 </div>

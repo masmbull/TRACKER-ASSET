@@ -1,30 +1,41 @@
 import Alpine from 'alpinejs';
 import persist from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
-import Swal from 'sweetalert2';
-import 'sweetalert2/dist/sweetalert2.min.css';
+
+// SweetAlert2 loaded on-demand — not in the initial bundle.
+// The first call to trackerAlert() triggers the dynamic import.
+// This saves ~125 KB (JS + CSS) from the initial page load.
+let _swal = null;
+const loadSwal = async () => {
+    if (_swal) return _swal;
+    const [{ default: Swal }] = await Promise.all([
+        import('sweetalert2'),
+        import('sweetalert2/dist/sweetalert2.min.css'),
+    ]);
+    _swal = Swal;
+    return Swal;
+};
 
 window.Alpine = Alpine;
 
-// One place for the look and feel of completion dialogs. Fleet actions finish
-// asynchronously (the agent runs the job long after the POST returned), so the
-// old inline toast was easy to miss - especially when the progress panel had
-// been minimized. Swal gives the result a modal the operator has to acknowledge.
-window.trackerAlert = (options = {}) => Swal.fire({
-    buttonsStyling: false,
-    reverseButtons: true,
-    showCancelButton: false,
-    confirmButtonText: 'OK',
-    customClass: {
-        popup: 'tracker-swal-popup',
-        title: 'tracker-swal-title',
-        htmlContainer: 'tracker-swal-text',
-        confirmButton: 'tracker-swal-confirm',
-        cancelButton: 'tracker-swal-cancel',
-        actions: 'tracker-swal-actions',
-    },
-    ...options,
-});
+window.trackerAlert = async (options = {}) => {
+    const Swal = await loadSwal();
+    return Swal.fire({
+        buttonsStyling: false,
+        reverseButtons: true,
+        showCancelButton: false,
+        confirmButtonText: 'OK',
+        customClass: {
+            popup: 'tracker-swal-popup',
+            title: 'tracker-swal-title',
+            htmlContainer: 'tracker-swal-text',
+            confirmButton: 'tracker-swal-confirm',
+            cancelButton: 'tracker-swal-cancel',
+            actions: 'tracker-swal-actions',
+        },
+        ...options,
+    });
+};
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -87,19 +98,19 @@ const ensureProcessModal = () => {
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-live', 'assertive');
-    modal.className = 'fixed inset-0 z-[1000000] flex items-center justify-center bg-gray-950/60 backdrop-blur-md';
+    modal.className = 'fixed inset-0 z-[1000000] flex items-center justify-center bg-black/40';
     modal.style.display = 'none';
     modal.innerHTML = `
-        <div class="global-process-card modal-panel mx-4 w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-theme-xl dark:bg-gray-900" role="document">
-            <div class="process-logo-stage mx-auto mb-5" aria-hidden="true">
-                <span class="process-logo-halo"></span>
-                <span class="process-logo-orbit process-logo-orbit-one"></span>
-                <span class="process-logo-orbit process-logo-orbit-two"></span>
-                <img class="process-logo-mark" src="${document.body.dataset.mitoLogo}" alt="" width="58" height="58">
+        <div class="global-process-card" role="document">
+            <div class="process-logo-stage" aria-hidden="true">
+                <span class="process-logo-orbit"></span>
+                <img class="process-logo-mark" src="${document.body.dataset.mitoLogo}" alt="" width="44" height="44">
             </div>
-            <p class="text-base font-bold tracking-tight text-gray-800 dark:text-white">Memproses…</p>
-            <p class="mt-1.5 text-sm text-gray-500 dark:text-gray-400">Mohon tunggu, jangan tutup halaman ini.</p>
-            <div class="process-loader-track mx-auto mt-5 h-1 w-28 overflow-hidden rounded-full" aria-hidden="true"><span></span></div>
+            <div>
+                <p style="margin:0;font-size:14px;font-weight:700;color:#17181C;text-align:center;letter-spacing:-.01em;" class="dark-text">Processing…</p>
+                <p style="margin:4px 0 0;font-size:12px;color:#5A5F6B;text-align:center;" class="dark-subtext">Please wait</p>
+            </div>
+            <div class="process-loader-track w-36 overflow-hidden rounded-full" aria-hidden="true" style="width:144px;border-radius:9999px;"><span></span></div>
         </div>`;
     document.body.appendChild(modal);
     return modal;
@@ -133,6 +144,8 @@ export const markBusy = () => {
     const bar = progressBar();
     bar?.classList.add('is-busy');
     bar?.setAttribute('aria-valuetext', 'Loading page');
+    // Text-shimmer on brand name
+    document.querySelector('.ec-brand-name')?.classList.add('is-loading');
 };
 
 export const markIdle = () => {
@@ -141,6 +154,7 @@ export const markIdle = () => {
         const bar = progressBar();
         bar?.classList.remove('is-busy');
         bar?.removeAttribute('aria-valuetext');
+        document.querySelector('.ec-brand-name')?.classList.remove('is-loading');
     }
 };
 
@@ -667,7 +681,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         let badgeClasses = 'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all duration-300 hover:scale-[1.02]';
                         // Same cube icon as the first paint, read from the blade
                         // template, so a refresh cannot swap FA for a bare SVG.
-                        let iconHtml = fleetIcon('cube') || '<i class="fa-solid fa-cube h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>';
+                        let iconHtml = fleetIcon('cube') || '<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>';
                         let dotHtml = '';
 
                         if (isOutdated === true) {

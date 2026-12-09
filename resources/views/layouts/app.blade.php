@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#dc2626">
+    <meta name="theme-color" content="#2e3139">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>@yield('title', 'TRACKER-ASSET')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    {{-- Alias must match bunny() in vite.config.js, familyToSlug('Plus Jakarta Sans'). --}}
-    {{ \Illuminate\Support\Facades\Vite::fonts('plus-jakarta-sans') }}
+    {{-- Alias must match bunny() in vite.config.js, familyToSlug('Lato'). --}}
+    {{ \Illuminate\Support\Facades\Vite::fonts('lato') }}
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/mito-icon.png') }}">
@@ -35,22 +35,12 @@
     x-init="$watch('darkMode', v => { localStorage.setItem('darkMode', JSON.stringify(v)); document.documentElement.classList.toggle('dark', v) }); document.documentElement.classList.toggle('dark', darkMode)"
     class="font-sans"
 >
-    {{-- Ambient background: three slow, drifting brand glows behind the shell.
-         The static wash + dot grid + grain live in body::before/::after
-         (app.css); these blobs are only the moving layer. aria-hidden and
-         pointer-events none: purely decorative. --}}
-    <div class="app-aurora" aria-hidden="true">
-        <div class="app-aurora-blob app-aurora-blob-red"></div>
-        <div class="app-aurora-blob app-aurora-blob-amber"></div>
-        <div class="app-aurora-blob app-aurora-blob-violet"></div>
-    </div>
+    <!-- Endpoint Central paints a flat canvas: the ambient aurora layer that
+         used to sit here is gone (see app.css, ambient background system). -->
 
-    <!-- Slim top progress bar: shown during navigations, async posts and
-         soft polls (see app.js). -->
-    <div id="top-progress" role="progressbar" aria-label="Page loading" aria-valuemin="0" aria-valuemax="100">
-        <span class="top-progress-orbit" aria-hidden="true"><img src="{{ asset('images/mito-icon.png') }}" alt="" width="24" height="24"></span>
-        <span class="top-progress-label" aria-hidden="true">Loading</span>
-    </div>
+    <!-- Thin top progress bar: shown during navigations and async posts.
+         CSS-only animation, zero layout shift, non-blocking. -->
+    <div id="top-progress" role="progressbar" aria-label="Page loading" aria-valuemin="0" aria-valuemax="100" aria-valuetext=""></div>
 
     <!-- Toast stack: non-blocking notices, filled by app.js. -->
     <div id="toast-stack" aria-live="polite"></div>
@@ -59,11 +49,10 @@
     {{-- h-screen + overflow-hidden, not min-h-screen: the page itself must not
          scroll, or the sidebar scrolls away with the content. The viewport is
          locked and the content column owns the only scrollbar. --}}
-    {{-- Semi-transparent page surface: keeps cards/tables readable (no blotchy
-         aurora patches behind them) while still letting the ambient wash show
-         through as a soft tint. Fully transparent made the content area look
-         "ngaco"; fully opaque killed the aurora entirely. --}}
-    <div class="app-shell flex h-screen overflow-hidden bg-gray-50/85 dark:bg-gray-950/85">
+    {{-- Page surface uses body background (var(--bg-page)) from app.css --}}
+    {{-- Two-tier shell, matching Endpoint Central: a full-width dark module bar
+         on top, then a white contextual rail beside the scrolling content. --}}
+    <div class="app-frame flex h-screen flex-col overflow-hidden">
 
         <!-- Sidebar -->
         @php
@@ -79,80 +68,217 @@
             $isSection = fn (string $pattern): bool => $route === $pattern
                 || \Illuminate\Support\Str::is($pattern, (string) $route);
             $activeRouteAliases = [
-                'assets.index' => ['assets.show', 'assets.edit', 'assets.audit', 'assets.audit.device', 'assets.transfer', 'assets.repair.create'],
+                'assets.index' => ['assets.show', 'assets.create', 'assets.edit', 'assets.audit', 'assets.audit.device', 'assets.transfer', 'assets.repair.create', 'assets.import', 'barcode.form'],
                 'assets.qr.sheet' => ['assets.qr'],
-                'documents.index' => ['documents.preview', 'documents.download', 'documents.edit', 'documents.update'],
+                'documents.index' => ['documents.preview', 'documents.download', 'documents.edit', 'documents.update', 'documents.create', 'documents.generate'],
+                'templates.index' => ['templates.create', 'templates.show'],
                 'reports.index' => ['reports.export'],
+                'transfers.index' => ['transfers.create', 'transfers.show', 'transfers.edit'],
+                'ike-bast.inspection.index' => ['ike-bast.inspection.create', 'ike-bast.inspection.show'],
+                'agent.fleet' => ['agent.index', 'agent.commands', 'agent.releases', 'agent.fingerprint', 'agent.promote'],
+                'users.index' => ['users.create', 'users.edit'],
             ];
-            $navGroups = [
-                'MENU' => [
-                    ['route' => 'dashboard', 'label' => 'Dashboard'],
-                    ['route' => 'assets.index', 'label' => 'Assets'],
-                    // Its own menu entry, not only a Quick-actions item: printing
-                    // labels is a recurring job someone goes looking for in the
-                    // sidebar, and burying it in a dropdown made it look removed.
-                    ['route' => 'assets.qr.sheet', 'label' => 'QR Labels', 'gate' => 'viewAny', 'model' => App\Models\Asset::class],
+            // Two-tier navigation. The dark top bar carries the modules
+            // (Endpoint Central calls them Home / Inventory / Admin ...), and
+            // the white rail underneath carries only the current module's
+            // own views - so a user always knows which module they are in.
+            $modules = [
+                'home' => [
+                    'label' => 'Home',
+                    'icon'  => 'dashboard',
+                    'rail'  => [
+                        ['label' => 'Overview', 'items' => [
+                            ['route' => 'dashboard', 'label' => 'Dashboard'],
+                            ['route' => 'activity.index', 'label' => 'Activity Log', 'gate' => 'view-activity-log'],
+                        ]],
+                    ],
                 ],
-                'MANAGEMENT' => [
-                    ['route' => 'transfers.index', 'label' => 'Transfers'],
-                    ['route' => 'assets.import', 'label' => 'Import Excel'],
-                    ['route' => 'reports.index', 'label' => 'Reports', 'gate' => 'export-assets'],
-                    ['route' => 'activity.index', 'label' => 'Activity Log', 'gate' => 'view-activity-log'],
-                    ['route' => 'ike-bast.inspection.index', 'label' => 'Inspections', 'gate' => 'manage-master-data'],
-                    ['route' => 'barcode.form', 'label' => 'Barcode Scan'],
+                'inventory' => [
+                    'label' => 'Inventory',
+                    'icon'  => 'inventory',
+                    'rail'  => [
+                        ['label' => 'Views', 'items' => [
+                            ['route' => 'assets.index', 'label' => 'Assets'],
+                            // Its own entry, not only a Quick-actions item: printing
+                            // labels is a recurring job someone goes looking for.
+                            ['route' => 'assets.qr.sheet', 'label' => 'QR Labels', 'gate' => 'viewAny', 'model' => App\Models\Asset::class],
+                        ]],
+                        ['label' => 'Actions', 'items' => [
+                            ['route' => 'transfers.index', 'label' => 'Transfers'],
+                            ['route' => 'ike-bast.inspection.index', 'label' => 'Inspections', 'gate' => 'manage-master-data'],
+                        ]],
+                    ],
                 ],
-                'DOCUMENTS' => [
-                    ['route' => 'documents.index', 'label' => 'All Documents'],
-                    ['route' => 'templates.index', 'label' => 'Templates', 'gate' => 'manage-master-data'],
+                'documents' => [
+                    'label' => 'Documents',
+                    'icon'  => 'documents.index',
+                    'rail'  => [
+                        ['label' => 'Views', 'items' => [
+                            ['route' => 'documents.index', 'label' => 'All Documents'],
+                            ['route' => 'templates.index', 'label' => 'Templates', 'gate' => 'manage-master-data'],
+                        ]],
+                    ],
+                ],
+                'reports' => [
+                    'label' => 'Reports',
+                    'icon'  => 'reports.index',
+                    'rail'  => [
+                        ['label' => 'Views', 'items' => [
+                            ['route' => 'reports.index', 'label' => 'Reports', 'gate' => 'export-assets'],
+                        ]],
+                    ],
+                ],
+                'admin' => [
+                    'label' => 'Admin',
+                    'icon'  => 'master',
+                    'rail'  => [
+                        ['label' => 'System', 'items' => [
+                            ['route' => 'master.index', 'label' => 'Master Data', 'gate' => 'manage-master-data'],
+                            ['route' => 'users.access', 'label' => 'Access Control', 'gate' => 'manage-users'],
+                            ['route' => 'users.index', 'label' => 'Users', 'gate' => 'manage-users'],
+                        ]],
+                        ['label' => 'Operations', 'items' => [
+                            ['route' => 'agent.fleet', 'label' => 'Live Fleet', 'gate' => 'manage-agents'],
+                            ['route' => 'services.index', 'label' => 'Services', 'gate' => 'manage-users'],
+                        ]],
+                    ],
                 ],
             ];
-            $masterItems = [
-                ['type' => 'companies', 'label' => 'Companies'],
-                ['type' => 'locations', 'label' => 'Locations'],
-                ['type' => 'categories', 'label' => 'Categories'],
-                ['type' => 'statuses', 'label' => 'Statuses'],
-            ];
-            $currentMasterType = request()->route('type');
-            $masterSidebarRoute = route('master.index', $currentMasterType ?? 'companies');
+
+            // Which module owns the current route. Prefix matching, so
+            // assets.show / documents.preview / master.create all light up the
+            // tab their page belongs to instead of falling back to Home.
+            $activeModule = match (true) {
+                in_array($route, ['dashboard', 'activity.index'], true) => 'home',
+                \Illuminate\Support\Str::is(['assets.*', 'transfers.*', 'ike-bast.*', 'barcode.*'], (string) $route) => 'inventory',
+                \Illuminate\Support\Str::is(['documents.*', 'templates.*'], (string) $route) => 'documents',
+                \Illuminate\Support\Str::is(['reports.*'], (string) $route) => 'reports',
+                \Illuminate\Support\Str::is(['users.*', 'master.*', 'agent.*', 'services.*'], (string) $route) => 'admin',
+                default => 'home',
+            };
+
+            // A module with nothing the user may see loses its tab, rather
+            // than rendering an empty rail.
+            $canSee = fn (array $item): bool =>
+                ! isset($item['gate']) || Gate::allows($item['gate'], $item['model'] ?? []);
+
+            $visibleModules = array_filter($modules, fn (array $module): bool =>
+                collect($module['rail'])->pluck('items')->flatten(1)->filter($canSee)->isNotEmpty());
+
+            // Every module needs a landing URL. master.index carries a
+            // {type} segment, so it falls back to the first master type the
+            // same way the rail item does - route('master.index') alone
+            // throws "Missing required parameter".
+            $moduleHome = fn (array $module): string => match (true) {
+                str_starts_with($module['rail'][0]['items'][0]['route'], 'master.index')
+                    => route('master.index', request()->route('type') ?? 'companies'),
+                default => route($module['rail'][0]['items'][0]['route']),
+            };
         @endphp
 
-        @php
-            $navGroups['MANAGEMENT'] = array_values(array_filter(
-                $navGroups['MANAGEMENT'],
-                fn (array $item): bool => ! in_array($item['route'], ['assets.import', 'barcode.form'], true)
-            ));
-        @endphp
+        {{-- Tier 1: the dark module bar. Full width, sits above the rail. --}}
+        <header class="app-topbar relative z-40 flex w-full shrink-0 items-center gap-1 border-b border-black/20 bg-[#2E3139] dark:border-white/10 dark:bg-[#23252B]">
+            <a href="{{ route('dashboard') }}" class="ec-brand flex shrink-0 items-center gap-2 pl-3 pr-4" aria-label="TRACKER-ASSET home">
+                <img src="{{ asset('images/mito-icon.png') }}" alt="" width="24" height="24" class="h-6 w-6 shrink-0 rounded-[3px]">
+                <span class="ec-brand-name hidden text-[15px] font-bold tracking-tight text-white sm:block">TRACKER-ASSET</span>
+            </a>
 
-        <aside class="sidebar flex h-screen shrink-0 flex-col overflow-hidden border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" aria-label="Main navigation">
-            <!-- Sidebar Header -->
-            <div class="sidebar-header flex shrink-0 items-center gap-3 border-b border-gray-100 px-5 py-5 dark:border-gray-800">
-                <a href="{{ route('dashboard') }}" class="sidebar-brand flex min-w-0 items-center gap-3" aria-label="TRACKER-ASSET dashboard">
-                    <img src="{{ asset('images/mito-icon.png') }}" alt="" width="38" height="38" class="h-[38px] w-[38px] shrink-0 rounded-xl ring-1 ring-black/5 dark:ring-white/10">
-                    <span class="sidebar-brand-copy min-w-0">
-                        <span class="block truncate text-[14px] font-extrabold tracking-tight text-gray-900 dark:text-white">TRACKER-ASSET</span>
-                        <span class="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">MITO · IT Operations</span>
-                    </span>
-                </a>
+            <nav class="ec-tabs min-w-0" aria-label="Modules">
+                @foreach($visibleModules as $moduleKey => $module)
+                    <a href="{{ $moduleHome($module) }}"
+                       class="ec-tab {{ $moduleKey === $activeModule ? 'is-active' : '' }}"
+                       @if($moduleKey === $activeModule) aria-current="page" @endif>
+                        <x-icon :name="$module['icon']" />
+                        <span>{{ $module['label'] }}</span>
+                    </a>
+                @endforeach
+            </nav>
+
+            <div class="ml-auto flex shrink-0 items-center gap-1 pr-2">
+                <button id="pwa-install-button" type="button" hidden
+                        class="ec-icon-btn hidden" aria-label="Install app" title="Install app">
+                    <x-icon name="install" />
+                </button>
+
+                <button type="button" @click.prevent="darkMode = !darkMode"
+                        :aria-label="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+                        :title="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+                        class="ec-icon-btn">
+                    <x-icon name="sun" class="hidden dark:block" />
+                    <x-icon name="moon" class="dark:hidden" />
+                </button>
+
+                <div class="relative ml-1" x-data="{ dropdownOpen: false }" @click.outside="dropdownOpen = false">
+                    <button type="button" class="flex items-center gap-2 rounded-[3px] px-1.5 py-1 text-white/90 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#648DF5]"
+                            @click="dropdownOpen = !dropdownOpen" :aria-expanded="dropdownOpen ? 'true' : 'false'">
+                        <span class="ec-avatar">{{ strtoupper(substr(Auth::user()?->name ?? 'U', 0, 1)) }}</span>
+                        <span class="hidden text-[13px] font-semibold md:block">{{ Auth::user()?->name }}</span>
+                        <x-icon name="chevron-down" ::class="dropdownOpen && 'rotate-180'" class="hidden h-4 w-4 text-white/60 transition-transform duration-200 md:block" />
+                    </button>
+
+                    <div x-show="dropdownOpen" x-cloak
+                         x-transition:enter="transition duration-200 ease-out"
+                         x-transition:enter-start="opacity-0 -translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition duration-150 ease-in"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100" x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                         class="tracker-dropdown absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] origin-top-right overflow-hidden rounded-[4px] border border-[#E3E4E9] bg-white p-1 shadow-[0_12px_36px_-12px_rgba(16,24,40,.4)] dark:border-[#344054] dark:bg-[#1D2939]">
+                        <div class="flex items-center gap-3 border-b border-[#E3E4E9] px-3 py-3 dark:border-[#344054]">
+                            <span class="ec-avatar !h-9 !w-9 !text-sm">{{ strtoupper(substr(Auth::user()?->name ?? 'U', 0, 1)) }}</span>
+                            <div class="min-w-0">
+                                <p class="truncate text-[13px] font-bold text-[#17181C] dark:text-white">{{ Auth::user()?->name }}</p>
+                                <p class="truncate text-[12px] text-[#5A5F6B] dark:text-gray-400">{{ Auth::user()?->email }}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between px-3 py-2">
+                            <span class="text-[12px] text-[#5A5F6B]">Signed in as</span>
+                            <span class="rounded-[3px] bg-[#EFF4FF] px-2 py-0.5 text-[11px] font-bold capitalize text-[#264CA0] dark:bg-[#1B2A4A] dark:text-[#93B2FA]">{{ Auth::user()?->role }}</span>
+                        </div>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="group flex w-full items-center gap-3 rounded-[3px] px-3 py-2.5 text-[13px] font-semibold text-[#17181C] transition hover:bg-[#FEF3F2] hover:text-[#B42318] dark:text-gray-200 dark:hover:bg-[#3B1B18]">
+                                <x-icon name="logout" class="h-4 w-4 text-[#5A5F6B] transition-colors group-hover:text-[#B42318]" />
+                                Sign out
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="app-shell flex min-h-0 flex-1 overflow-hidden">
+
+        <aside class="sidebar flex h-full shrink-0 flex-col overflow-hidden border-r border-[#E3E4E9] bg-white dark:border-gray-800 dark:bg-gray-900" aria-label="Module navigation">
+            <!-- Rail header: names the module this rail belongs to. The brand
+                 itself moved up into the dark bar, so this strip stays slim. -->
+            <div class="sidebar-header flex shrink-0 items-center justify-between gap-2 border-b border-[#E3E4E9] dark:border-gray-800">
+                <span class="sidebar-module truncate">{{ $modules[$activeModule]['label'] }}</span>
             </div>
 
             <!-- Sidebar Nav -->
-            <div class="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto py-5 duration-300 ease-linear">
-                @foreach($navGroups as $groupName => $items)
-                    <nav class="mb-6">
-                        <h3 class="sidebar-group-label mb-2 px-3 text-[10px] font-bold leading-5 tracking-[0.15em] text-gray-400 uppercase dark:text-gray-500">
-                            <span>{{ $groupName }}</span>
+            <div class="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto py-2 duration-300 ease-linear">
+                @foreach($modules[$activeModule]['rail'] as $group)
+                    <nav class="mb-3" aria-label="Main navigation">
+                        <h3 class="sidebar-group-label mb-1">
+                            <span>{{ $group['label'] }}</span>
                         </h3>
-                        <ul class="flex flex-col gap-2">
-                            @foreach($items as $item)
+                        <ul class="flex flex-col gap-0.5">
+                            @foreach($group['items'] as $item)
                                 {{-- 'model' lets an entry use a policy ability
                                      ("create" on Asset) rather than a plain named
                                      gate; without it Gate::allows('create') has
                                      nothing to resolve a policy from and denies
                                      everybody. --}}
                                 @if(!isset($item['gate']) || Gate::allows($item['gate'], $item['model'] ?? []))
-                                    @php $isActive = $route === $item['route'] || in_array($route, $activeRouteAliases[$item['route']] ?? [], true); @endphp
+                                    @php
+                                        $isActive = $route === $item['route']
+                                            || in_array($route, $activeRouteAliases[$item['route']] ?? [], true)
+                                            || ($item['route'] === 'master.index' && $isSection('master.*'));
+                                        $href = $item['route'] === 'master.index'
+                                            ? route('master.index', request()->route('type') ?? 'companies')
+                                            : route($item['route']);
+                                    @endphp
                                     <li>
-                                        <a href="{{ route($item['route']) }}"
+                                        <a href="{{ $href }}"
                                            data-tooltip="{{ $item['label'] }}"
                                            class="menu-item group {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}">
                                             <span class="sidebar-icon-frame {{ $isActive ? 'sidebar-icon-frame-active' : '' }}">
@@ -167,79 +293,6 @@
                     </nav>
                 @endforeach
 
-                @if(Gate::allows('manage-master-data'))
-                    <nav class="mb-6">
-                        <h3 class="sidebar-group-label mb-2 px-3 text-[10px] font-bold leading-5 tracking-[0.15em] text-gray-400 uppercase dark:text-gray-500">
-                            <span>ADMINISTRATION</span>
-                        </h3>
-                        <ul class="flex flex-col gap-2">
-                            @php $isActive = in_array($currentMasterType, array_column($masterItems, 'type'), true) || $isSection('master.*'); @endphp
-                            <li>
-                                <a href="{{ $masterSidebarRoute }}"
-                                    data-tooltip="Master Data"
-                                   class="menu-item group {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}">
-                                    <span class="sidebar-icon-frame {{ $isActive ? 'sidebar-icon-frame-active' : '' }}"><x-icon name="master" class="sidebar-icon" /></span>
-                                    <span class="menu-item-text">Master Data</span>
-                                </a>
-                            </li>
-                            @if(Gate::allows('manage-users'))
-                                @php $isActive = $route === 'users.access'; @endphp
-                                <li>
-                                    <a href="{{ route('users.access') }}"
-                                       data-tooltip="Access Control"
-                                       class="menu-item group {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}">
-                                        <span class="sidebar-icon-frame {{ $isActive ? 'sidebar-icon-frame-active' : '' }}"><x-icon name="access" class="sidebar-icon" /></span>
-                                        <span class="menu-item-text">Access Control</span>
-                                    </a>
-                                </li>
-                                @php
-                                    // `users.*` matches users.access too, so Access Control lit
-                                    // up both its own row and Users below it. Excluded explicitly
-                                    // rather than narrowed to a list: the intent is "any users page
-                                    // that is not its own menu entry".
-                                    $isActive = $isSection('users.*') && ! $isSection('users.access');
-                                @endphp
-                                <li>
-                                    <a href="{{ route('users.index') }}"
-                                       data-tooltip="Users"
-                                       class="menu-item group {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}">
-                                        <span class="sidebar-icon-frame {{ $isActive ? 'sidebar-icon-frame-active' : '' }}"><x-icon name="users" class="sidebar-icon" /></span>
-                                        <span class="menu-item-text">Users</span>
-                                    </a>
-                                </li>
-                            @endif
-                            @if(Gate::allows('manage-agents'))
-                                {{-- One entry for agents. The token list and the
-                                     fleet readings were two sidebar items for one
-                                     job - a machine's token is just how the fleet
-                                     page identifies it - so Tokens is now a tab on
-                                     the fleet page rather than its own destination. --}}
-                                @php $isActive = in_array($route, ['agent.fleet', 'agent.index'], true) || $isSection('agent.*'); @endphp
-                                <li>
-                                    <a href="{{ route('agent.fleet') }}"
-                                       data-tooltip="Live Fleet"
-                                       class="menu-item group {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}">
-                                        <span class="sidebar-icon-frame {{ $isActive ? 'sidebar-icon-frame-active' : '' }}"><x-icon name="agent.fleet" class="sidebar-icon" /></span>
-                                        <span class="menu-item-text">Live Fleet</span>
-                                    </a>
-                                </li>
-                            @endif
-                            @if(Gate::allows('manage-users'))
-                                @php $isActive = $isSection('services.*'); @endphp
-                                <li>
-                                    <a href="{{ route('services.index') }}"
-                                       data-tooltip="Services"
-                                       class="menu-item group {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}">
-                                        {{-- A heartbeat trace: this page is about whether
-                                             the backing services are alive. --}}
-                                        <span class="sidebar-icon-frame {{ $isActive ? 'sidebar-icon-frame-active' : '' }}"><x-icon name="services.index" class="sidebar-icon" /></span>
-                                        <span class="menu-item-text">Services</span>
-                                    </a>
-                                </li>
-                            @endif
-                        </ul>
-                    </nav>
-                @endif
             </div>
         </aside>
 
@@ -247,90 +300,6 @@
         {{-- The only scrolling region on the page. min-w-0 lets it shrink beside
              the sidebar instead of forcing the flex row wider. --}}
         <div class="app-content relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-            <!-- Header -->
-            {{-- Glass header: translucent over the aurora so scrolling content
-                 reads through the blur. Fallback keeps it readable on browsers
-                 without backdrop-filter via the /80 alpha. --}}
-            <header class="app-topbar sticky top-0 z-99999 flex w-full border-b border-gray-200 bg-white/90 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-900/90">
-                <div class="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                    @php
-                        $topbarIcons = [
-                            'dashboard' => 'dashboard', 'assets.index' => 'inventory', 'assets.show' => 'inventory',
-                            'assets.create' => 'plus', 'assets.edit' => 'inventory', 'assets.qr.sheet' => 'assets.qr.sheet',
-                            'assets.transfer' => 'transfer', 'assets.repair.create' => 'repair', 'assets.retired' => 'warning',
-                            'assets.audit' => 'activity', 'assets.audit.device' => 'laptop-pulse', 'assets.import' => 'assets.import',
-                            'agent.fleet' => 'agent.fleet', 'agent.commands' => 'activity', 'agent.index' => 'download',
-                            'agent.releases' => 'cloud-download', 'agent.fingerprint' => 'inventory', 'agent.promote' => 'plus',
-                            'documents.index' => 'documents.index', 'documents.create' => 'plus', 'documents.generate' => 'documents.index', 'documents.preview' => 'documents.index',
-                            'templates.index' => 'templates.index', 'templates.create' => 'plus', 'templates.show' => 'templates.index',
-                            'transfers.index' => 'transfers.index', 'reports.index' => 'reports.index', 'activity.index' => 'activity.index',
-                            'services.index' => 'services.index', 'users.index' => 'users', 'users.create' => 'plus', 'users.edit' => 'users', 'users.access' => 'access',
-                            'master.index' => 'master', 'master.create' => 'master', 'master.edit' => 'master', 'barcode.form' => 'barcode.form',
-                            'ike-bast.inspection.index' => 'ike-bast.inspection.index', 'ike-bast.inspection.create' => 'ike-bast.inspection.index', 'ike-bast.inspection.show' => 'ike-bast.inspection.index',
-                        ];
-                        $topbarIcon = $topbarIcons[$route] ?? 'dashboard';
-                    @endphp
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-400 dark:text-gray-500">MITO ELECTRONIC <span class="mx-1 text-gray-300 dark:text-gray-700">/</span> WORKSPACE</p>
-                        <p class="mt-0.5 flex min-w-0 items-center gap-2 truncate text-sm font-semibold text-gray-800 dark:text-gray-100"><x-icon :name="$topbarIcon" class="h-4 w-4 shrink-0 text-brand-500" /><span class="truncate">@yield('title', 'Overview')</span></p>
-                    </div>
-                    <div class="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
-                        <button id="pwa-install-button" type="button" hidden
-                                class="hidden h-10 items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300 sm:h-11 sm:px-3 sm:text-sm">
-                            <x-icon name="install" class="h-4 w-4" />
-                            <span class="hidden sm:inline">Install app</span>
-                        </button>
-
-                        <button type="button" @click.prevent="darkMode = !darkMode"
-                                :aria-label="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
-                                :title="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
-                                class="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition-colors hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 sm:h-11 sm:w-11">
-                            <x-icon name="sun" class="hidden h-5 w-5 dark:block" />
-                            <x-icon name="moon" class="h-5 w-5 dark:hidden" />
-                        </button>
-
-                        <div class="relative" x-data="{ dropdownOpen: false }" @click.outside="dropdownOpen = false">
-                            <button type="button" class="group flex items-center gap-2 rounded-xl px-1.5 py-1 text-gray-700 transition hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:text-gray-300 dark:hover:bg-white/5" @click="dropdownOpen = !dropdownOpen" :aria-expanded="dropdownOpen ? 'true' : 'false'">
-                                <span class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-semibold text-white shadow-theme-xs ring-2 ring-white dark:ring-gray-800 sm:h-11 sm:w-11 sm:text-sm">
-                                    {{ strtoupper(substr(Auth::user()?->name ?? 'U', 0, 1)) }}
-                                </span>
-                                <span class="hidden text-theme-sm font-medium sm:block">{{ Auth::user()?->name }}</span>
-                                <x-icon name="chevron-down" ::class="dropdownOpen && 'rotate-180'" class="hidden h-4 w-4 text-gray-400 transition-transform duration-200 sm:block" />
-                            </button>
-
-                            <div x-show="dropdownOpen" x-cloak
-                                 x-transition:enter="transition duration-200 ease-out"
-                                 x-transition:enter-start="opacity-0 -translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                                 x-transition:leave="transition duration-150 ease-in"
-                                 x-transition:leave-start="opacity-100 translate-y-0 scale-100" x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
-                                 class="tracker-dropdown absolute right-0 z-50 mt-3 w-[min(19rem,calc(100vw-2rem))] origin-top-right overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-2 shadow-[0_24px_60px_-18px_rgba(16,24,40,.35)] ring-1 ring-black/[0.03] dark:border-gray-700/80 dark:bg-[#1d2939] dark:ring-white/5">
-                                <div class="flex items-center gap-3 rounded-xl bg-gray-50 px-3 py-3 dark:bg-white/5">
-                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-semibold text-white">
-                                        {{ strtoupper(substr(Auth::user()?->name ?? 'U', 0, 1)) }}
-                                    </span>
-                                    <div class="min-w-0">
-                                        <p class="truncate text-theme-sm font-semibold text-gray-900 dark:text-white">{{ Auth::user()?->name }}</p>
-                                        <p class="truncate text-theme-xs text-gray-500 dark:text-gray-400">{{ Auth::user()?->email }}</p>
-                                    </div>
-                                </div>
-                                <div class="flex items-center justify-between px-3 py-3">
-                                    <span class="text-theme-xs text-gray-400">Signed in as</span>
-                                    <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-theme-xs font-semibold capitalize text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{{ Auth::user()?->role }}</span>
-                                </div>
-                                <div class="my-1 h-px bg-gray-100 dark:bg-white/5"></div>
-                                <form method="POST" action="{{ route('logout') }}">
-                                    @csrf
-                                    <button type="submit" class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-theme-sm font-medium text-gray-700 transition hover:bg-error-50 hover:text-error-700 dark:text-gray-300 dark:hover:bg-error-500/10 dark:hover:text-error-300">
-                                        <x-icon name="logout" class="h-4 w-4 text-gray-400 transition-colors group-hover:text-error-500" />
-                                        Sign out
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </header>
-
             <!-- Main Content -->
             <main class="app-main">
                 <div class="app-main-inner animate-fade-up mx-auto w-full max-w-7xl p-4 md:p-6">
@@ -382,12 +351,13 @@
                 </div>
             </main>
         </div>
+        </div>
     </div>
 
     {{-- Above action dialogs but below the topbar, so request progress is visible
          without covering navigation. --}}
     <div id="ajax-action-modal" class="process-overlay fixed inset-0 z-[10000] hidden items-center justify-center bg-gray-950/60 p-4 backdrop-blur-md" role="presentation" aria-live="polite">
-        <section class="modal-panel process-dialog animate-scale-in w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-theme-xl dark:border-gray-700 dark:bg-[#182230]" role="dialog" aria-modal="true" aria-labelledby="ajax-action-title" aria-describedby="ajax-action-message">
+        <section class="modal-panel process-dialog animate-scale-in w-full max-w-lg rounded-[4px] border border-[#E3E4E9] bg-white p-6 shadow-theme-xl dark:border-gray-700 dark:bg-[#182230]" role="dialog" aria-modal="true" aria-labelledby="ajax-action-title" aria-describedby="ajax-action-message">
             <div class="flex items-start gap-4">
                 <div id="ajax-action-icon" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300" aria-hidden="true">
                     <x-icon name="activity" class="h-5 w-5" />
@@ -422,7 +392,7 @@
                     <span id="ajax-action-percent" class="tabular-nums font-semibold text-gray-700 dark:text-gray-200">0%</span>
                 </div>
                 <div class="process-progress-track h-2.5 w-full overflow-hidden rounded-full bg-gray-100 ring-1 ring-inset ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-                    <div id="ajax-action-bar" class="h-full rounded-full bg-gradient-to-r from-brand-600 via-brand-500 to-rose-400 transition-[width] duration-500 ease-out" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width: 0%"></div>
+                    <div id="ajax-action-bar" class="h-full rounded-[2px] bg-gradient-to-r from-brand-700 via-brand-500 to-brand-300 transition-[width] duration-500 ease-out" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width: 0%"></div>
                 </div>
             </div>
 
@@ -447,7 +417,7 @@
     {{-- The minimized form of the same task. It is a button, so one click restores
          the full panel; the poll interval is untouched by minimizing. --}}
     <button id="ajax-action-minimized" type="button"
-            class="process-minimized fixed right-4 bottom-4 z-[9997] hidden w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl border border-brand-200 bg-white px-4 py-3 text-left shadow-theme-xl transition hover:-translate-y-0.5 hover:border-brand-400 dark:border-brand-500/30 dark:bg-[#182230]"
+            class="process-minimized fixed right-4 bottom-4 z-[9997] hidden w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-[4px] border border-[#BFD3FD] bg-white px-4 py-3 text-left shadow-theme-xl transition hover:-translate-y-0.5 hover:border-brand-400 dark:border-brand-500/30 dark:bg-[#182230]"
             aria-label="Restore progress panel">
         <span class="process-minimized-pulse relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
             <x-icon name="activity" class="h-4 w-4" />
@@ -568,10 +538,10 @@
                 barEl.setAttribute('aria-valuenow', String(Math.max(0, Math.min(100, Number(percent) || 0))));
                 barEl.classList.toggle('from-error-600', Boolean(stalled) || Boolean(failed));
                 barEl.classList.toggle('via-error-500', Boolean(stalled) || Boolean(failed));
-                barEl.classList.toggle('to-rose-400', Boolean(stalled) || Boolean(failed));
-                barEl.classList.toggle('from-brand-600', !stalled && !failed);
+                barEl.classList.toggle('to-error-500', Boolean(stalled) || Boolean(failed));
+                barEl.classList.toggle('from-brand-700', !stalled && !failed);
                 barEl.classList.toggle('via-brand-500', !stalled && !failed);
-                barEl.classList.toggle('to-rose-400', !stalled && !failed);
+                barEl.classList.toggle('to-brand-300', !stalled && !failed);
                 percentEl.textContent = (Number(percent) || 0) + '%';
                 if (stage) {
                     stageEl.textContent = stage;
