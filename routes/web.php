@@ -32,6 +32,7 @@ use App\Models\Location;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // One sample asset shared by the three template-preview routes. It must be a
 // plain model, not a factory `make()`: factories can create lookup rows, and an
