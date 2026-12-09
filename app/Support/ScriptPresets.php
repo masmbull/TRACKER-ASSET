@@ -762,6 +762,28 @@ foreach ($line in @($findings)) {
 }
 $password = ($passwordCandidates | Where-Object { $_ } | Select-Object -First 1)
 
+# The ID/password controls are owner-drawn in some builds, but when their text
+# is readable it is the freshest source: UltraViewer rotates the password every
+# time it starts, while a registry copy can be stale. Registry candidates stay
+# first, these fill the gap when the registry has nothing.
+foreach ($line in @($findings)) {
+    if ($line -match '^(?:CONTROL|WINDOW):\s*([A-Za-z0-9]{4,12})$') {
+        $token = $Matches[1]
+        if ($token -ne "$id" -and $token -notmatch '^\d+$') { $passwordCandidates += $token }
+    }
+}
+if (-not $password) { $password = ($passwordCandidates | Where-Object { $_ } | Select-Object -First 1) }
+
+# Session context. EnumWindows only sees windows of its own session, so when
+# the agent command runs as a service (session 0) and UltraViewer runs on the
+# logged-in desktop (session 1+) the window scan is silently empty. Printing
+# both session ids is what tells "no window" apart from "wrong session".
+$agentSession = (Get-Process -Id $PID -ErrorAction SilentlyContinue).SessionId
+$uvSessions = @($script:uvPids | ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).SessionId }) | Sort-Object -Unique
+
+Write-Output "UV_SESSION=$agentSession"
+Write-Output "UV_UV_SESSIONS=$($uvSessions -join ',')"
+
 Write-Output "UV_ID=$id"
 Write-Output "UV_PASS=$password"
 Write-Output "UV_FOUND=$($script:uvPids.Count) UltraViewer process(es)"
