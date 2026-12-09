@@ -135,6 +135,7 @@
                         ['label' => 'System', 'items' => [
                             ['route' => 'master.index', 'label' => 'Master Data', 'gate' => 'manage-master-data'],
                             ['route' => 'users.access', 'label' => 'Access Control', 'gate' => 'manage-users'],
+                            ['route' => 'trash.index', 'label' => 'Recycle Bin', 'gate' => 'manage-users'],
                             ['route' => 'users.index', 'label' => 'Users', 'gate' => 'manage-users'],
                         ]],
                         ['label' => 'Operations', 'items' => [

@@ -21,6 +21,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceMonitorController;
 use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\TransferController;
+use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\Asset;
@@ -490,6 +491,11 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:manage-users')->group(function () {
         Route::get('/services', [ServiceMonitorController::class, 'index'])->name('services.index');
         Route::get('/services/health.json', [ServiceMonitorController::class, 'json'])->name('services.health');
+
+        // Recycle bin: archived assets and revoked devices, restore or purge.
+        Route::get('/trash', [TrashController::class, 'index'])->name('trash.index');
+        Route::post('/trash/assets/{asset}/restore', [TrashController::class, 'restoreAsset'])->name('trash.assets.restore');
+        Route::post('/trash/devices/{token}/restore', [TrashController::class, 'restoreDevice'])->name('trash.devices.restore');
     });
 
     Route::middleware('can:manage-master-data')->group(function () {

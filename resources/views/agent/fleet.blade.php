@@ -151,8 +151,7 @@
                                         <x-badge variant="warning" size="xs">outdated</x-badge>
                                     @endif
                                 </p>
-                                <p class="mt-0.5 break-words text-theme-xs text-gray-600 dark:text-gray-300">{{ $telemetry?->logged_in_user ?? '—' }}</p>
-                                <p class="break-words text-theme-xs text-gray-400 dark:text-gray-500">{{ $telemetry?->os ?? $fp?->windows_edition ?? '—' }}</p>
+                                <p class="mt-0.5 break-words text-theme-xs text-gray-600 dark:text-gray-300">{{ $telemetry?->logged_in_user ?? '—' }} · {{ $telemetry?->os ?? $fp?->windows_edition ?? '—' }}</p>
                                 @if($telemetry !== null && $telemetry->asset_id === null)
                                     @php
                                         $scanCount = (int) ($unmatchedScans[$device->id] ?? 0);
@@ -255,86 +254,95 @@
                                 </div>
                             </td>
 
-                            {{-- Actions: always-visible icons, no dropdown. A dropdown
-                                 inside the scrolling table is exactly the thing that
-                                 got clipped at the bottom of the old cards. --}}
-                            <td class="min-w-[120px]">
-                                <div class="flex flex-wrap items-center justify-end gap-1">
-                                    <button type="button" title="Detail"
+                            {{-- Actions. One compact trigger per row; the menu is
+                                 positioned fixed from the button's own rect, so the
+                                 scrolling table cannot clip it. --}}
+                            <td class="min-w-[64px] text-right">
+                                <div x-data="{ open: false, top: 0, left: 0 }" @click.outside="open = false" class="inline-block">
+                                    <button type="button" title="Actions" aria-label="Device actions"
                                             class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
-                                            @click="$dispatch('open-modal', 'device-{{ $device->id }}')">
-                                        <x-icon name="eye" class="h-4 w-4" />
+                                            @click="open = !open; if (open) { const r = $event.currentTarget.getBoundingClientRect(); top = Math.min(r.bottom + 4, window.innerHeight - 340); left = Math.max(8, r.right - 200) }"
+                                            :aria-expanded="open.toString()">
+                                        <x-icon name="more-vertical" class="h-4 w-4" />
                                     </button>
 
-                                    @if($usable)
-                                        @if($device->canBeWoken())
-                                            <form method="POST" action="{{ route('agent.wake', $device) }}" data-modal-action class="inline-flex">
+                                    <div x-show="open" x-cloak x-transition.opacity.duration.100ms
+                                         :style="`position: fixed; top: ${top}px; left: ${left}px;`"
+                                         class="z-[60] w-[200px] rounded-[4px] border border-gray-200 bg-white py-1 shadow-theme-md dark:border-gray-700 dark:bg-gray-800">
+                                        <button type="button"
+                                                class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                                                @click="open = false; $dispatch('open-modal', 'device-{{ $device->id }}')">
+                                            <x-icon name="eye" class="h-3.5 w-3.5" /> Detail
+                                        </button>
+
+                                        @if($usable)
+                                            <hr class="my-1 border-gray-100 dark:border-gray-700">
+
+                                            @if($device->canBeWoken())
+                                                <form method="POST" action="{{ route('agent.wake', $device) }}" data-modal-action>
+                                                    @csrf
+                                                    <button type="submit" class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                                        <x-icon name="sun" class="h-3.5 w-3.5" /> Wake
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            <button type="button"
+                                                    class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                                                    @click="open = false; $dispatch('open-modal', 'power-agent-{{ $device->id }}')">
+                                                <x-icon name="power" class="h-3.5 w-3.5" /> Power
+                                            </button>
+
+                                            <form method="POST" action="{{ route('agent.scan', $device) }}" data-modal-action>
                                                 @csrf
-                                                <button type="submit" title="Wake"
-                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-warning-600 dark:text-gray-400 dark:hover:bg-gray-800">
-                                                    <x-icon name="sun" class="h-4 w-4" />
+                                                <button type="submit" class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                                    <x-icon name="search" class="h-3.5 w-3.5" /> Scan now
+                                                </button>
+                                            </form>
+
+                                            @if($device->isOutdated() === true)
+                                                <button type="button"
+                                                        class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                                                        @click="open = false; $dispatch('open-modal', 'confirm-update-agent-{{ $device->id }}')">
+                                                    <x-icon name="install" class="h-3.5 w-3.5" /> Update agent
+                                                </button>
+                                            @endif
+
+                                            @if($telemetry?->is_elevated === false)
+                                                <button type="button"
+                                                        class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                                                        @click="open = false; $dispatch('open-modal', 'confirm-elevate-agent-{{ $device->id }}')">
+                                                    <x-icon name="shield-plus" class="h-3.5 w-3.5" /> Make admin
+                                                </button>
+                                            @endif
+
+                                            <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action>
+                                                @csrf
+                                                <button type="submit" class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                                    <x-icon name="remote" class="h-3.5 w-3.5" /> Remote
+                                                </button>
+                                            </form>
+
+                                            <hr class="my-1 border-gray-100 dark:border-gray-700">
+
+                                            @if($uninstallQueued)
+                                                <span class="block px-3 py-1.5 text-theme-xs font-medium text-warning-600 dark:text-warning-400">Uninstall queued</span>
+                                            @else
+                                                <button type="button"
+                                                        class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10"
+                                                        @click="open = false; $dispatch('open-modal', 'uninstall-agent-{{ $device->id }}')">
+                                                    <x-icon name="trash" class="h-3.5 w-3.5" /> Uninstall agent
+                                                </button>
+                                            @endif
+
+                                            <form method="POST" action="{{ route('agent.revoke', $device) }}" data-modal-action>
+                                                @csrf
+                                                <button type="submit" class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-500/10">
+                                                    <x-icon name="lock" class="h-3.5 w-3.5" /> Revoke (soft delete)
                                                 </button>
                                             </form>
                                         @endif
-
-                                        <button type="button" title="Power"
-                                                class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-error-600 dark:text-gray-400 dark:hover:bg-gray-800"
-                                                @click="$dispatch('open-modal', 'power-agent-{{ $device->id }}')">
-                                            <x-icon name="power" class="h-4 w-4" />
-                                        </button>
-
-                                        <form method="POST" action="{{ route('agent.scan', $device) }}" data-modal-action class="inline-flex">
-                                            @csrf
-                                            <button type="submit" title="Scan now"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-                                                <x-icon name="search" class="h-4 w-4" />
-                                            </button>
-                                        </form>
-
-                                        @if($device->isOutdated() === true)
-                                            <button type="button" title="Update agent"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-warning-600 dark:text-gray-400 dark:hover:bg-gray-800"
-                                                    @click="$dispatch('open-modal', 'confirm-update-agent-{{ $device->id }}')">
-                                                <x-icon name="install" class="h-4 w-4" />
-                                            </button>
-                                        @endif
-
-                                        @if($telemetry?->is_elevated === false)
-                                            <button type="button" title="Make admin"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-success-600 dark:text-gray-400 dark:hover:bg-gray-800"
-                                                    @click="$dispatch('open-modal', 'confirm-elevate-agent-{{ $device->id }}')">
-                                                <x-icon name="shield-plus" class="h-4 w-4" />
-                                            </button>
-                                        @endif
-
-                                        <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action class="inline-flex">
-                                            @csrf
-                                            <button type="submit" title="Remote"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-                                                <x-icon name="remote" class="h-4 w-4" />
-                                            </button>
-                                        </form>
-
-                                        @if($uninstallQueued)
-                                            <span class="ml-1 text-theme-xs font-medium text-warning-600 dark:text-warning-400">Uninstall queued</span>
-                                        @else
-                                            <button type="button" title="Uninstall agent"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-error-50 hover:text-error-600 dark:text-gray-400 dark:hover:bg-error-500/10"
-                                                    @click="$dispatch('open-modal', 'uninstall-agent-{{ $device->id }}')">
-                                                <x-icon name="trash" class="h-4 w-4" />
-                                            </button>
-                                        @endif
-
-                                        {{-- Soft delete: the token is revoked but kept, so the device
-                                             and its history stay visible under Revoked Devices. --}}
-                                        <form method="POST" action="{{ route('agent.revoke', $device) }}" data-modal-action class="inline-flex">
-                                            @csrf
-                                            <button type="submit" title="Revoke (soft delete)"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-warning-600 dark:text-gray-400 dark:hover:bg-gray-800">
-                                                <x-icon name="lock" class="h-4 w-4" />
-                                            </button>
-                                        </form>
-                                    @endif
+                                    </div>
                                 </div>
                             </td>
                         </tr>
