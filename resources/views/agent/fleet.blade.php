@@ -266,9 +266,11 @@
                                         <x-icon name="more-vertical" class="h-4 w-4" />
                                     </button>
 
+                                    <template x-teleport="body">
                                     <div x-show="open" x-cloak x-transition.opacity.duration.100ms
-                                         :style="`position: fixed; top: ${top}px; left: ${left}px;`"
-                                         class="z-[60] w-[200px] rounded-[4px] border border-gray-200 bg-white py-1 shadow-theme-md dark:border-gray-700 dark:bg-gray-800">
+                                         @click.stop
+                                         :style="`position: fixed; width: 200px; top: ${top}px; left: ${left}px;`"
+                                         class="z-[60] rounded-[4px] border border-gray-200 bg-white py-1 shadow-theme-md dark:border-gray-700 dark:bg-gray-800">
                                         <button type="button"
                                                 class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
                                                 @click="open = false; $dispatch('open-modal', 'device-{{ $device->id }}')">
@@ -343,6 +345,7 @@
                                             </form>
                                         @endif
                                     </div>
+                                    </template>
                                 </div>
                             </td>
                         </tr>
