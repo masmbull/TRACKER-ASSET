@@ -12,22 +12,23 @@
     </x-slot:actions>
 </x-page-header>
 
-<x-card class="mb-6">
-    <div class="flex flex-wrap gap-2 text-theme-sm">
-        <a href="{{ route('agent.index') }}" class="rounded-lg bg-gray-100 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tokens</a>
-        <a href="{{ route('agent.releases') }}" class="rounded-lg bg-brand-600 px-3 py-1.5 font-medium text-white">Releases</a>
-        <a href="{{ route('agent.commands') }}" class="rounded-lg bg-gray-100 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Commands</a>
-        <a href="{{ route('agent.fleet') }}" class="rounded-lg bg-gray-100 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Live Fleet</a>
-    </div>
+{{-- ME-style page-level tab strip --}}
+<div class="mb-6 border-b border-[#E3E4E9] dark:border-[#344054] overflow-x-auto">
+    <nav class="flex">
+        <a href="{{ route('agent.index') }}" class="ec-page-tab">Tokens</a>
+        <a href="{{ route('agent.releases') }}" class="ec-page-tab is-active" aria-current="page">Releases</a>
+        <a href="{{ route('agent.commands') }}" class="ec-page-tab">Commands</a>
+        <a href="{{ route('agent.fleet') }}" class="ec-page-tab">Live Fleet</a>
+    </nav>
+</div>
 
     @foreach(['success', 'error'] as $flash)
         @if(session($flash))
-            <div class="mt-4 rounded-xl border px-4 py-3 text-theme-sm {{ $flash === 'success' ? 'border-success-200 bg-success-50 text-success-700 dark:border-success-500/20 dark:bg-success-500/10 dark:text-success-300' : 'border-error-200 bg-error-50 text-error-700 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-300' }}">
+            <div class="mb-4 rounded-[4px] border px-4 py-3 text-[13px] {{ $flash === 'success' ? 'border-success-200 bg-success-50 text-success-700 dark:border-success-500/20 dark:bg-success-500/10 dark:text-success-300' : 'border-error-200 bg-error-50 text-error-700 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-300' }}">
                 {{ session($flash) }}
             </div>
         @endif
     @endforeach
-</x-card>
 
 <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
     <x-card title="Current Build" class="border-brand-200 dark:border-brand-800">

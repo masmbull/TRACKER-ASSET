@@ -20,17 +20,16 @@
             <div class="space-y-4">
                 @foreach($config['fields'] as $field => $definition)
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $definition['label'] }} {{ ($definition['required'] ?? false) ? '*' : '' }}</label>
                         @if(($definition['type'] ?? 'text') === 'select')
-                            <select name="{{ $field }}" {{ ($definition['required'] ?? false) ? 'required' : '' }} class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                            <x-select name="{{ $field }}" :label="$definition['label'] . (($definition['required'] ?? false) ? ' *' : '')" :required="($definition['required'] ?? false)">
                                 @foreach($definition['options'] as $value => $label)
                                     <option value="{{ $value }}" {{ (string) old($field, $record?->$field ?? '') === (string) $value ? 'selected' : '' }}>{{ $label }}</option>
                                 @endforeach
-                            </select>
+                            </x-select>
                         @elseif(($definition['type'] ?? 'text') === 'textarea')
-                            <textarea name="{{ $field }}" class="min-h-[120px] w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ old($field, $record?->$field ?? '') }}</textarea>
+                            <x-textarea name="{{ $field }}" :label="$definition['label'] . (($definition['required'] ?? false) ? ' *' : '')" :required="($definition['required'] ?? false)" class="min-h-[120px]" :value="old($field, $record?->$field ?? '')" />
                         @else
-                            <input type="text" name="{{ $field }}" {{ ($definition['required'] ?? false) ? 'required' : '' }} value="{{ old($field, $record?->$field ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                            <x-input name="{{ $field }}" :label="$definition['label'] . (($definition['required'] ?? false) ? ' *' : '')" :required="($definition['required'] ?? false)" :value="old($field, $record?->$field ?? '')" />
                         @endif
                         @error($field)
                             <p class="mt-1 text-theme-xs text-error-500">{{ $message }}</p>
@@ -41,7 +40,7 @@
         </x-card>
 
         <div class="flex justify-end gap-3">
-            <a href="{{ route('master.index', $type) }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</a>
+            <x-button type="button" variant="secondary" @click="window.history.back()">Cancel</x-button>
             <x-button type="submit" variant="primary">{{ $record ? 'Update' : 'Create' }}</x-button>
         </div>
     </form>

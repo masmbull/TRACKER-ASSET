@@ -27,48 +27,25 @@
     </x-slot:actions>
 </x-page-header>
 
-<section class="dashboard-hero mb-5" aria-label="Inventory overview">
-    <div class="dashboard-hero-copy">
-        <span class="dashboard-eyebrow"><span class="dashboard-live-dot"></span> LIVE INVENTORY SNAPSHOT</span>
-        <h2>Know what you own.<br class="hidden sm:block">See what needs attention.</h2>
-        <p>Track assignments, asset health, and fleet activity from one workspace.</p>
-        <div class="mt-5 flex flex-wrap gap-2">
-            <a href="{{ route('assets.index') }}" class="dashboard-hero-link">Explore inventory <x-icon name="arrow-right" class="h-4 w-4" /></a>
-        </div>
-    </div>
-    <div class="dashboard-hero-figure" aria-hidden="true">
-        <span class="dashboard-hero-orbit dashboard-hero-orbit-one"></span>
-        <span class="dashboard-hero-orbit dashboard-hero-orbit-two"></span>
-        <span class="dashboard-hero-total">{{ number_format($totalAssets) }}</span>
-        <span class="dashboard-hero-caption">REGISTERED ASSETS</span>
-        <span class="dashboard-hero-spark dashboard-hero-spark-one"></span>
-        <span class="dashboard-hero-spark dashboard-hero-spark-two"></span>
-    </div>
+<section class="ec-kpi-band" aria-label="Inventory overview">
+    @foreach($stats as $index => $stat)
+        @php $tints = ['ec-kpi-blue', 'ec-kpi-green', 'ec-kpi-gray', 'ec-kpi-cream']; @endphp
+        <a href="{{ route('assets.index') }}" class="ec-kpi {{ $tints[$index % count($tints)] }}">
+            <span class="ec-kpi-pill">{{ number_format($stat['value']) }}</span>
+            <span class="ec-kpi-text">
+                <span class="ec-kpi-label">{{ $stat['label'] }}</span>
+                <span class="ec-kpi-hint">{{ $stat['detail'] }}</span>
+            </span>
+            <span class="ec-kpi-icon" aria-hidden="true"><x-icon :name="$stat['icon']" /></span>
+        </a>
+    @endforeach
 </section>
 
 <div class="dashboard-section-heading">
     <div>
-        <p class="dashboard-section-kicker">REGISTER</p>
         <h2>Asset overview</h2>
     </div>
     <span>Current status across your inventory</span>
-</div>
-
-<div class="dashboard-stat-grid stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-    @foreach($stats as $stat)
-        <x-card class="dashboard-stat-card !p-4 sm:!p-5">
-            <div class="flex items-start justify-between gap-2 sm:gap-3">
-                <div class="min-w-0">
-                    <p class="text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 sm:text-theme-sm">{{ $stat['label'] }}</p>
-                    <p class="dashboard-stat-value mt-2 text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">{{ number_format($stat['value']) }}</p>
-                </div>
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-50 {{ $stat['text'] }} dark:bg-gray-800/70 sm:h-11 sm:w-11">
-                    <x-icon :name="$stat['icon']" class="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
-                </span>
-            </div>
-            <p class="mt-3 border-t border-gray-100 pt-2.5 text-[11px] text-gray-500 dark:border-gray-700/70 dark:text-gray-400 sm:text-xs">{{ $stat['detail'] }}</p>
-        </x-card>
-    @endforeach
 </div>
 
 <section class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-gray-200 py-3 dark:border-gray-800 sm:mt-5 sm:gap-x-8" aria-label="Other asset statuses">
@@ -201,11 +178,11 @@
             ];
         @endphp
         @foreach($fleetItems as $fi)
-            <div class="rounded-xl border border-gray-200 dark:border-gray-800 p-4 text-center">
+            <x-card class="p-4 text-center">
                 <x-icon :name="$fi['label'] === 'Online' ? 'success' : ($fi['label'] === 'Pending Commands' ? 'activity' : 'agent.fleet')" class="mx-auto mb-2 h-5 w-5 text-gray-400 dark:text-gray-500" />
                 <x-badge :variant="$fi['variant']" class="text-lg font-bold px-3 py-1">{{ $fi['value'] }}</x-badge>
                 <p class="text-theme-xs text-gray-500 dark:text-gray-400 mt-2">{{ $fi['label'] }}</p>
-            </div>
+            </x-card>
         @endforeach
     </div>
     <p class="text-theme-xs text-gray-400 mt-3">Agent audits in the last 24 hours: <strong class="text-gray-600">{{ $fleet['recent_audits'] }}</strong></p>
@@ -221,7 +198,7 @@
             @csrf
 
             <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="$dispatch('close-modal', 'scan-all-agents-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'scan-all-agents-modal')">Cancel</x-button>
                 <x-button type="submit" variant="success">Scan now</x-button>
             </div>
         </form>

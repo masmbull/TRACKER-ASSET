@@ -52,12 +52,12 @@
     </a>
 
     <a href="{{ route('documents.edit', $document) }}"
-       class="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-theme-xs font-semibold text-white transition hover:bg-brand-700">
+       class="inline-flex items-center gap-1.5 rounded-[4px] bg-[#4276E0] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-[#2F5FC4]">
         <x-icon name="templates.index" class="h-4 w-4" /> Edit &amp; regenerate
     </a>
 
     <a href="{{ $document->asset_id ? route('assets.show', $document->asset_id) : route('documents.index') }}"
-       class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-theme-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+       class="inline-flex items-center rounded-[4px] border border-[#E3E4E9] bg-white px-3 py-1.5 text-[12px] font-bold text-[#17181C] transition hover:border-[#BFD3FD] hover:bg-[#EEF4FD] hover:text-[#264CA0] dark:border-[#344054] dark:bg-[#1D2939] dark:text-gray-200">
         Back
     </a>
 </div>

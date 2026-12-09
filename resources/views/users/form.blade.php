@@ -18,63 +18,52 @@
 
         <x-card title="User Details">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Name *</label>
-                    <input type="text" name="name" required value="{{ old('name', $user?->name) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Email *</label>
-                    <input type="email" name="email" required value="{{ old('email', $user?->email) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Role {{ auth()->user()->isAdmin() ? '*' : '(admin only)' }}</label>
-                    <select name="role" {{ auth()->user()->isAdmin() ? 'required' : 'disabled' }} class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        @foreach(\App\Models\User::ROLES as $role)
-                            <option value="{{ $role }}" {{ (string) old('role', $user?->role ?? 'viewer') === $role ? 'selected' : '' }}>{{ ucfirst($role) }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Department</label>
-                    <input type="text" name="department" value="{{ old('department', $user?->department) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Job Title</label>
-                    <input type="text" name="job_title" value="{{ old('job_title', $user?->job_title) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Company</label>
-                    <input type="text" name="company" value="{{ old('company', $user?->company) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $user ? 'New Password (leave blank to keep)' : 'Password * (min 8)' }}</label>
-                    <input type="password" name="password" {{ $user ? '' : 'required' }} class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Confirm Password {{ $user ? '' : '*' }}</label>
-                    <input type="password" name="password_confirmation" {{ $user ? '' : 'required' }} class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
+                <x-input name="name" label="Name *" required :value="old('name', $user?->name)" />
+                <x-input type="email" name="email" label="Email *" required :value="old('email', $user?->email)" />
+                <x-select name="role" label="Role {{ auth()->user()->isAdmin() ? '*' : '(admin only)' }}" :required="auth()->user()->isAdmin()">
+                    @foreach(\App\Models\User::ROLES as $role)
+                        <option value="{{ $role }}" {{ (string) old('role', $user?->role ?? 'viewer') === $role ? 'selected' : '' }}>{{ ucfirst($role) }}</option>
+                    @endforeach
+                </x-select>
+                <x-input name="department" label="Department" :value="old('department', $user?->department)" />
+                <x-input name="job_title" label="Job Title" :value="old('job_title', $user?->job_title)" />
+                @php($currentCompany = old('company', $user?->company))
+                <x-select name="company" label="Company">
+                    <option value="">- none -</option>
+                    @foreach($companies as $company)
+                        <option value="{{ $company }}" {{ (string) $currentCompany === $company ? 'selected' : '' }}>{{ $company }}</option>
+                    @endforeach
+                    {{-- A user saved before master data existed (or with a company
+                         since renamed) must keep its value instead of silently
+                         resetting to "none" the next time the form is saved. --}}
+                    @if($currentCompany && ! $companies->contains($currentCompany))
+                        <option value="{{ $currentCompany }}" selected>{{ $currentCompany }} (tidak ada di master data)</option>
+                    @endif
+                </x-select>
+                <x-input type="password" name="password" label="{{ $user ? 'New Password (leave blank to keep)' : 'Password * (min 8)' }}" :required="!$user" />
+                <x-input type="password" name="password_confirmation" label="Confirm Password {{ $user ? '' : '*' }}" :required="!$user" />
             </div>
         </x-card>
 
         <x-card title="Status">
             @if($user)
-                <label class="flex items-center gap-3 text-theme-sm text-gray-700 dark:text-gray-300">
+                <label class="flex items-center gap-2.5 cursor-pointer">
                     <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" name="is_active" value="1" {{ old('is_active', $user->is_active) ? 'checked' : '' }} class="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-                    Active (inactive users are blocked from the system)
+                    <input type="checkbox" name="is_active" value="1" {{ old('is_active', $user->is_active) ? 'checked' : '' }}
+                           class="h-4 w-4 rounded-[3px] border-[#D5D7DD] accent-[#4276E0]">
+                    <span class="text-[13px] text-[#17181C] dark:text-gray-200">Active (inactive users are blocked from the system)</span>
                 </label>
             @else
                 <input type="hidden" name="is_active" value="1">
             @endif
 
             @error('password')
-                <p class="mt-3 text-theme-sm text-error-500">{{ $message }}</p>
+                <p class="mt-3 text-[13px] text-[#B42318]">{{ $message }}</p>
             @enderror
         </x-card>
 
         <div class="flex justify-end gap-3">
-            <a href="{{ route('users.index') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</a>
+            <x-button type="button" variant="secondary" @click="window.history.back()">Cancel</x-button>
             <x-button type="submit" variant="primary">{{ $user ? 'Update User' : 'Create User' }}</x-button>
         </div>
     </form>

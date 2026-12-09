@@ -28,17 +28,15 @@
     </x-slot:actions>
 </x-page-header>
 
-<x-card class="mb-6">
-    <div class="flex flex-wrap gap-2 text-theme-sm">
-        <a href="{{ route('agent.index') }}" class="rounded-lg bg-gray-100 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Tokens</a>
-        <a href="{{ route('agent.commands') }}" class="rounded-lg bg-brand-600 px-3 py-1.5 font-medium text-white">Commands</a>
-        <a href="{{ route('agent.fleet') }}" class="rounded-lg bg-gray-100 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Live Fleet</a>
-    </div>
-
-    <p class="mt-3 text-theme-xs text-gray-400">
-        Commands are picked up by each agent on its next 10-second poll. Running and waiting commands are highlighted below.
-    </p>
-</x-card>
+{{-- ME-style page-level tab strip --}}
+<div class="mb-6 border-b border-[#E3E4E9] dark:border-[#344054] overflow-x-auto">
+    <nav class="flex">
+        <a href="{{ route('agent.index') }}" class="ec-page-tab">Tokens</a>
+        <a href="{{ route('agent.releases') }}" class="ec-page-tab">Releases</a>
+        <a href="{{ route('agent.commands') }}" class="ec-page-tab is-active" aria-current="page">Commands</a>
+        <a href="{{ route('agent.fleet') }}" class="ec-page-tab">Live Fleet</a>
+    </nav>
+</div>
 
 <x-card class="mb-6" title="Commands">
     {{-- Always poll. The old rule started the timer only if a command was

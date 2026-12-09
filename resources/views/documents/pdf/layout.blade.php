@@ -48,21 +48,16 @@
         display: block; margin: 0 auto;
     }
     .letterhead td.entities { padding-left: 14px; vertical-align: middle; }
-    /* One hero line for the company, a compact block for the rest of the
-       group. Five lines at one size read as a wall; splitting the sizes
-       gives the eye an entry point and buys back the vertical space. */
+    /* One flat block: every entity in the letterhead reads with the same
+       weight and size. The old split (one big bold "hero" line, the rest
+       small) made the first name look like it mattered more than the others,
+       which is not true of the group. */
     .entities .entity-name {
         font-size: 10px; line-height: 1.5;
         text-transform: uppercase; letter-spacing: .04em;
-    }
-    .entities .company-name {
-        font-size: 13.5px; line-height: 1.25;
-        font-weight: 800; color: #111827; letter-spacing: .01em;
-    }
-    .entities .legal-group { margin: 0; }
-    .entities .legal {
         font-weight: 600; color: #4B5563;
     }
+    .entities .legal-group { margin: 0; }
     .footer-tagline {
         text-transform: uppercase; letter-spacing: .08em;
     }
@@ -223,10 +218,13 @@
     
     $logoUri = 'data:image/png;base64,'.base64_encode(file_get_contents($logoFile));
     
-    // Company name from asset's company or fallback
-    $companyName = ($document['type'] ?? '') === 'BAST'
-        ? (string) config('documents.entities.0', 'PT. MAHAKARYA SUKSES INDONESIA')
-        : ($document['company'] ?? 'PT. MAHAKARYA SUKSES INDONESIA');
+    // Company name from the asset's company or fallback. The first letterhead
+    // line is emphasised (see .company-name); it used to be pinned to the first
+    // configured entity for BAST, so a BAST for another company showed
+    // Mahakarya in bold while its owner sat small underneath. The emphasised
+    // entity is now always the one the document belongs to.
+    $companyName = (string) ($document['company'] ?? '')
+        ?: (string) config('documents.entities.0', 'PT. MAHAKARYA SUKSES INDONESIA');
     
     // Entities list - exclude the main company name to avoid duplication
     $entities = array_values(array_filter((array) config('documents.entities', []), function($e) use ($companyName) {
@@ -246,7 +244,7 @@
 <table class="letterhead">
     <tr>
         <td class="logo-cell">
-            <img src="{{ $logoUri }}" alt="{{ ($document['type'] ?? '') === 'BAST' ? '' : $companyName }}">
+            <img src="{{ $logoUri }}" alt="{{ $companyName }}">
         </td>
         <td class="entities">
             <div class="legal-group">

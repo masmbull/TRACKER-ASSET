@@ -32,12 +32,12 @@
 
 <div x-data="{ activeTab: 'overview' }">
     {{-- Tabs --}}
-    <div class="border-b border-gray-200 dark:border-gray-800 mb-6">
-        <nav class="flex gap-0 -mb-px overflow-x-auto">
+    <div class="ec-page-tabs mb-6 overflow-x-auto">
+        <nav class="flex items-center gap-0 border-b border-[#E3E4E9] dark:border-[#344054]">
             @foreach(['overview' => 'Overview', 'assignments' => 'Assignments', 'audit' => 'Audit', 'documents' => 'Documents', 'repairs' => 'Repairs', 'attachments' => 'Attachments', 'activity' => 'Activity'] as $id => $label)
                 <button @click="activeTab = '{{ $id }}'"
-                        :class="activeTab === '{{ $id }}' ? 'border-brand-500 text-brand-600 tab-active' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="px-4 py-3 text-theme-sm font-medium border-b-2 whitespace-nowrap transition-all duration-200 dark:text-gray-400 dark:hover:text-gray-300">
+                        :class="activeTab === '{{ $id }}' ? 'ec-page-tab is-active' : 'ec-page-tab'"
+                        class="ec-page-tab {{ $id === 'overview' ? 'is-active' : '' }}">
                     {{ $label }}
                 </button>
             @endforeach
@@ -78,43 +78,39 @@
         </div>
 
         <x-card class="mt-6" title="Quick Actions">
-            <div class="flex flex-wrap gap-3">
-                @can('generateDocument', $asset)
-                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('open-modal', 'generate-document-modal')">Generate FAT/BAST</x-button>
-                @endcan
-                @can('manageRepair', $asset)
-                    <x-button variant="secondary" size="sm" :href="route('assets.repair.create', $asset)">Add Repair</x-button>
-                @endcan
-                @can('manageAttachments', $asset)
-                    <x-button variant="secondary" size="sm" :href="route('ike-bast.inspection.create', $asset)">IKE_BAST Inspection</x-button>
-                @endcan
-                @can('update', $asset)
-                    @if($asset->hasQr())
-                        <a href="{{ route('assets.public.pdf', $asset->qr_token) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 ring-1 ring-gray-300 transition-colors hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700">
-                            Download QR PDF
-                        </a>
-                        <a href="{{ route('assets.qr', $asset) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 ring-1 ring-gray-300 transition-colors hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700">
-                            Download QR
-                        </a>
-                        <form method="POST" action="{{ route('assets.qr.generate', $asset) }}" onsubmit="return confirm('Re-create the QR for {{ $asset->asset_id }}? Any label already printed for it will stop working.');">
-                            @csrf
-                            <input type="hidden" name="regenerate" value="1">
-                            <x-button type="submit" variant="secondary" size="sm">Re-create QR</x-button>
-                        </form>
-                    @else
-                        <form method="POST" action="{{ route('assets.qr.generate', $asset) }}">
-                            @csrf
-                            <x-button type="submit" variant="secondary" size="sm">Buat QR untuk asset ini</x-button>
-                        </form>
-                    @endif
-                @endcan
-                @can('audit', $asset)
-                    {{-- Remote lives on Live Fleet's per-device row now: that page
-                         has the online state and works for devices not yet on the
-                         asset register. The asset action only scans. --}}
-                    <x-button type="button" variant="primary" size="sm" @click="$dispatch('open-modal', 'scan-again-modal')">Scan Again</x-button>
-                @endcan
-            </div>
+                <div class="flex flex-wrap gap-3">
+                    @can('generateDocument', $asset)
+                        <x-button type="button" variant="secondary" size="sm" @click="$dispatch('open-modal', 'generate-document-modal')">Generate FAT/BAST</x-button>
+                    @endcan
+                    @can('manageRepair', $asset)
+                        <x-button variant="secondary" size="sm" :href="route('assets.repair.create', $asset)">Add Repair</x-button>
+                    @endcan
+                    @can('manageAttachments', $asset)
+                        <x-button variant="secondary" size="sm" :href="route('ike-bast.inspection.create', $asset)">IKE_BAST Inspection</x-button>
+                    @endcan
+                    @can('update', $asset)
+                        @if($asset->hasQr())
+                            <x-button variant="secondary" size="sm" :href="route('assets.public.pdf', $asset->qr_token)">Download QR PDF</x-button>
+                            <x-button variant="secondary" size="sm" :href="route('assets.qr', $asset)">Download QR</x-button>
+                            <form method="POST" action="{{ route('assets.qr.generate', $asset) }}" onsubmit="return confirm('Re-create the QR for {{ $asset->asset_id }}? Any label already printed for it will stop working.');">
+                                @csrf
+                                <input type="hidden" name="regenerate" value="1">
+                                <x-button type="submit" variant="secondary" size="sm">Re-create QR</x-button>
+                            </form>
+                        @else
+                            <form method="POST" action="{{ route('assets.qr.generate', $asset) }}">
+                                @csrf
+                                <x-button type="submit" variant="secondary" size="sm">Buat QR untuk asset ini</x-button>
+                            </form>
+                        @endif
+                    @endcan
+                    @can('audit', $asset)
+                        {{-- Remote lives on Live Fleet's per-device row now: that page
+                             has the online state and works for devices not yet on the
+                             asset register. The asset action only scans. --}}
+                        <x-button type="button" variant="primary" size="sm" @click="$dispatch('open-modal', 'scan-again-modal')">Scan Again</x-button>
+                    @endcan
+                </div>
         </x-card>
     </div>
 
@@ -190,12 +186,12 @@
 
             @foreach($asset->documents as $doc)
                 <x-modal id="preview-doc-{{ $doc->id }}" title="{{ $doc->document_number }}" maxWidth="full">
-                    <div class="bg-white p-4 rounded-xl shadow dark:bg-[#1d2939]">
+                    <div class="bg-white p-4 rounded-xl shadow dark:bg-gray-900">
                         <iframe id="pdf-frame-{{ $doc->id }}" src="{{ route('documents.download', $doc) }}?inline=1" class="w-full" style="height: 70vh; border: none;"></iframe>
                     </div>
                     <div class="flex justify-end gap-3 pt-2 px-6 py-4">
-                        <button type="button" @click="$dispatch('close-modal', 'preview-doc-{{ $doc->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Close</button>
-                        <a href="{{ route('documents.download', $doc) }}" class="inline-flex items-center justify-center rounded-lg bg-success-500 px-4 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition-all duration-200 active:scale-[0.97] hover:bg-success-600">Download PDF</a>
+                        <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'preview-doc-{{ $doc->id }}')">Close</x-button>
+                        <x-button variant="success" size="sm" :href="route('documents.download', $doc)">Download PDF</x-button>
                     </div>
                 </x-modal>
             @endforeach
@@ -325,7 +321,7 @@
             </div>
 
             <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="$dispatch('close-modal', 'generate-document-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'generate-document-modal')">Cancel</x-button>
                 <x-button type="submit" variant="primary">Continue</x-button>
             </div>
         </form>
@@ -364,7 +360,7 @@
             </div>
 
             <div class="flex justify-end gap-3 pt-2">
-                <button type="button" @click="$dispatch('close-modal', 'scan-again-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'scan-again-modal')">Cancel</x-button>
                 <x-button type="submit" variant="primary">Send scan</x-button>
             </div>
         </form>
@@ -382,7 +378,7 @@
                 @csrf @method('DELETE')
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'delete-document-{{ $doc->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'delete-document-{{ $doc->id }}')">Cancel</x-button>
                     <x-button type="submit" variant="danger">Delete document</x-button>
                 </div>
             </form>
@@ -401,7 +397,7 @@
                 @csrf @method('DELETE')
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'delete-repair-{{ $repair->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'delete-repair-{{ $repair->id }}')">Cancel</x-button>
                     <x-button type="submit" variant="danger">Delete repair</x-button>
                 </div>
             </form>
@@ -420,7 +416,7 @@
                 @csrf @method('DELETE')
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'delete-attachment-{{ $att->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'delete-attachment-{{ $att->id }}')">Cancel</x-button>
                     <x-button type="submit" variant="danger">Delete attachment</x-button>
                 </div>
             </form>
@@ -444,7 +440,7 @@
                 </div>
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'archive-asset-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'archive-asset-modal')">Cancel</x-button>
                     <x-button type="submit" variant="danger">Archive asset</x-button>
                 </div>
             </form>
@@ -462,16 +458,16 @@
 
                 <div>
                     <label for="retire_date" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Retirement date</label>
-                    <input id="retire_date" type="date" name="retire_date" value="{{ now()->toDateString() }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <x-input type="date" id="retire_date" name="retire_date" :value="now()->toDateString()" />
                 </div>
 
                 <div>
                     <label for="retire_notes" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Notes</label>
-                    <textarea id="retire_notes" name="notes" rows="3" placeholder="Reason for retirement or note for audit trail..." class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"></textarea>
+                    <x-textarea id="retire_notes" name="notes" rows="3" placeholder="Reason for retirement or note for audit trail..." />
                 </div>
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'retire-asset-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'retire-asset-modal')">Cancel</x-button>
                     <x-button type="submit" variant="warning">Confirm retire</x-button>
                 </div>
             </form>
@@ -489,16 +485,16 @@
 
                 <div>
                     <label for="dispose_date" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Disposal date</label>
-                    <input id="dispose_date" type="date" name="retire_date" value="{{ now()->toDateString() }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <x-input type="date" id="dispose_date" name="retire_date" :value="now()->toDateString()" />
                 </div>
 
                 <div>
                     <label for="dispose_notes" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Notes</label>
-                    <textarea id="dispose_notes" name="notes" rows="3" placeholder="Disposal details or compliance note..." class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"></textarea>
+                    <x-textarea id="dispose_notes" name="notes" rows="3" placeholder="Disposal details or compliance note..." />
                 </div>
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'dispose-asset-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'dispose-asset-modal')">Cancel</x-button>
                     <x-button type="submit" variant="danger">Confirm dispose</x-button>
                 </div>
             </form>
@@ -511,9 +507,9 @@
         <x-asset-label :asset="$asset" :qr-src="route('assets.qr', [$asset, 'plain' => 1])" />
     </div>
     <x-slot:footer>
-        <a href="{{ route('assets.label', $asset) }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Print view</a>
-        <a href="{{ route('assets.label.pdf', $asset) }}" class="inline-flex items-center justify-center rounded-lg bg-brand-500 px-4 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition-all duration-200 hover:bg-brand-600">Download PDF</a>
-        <button type="button" @click="$dispatch('close-modal', 'asset-label-modal')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Close</button>
+        <x-button variant="secondary" size="sm" :href="route('assets.label', $asset)">Print view</x-button>
+        <x-button variant="primary" size="sm" :href="route('assets.label.pdf', $asset)">Download PDF</x-button>
+        <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'asset-label-modal')">Close</x-button>
     </x-slot:footer>
 </x-modal>
 

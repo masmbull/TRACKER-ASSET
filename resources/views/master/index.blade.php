@@ -13,21 +13,20 @@
     </x-slot:actions>
 </x-page-header>
 
-<x-card class="mb-6">
-    <div class="flex flex-wrap items-center gap-2 text-theme-sm"
-         x-data="masterTabs('{{ $type }}')">
-        <span class="text-gray-500 dark:text-gray-400">Master:</span>
+{{-- ME-style horizontal tab bar — matches the .ec-tab language from the top module bar --}}
+<div class="ec-page-tabs mb-0" x-data="masterTabs('{{ $type }}')">
+    <div class="flex items-center gap-0 border-b border-[#E3E4E9] dark:border-[#344054] overflow-x-auto">
         @foreach($tabs as $key => $label)
             <a href="{{ route('master.index', $key) }}"
                @click.prevent="go('{{ $key }}')"
-               :class="current === '{{ $key }}'
-                   ? 'bg-brand-600 text-white'
-                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'"
-               class="rounded-lg px-3 py-1.5 font-medium transition">{{ $label }}</a>
-        @endforeach>
-        <span x-show="loading" x-cloak class="ml-1 text-xs text-gray-400">Loading…</span>
+               :class="current === '{{ $key }}' ? 'ec-page-tab is-active' : 'ec-page-tab'"
+               class="ec-page-tab {{ $type === $key ? 'is-active' : '' }}">
+                {{ $label }}
+            </a>
+        @endforeach
+        <span x-show="loading" x-cloak class="ml-3 text-[12px] text-[#98A2B3]">Loading…</span>
     </div>
-</x-card>
+</div>
 
 <x-card>
     <div x-ref="panel">@include('master._panel')</div>

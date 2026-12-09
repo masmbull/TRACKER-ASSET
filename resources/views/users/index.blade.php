@@ -3,13 +3,16 @@
 @section('title', 'Users')
 
 @section('content')
-<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-    <h1 class="text-2xl font-bold">Users</h1>
-    <div class="flex flex-wrap items-center gap-2">
-        <a href="{{ route('users.import') }}" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"><x-icon name="download" class="h-4 w-4" /> Import Excel</a>
-        <a href="{{ route('users.create') }}" class="inline-flex items-center justify-center rounded-lg bg-brand-500 px-4 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition-all duration-200 active:scale-[0.97] hover:bg-brand-600">+ Add User</a>
-    </div>
-</div>
+<x-page-header title="Users" subtitle="Manage user accounts and access.">
+    <x-slot:actions>
+        @can('import', App\Models\User::class)
+            <x-button variant="secondary" size="sm" :href="route('users.import')"><x-icon name="download" class="h-4 w-4" /> Import Excel</x-button>
+        @endcan
+        @can('create', App\Models\User::class)
+            <x-button variant="primary" size="sm" :href="route('users.create')">+ Add User</x-button>
+        @endcan
+    </x-slot:actions>
+</x-page-header>
 
 @if(session('import_result'))
     @php $imported = session('import_result'); @endphp
@@ -18,20 +21,21 @@
     </div>
 @endif
 
-<form method="GET" action="{{ route('users.index') }}" class="flex flex-wrap items-center gap-2 mb-4">
-    <input type="text" name="search" value="{{ request('search') }}" placeholder="Name, email, department..." class="border rounded-lg px-3 py-2 flex-1 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder-gray-400">
-    <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-gray-600 px-4 py-2 text-theme-sm font-medium text-white transition-all duration-200 active:scale-[0.97] hover:bg-gray-700 dark:bg-gray-600">Search</button>
+<form method="GET" action="{{ route('users.index') }}" class="mb-5 flex flex-wrap items-end gap-2">
+    <div class="flex-1 min-w-[200px]">
+        <label class="mb-1.5 block text-[12px] font-bold text-[#17181C] dark:text-gray-200">Search</label>
+        <x-input type="text" name="search" :value="request('search')" placeholder="Name, email, department…" />
+    </div>
+    <x-button type="submit" variant="primary" size="sm">Search</x-button>
+    @if(request('search'))
+        <a href="{{ route('users.index') }}" class="inline-flex items-center rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[#5A5F6B] transition hover:text-[#17181C] dark:text-gray-400">Clear</a>
+    @endif
 </form>
 
-{{-- Employee directory search (PRD §39). Hidden entirely when the feature is
-     off, rather than shown and failing: it needs a tenant permission that most
-     installations will not have granted, and a search box that 403s on every
-     keystroke reads as a broken page. --}}
 @if(config('services.entra.directory') && config('services.entra.enabled'))
 <div id="m365-directory" class="mb-4">
     <label for="m365-q" class="block text-sm font-medium mb-1">Find in Microsoft 365</label>
-    <input id="m365-q" type="text" autocomplete="off" placeholder="Search name, email, department, job title, company..."
-           class="border rounded-lg px-3 py-2 w-full max-w-xl dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder-gray-400">
+    <x-input id="m365-q" type="text" autocomplete="off" placeholder="Search name, email, department, job title, company..." />
     <p id="m365-status" class="text-sm text-gray-600 dark:text-gray-300 mt-2"></p>
     <ul id="m365-results" class="mt-2 divide-y border rounded max-w-xl"></ul>
 </div>
@@ -53,7 +57,6 @@
             row.textContent = person.name + ' — ' + person.email;
             const detail = document.createElement('div');
             detail.className = 'text-xs text-gray-500 dark:text-gray-400';
-            // Only fields PRD §39 asks for, and only the ones present.
             detail.textContent = [person.job_title, person.department, person.company]
                 .filter(Boolean).join(' · ');
             row.appendChild(detail);
@@ -64,7 +67,6 @@
     input.addEventListener('input', function () {
         const q = input.value.trim();
 
-        // Debounced: one request per pause in typing, not one per keystroke.
         clearTimeout(timer);
         controller?.abort();
 
@@ -97,37 +99,29 @@
 @endif
 
 @if($users->count() > 0)
-<table class="min-w-full bg-white shadow rounded text-sm dark:bg-[#1d2939]">
-    <thead>
-        <tr class="border-b">
-            <th class="text-left py-3 px-4">Name</th>
-            <th class="text-left py-3 px-4">Email</th>
-            <th class="text-left py-3 px-4">Role</th>
-            <th class="text-left py-3 px-4">Department</th>
-            <th class="text-left py-3 px-4">Status</th>
-            <th class="text-left py-3 px-4">Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach($users as $user)
-        <tr class="border-b hover:bg-gray-50 dark:hover:bg-gray-800">
-            <td class="py-3 px-4">{{ $user->name }}</td>
-            <td class="py-3 px-4">{{ $user->email }}</td>
-            <td class="py-3 px-4"><span class="px-2 py-1 text-xs rounded bg-gray-200 dark:bg-gray-700">{{ $user->role }}</span></td>
-            <td class="py-3 px-4">{{ $user->department }}</td>
-            <td class="py-3 px-4">
-                <span class="px-2 py-1 text-xs rounded {{ $user->is_active ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' }}">
-                    {{ $user->is_active ? 'Active' : 'Inactive' }}
-                </span>
-            </td>
-            <td class="py-3 px-4"><a href="{{ route('users.edit', $user) }}" class="text-red-600 hover:text-red-700 dark:text-red-400">Edit</a></td>
-        </tr>
-        @endforeach
-    </tbody>
-</table>
+<x-table :headers="['Name', 'Email', 'Role', 'Department', 'Status', 'Actions']">
+    @foreach($users as $user)
+    <tr class="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800">
+        <td class="py-3 px-4">{{ $user->name }}</td>
+        <td class="py-3 px-4">{{ $user->email }}</td>
+        <td class="py-3 px-4"><x-badge variant="gray">{{ $user->role }}</x-badge></td>
+        <td class="py-3 px-4">{{ $user->department }}</td>
+        <td class="py-3 px-4">
+            @if($user->is_active)
+                <x-badge variant="success">Active</x-badge>
+            @else
+                <x-badge variant="error">Inactive</x-badge>
+            @endif
+        </td>
+        <td class="py-3 px-4"><a href="{{ route('users.edit', $user) }}" class="text-brand-600 hover:text-brand-700 dark:text-brand-400">Edit</a></td>
+    </tr>
+    @endforeach
+</x-table>
 
-{{ $users->links() }}
+{{ $users->links('components.pagination') }}
 @else
-<p class="bg-white p-6 rounded-xl shadow dark:bg-[#1d2939]">No users found.</p>
+<x-card class="text-center py-12">
+    <p class="text-theme-sm text-gray-400">No users found.</p>
+</x-card>
 @endif
 @endsection

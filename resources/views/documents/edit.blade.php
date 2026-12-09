@@ -27,92 +27,44 @@
 
         <x-card title="Document">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Document type</label>
-                    <select name="document_type" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        @foreach($types as $type)
-                            <option value="{{ $type }}" {{ $formType === $type ? 'selected' : '' }}>{{ $type }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Document date</label>
-                    <input type="date" name="document_date" value="{{ old('document_date', $payload['date'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Title</label>
-                    <input type="text" name="title" value="{{ old('title', $document->title) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nomor surat</label>
-                    <input type="text" name="nomor_surat" value="{{ old('nomor_surat', $payload['nomor_surat'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
+                <x-select name="document_type" label="Document type">
+                    @foreach($types as $type)
+                        <option value="{{ $type }}" {{ $formType === $type ? 'selected' : '' }}>{{ $type }}</option>
+                    @endforeach
+                </x-select>
+                <x-input type="date" name="document_date" label="Document date" :value="old('document_date', $payload['date'] ?? '')" />
+                <x-input name="title" label="Title" :value="old('title', $document->title)" />
+                <x-input name="nomor_surat" label="Nomor surat" :value="old('nomor_surat', $payload['nomor_surat'] ?? '')" />
             </div>
         </x-card>
 
         <x-card title="A. Yang Menyerahkan">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Penyerah</label>
-                    <input type="text" name="signatory_menyerahkan" value="{{ old('signatory_menyerahkan', $sender['name'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">NIK / ID Karyawan</label>
-                    <input type="text" name="sender_employee_id" value="{{ old('sender_employee_id', $sender['employee_id'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Entitas</label>
-                    <select name="sender_entity" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        @foreach($companies as $company)
-                            <option value="{{ $company->name }}" {{ old('sender_entity', $sender['entity'] ?? '') === $company->name ? 'selected' : '' }}>{{ $company->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Divisi / Jabatan</label>
-                    <input type="text" name="sender_division" value="{{ old('sender_division', $sender['division'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                    <input type="email" name="sender_email" value="{{ old('sender_email', $sender['email'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">No. Telepon</label>
-                    <input type="text" name="sender_phone" value="{{ old('sender_phone', $sender['phone'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
+                <x-input name="signatory_menyerahkan" label="Nama Penyerah" :value="old('signatory_menyerahkan', $sender['name'] ?? '')" />
+                <x-input name="sender_employee_id" label="NIK / ID Karyawan" :value="old('sender_employee_id', $sender['employee_id'] ?? '')" />
+                <x-select name="sender_entity" label="Entitas">
+                    @foreach($companies as $company)
+                        <option value="{{ $company->name }}" {{ old('sender_entity', $sender['entity'] ?? '') === $company->name ? 'selected' : '' }}>{{ $company->name }}</option>
+                    @endforeach
+                </x-select>
+                <x-input name="sender_division" label="Divisi / Jabatan" :value="old('sender_division', $sender['division'] ?? '')" />
+                <x-input type="email" name="sender_email" label="Email" :value="old('sender_email', $sender['email'] ?? '')" />
+                <x-input name="sender_phone" label="No. Telepon" :value="old('sender_phone', $sender['phone'] ?? '')" />
             </div>
         </x-card>
 
         <x-card title="B. Yang Menerima">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Penerima</label>
-                    <input type="text" name="signatory_menerima" value="{{ old('signatory_menerima', $receiver['name'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">NIK / ID Karyawan</label>
-                    <input type="text" name="receiver_employee_id" value="{{ old('receiver_employee_id', $receiver['employee_id'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Entitas</label>
-                    <select name="receiver_entity" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        @foreach($companies as $company)
-                            <option value="{{ $company->name }}" {{ old('receiver_entity', $receiver['entity'] ?? '') === $company->name ? 'selected' : '' }}>{{ $company->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Divisi / Jabatan</label>
-                    <input type="text" name="receiver_division" value="{{ old('receiver_division', $receiver['division'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                    <input type="email" name="receiver_email" value="{{ old('receiver_email', $receiver['email'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">No. Telepon</label>
-                    <input type="text" name="receiver_phone" value="{{ old('receiver_phone', $receiver['phone'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
+                <x-input name="signatory_menerima" label="Nama Penerima" :value="old('signatory_menerima', $receiver['name'] ?? '')" />
+                <x-input name="receiver_employee_id" label="NIK / ID Karyawan" :value="old('receiver_employee_id', $receiver['employee_id'] ?? '')" />
+                <x-select name="receiver_entity" label="Entitas">
+                    @foreach($companies as $company)
+                        <option value="{{ $company->name }}" {{ old('receiver_entity', $receiver['entity'] ?? '') === $company->name ? 'selected' : '' }}>{{ $company->name }}</option>
+                    @endforeach
+                </x-select>
+                <x-input name="receiver_division" label="Divisi / Jabatan" :value="old('receiver_division', $receiver['division'] ?? '')" />
+                <x-input type="email" name="receiver_email" label="Email" :value="old('receiver_email', $receiver['email'] ?? '')" />
+                <x-input name="receiver_phone" label="No. Telepon" :value="old('receiver_phone', $receiver['phone'] ?? '')" />
             </div>
         </x-card>
 
@@ -128,45 +80,24 @@
                     'asset_storage' => 'Storage / Kapasitas',
                     'asset_os_version' => 'Sistem Operasi',
                 ] as $field => $label)
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $label }}</label>
-                        <input type="text" name="{{ $field }}" value="{{ old($field, $assetData[$field === 'asset_brand_model' ? 'brand_model' : ($field === 'asset_serial_number' ? 'serial' : substr($field, 6))] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
+                    <x-input name="{{ $field }}" :label="$label" :value="old($field, $assetData[$field === 'asset_brand_model' ? 'brand_model' : ($field === 'asset_serial_number' ? 'serial' : substr($field, 6))] ?? '')" />
                 @endforeach
             </div>
         </x-card>
 
         <x-card title="D. Waktu & Pernyataan">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tanggal penyerahan</label>
-                    <input type="date" name="handover_date" value="{{ old('handover_date', $handover['date'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tanggal diterima</label>
-                    <input type="date" name="received_date" value="{{ old('received_date', $handover['received_date'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div class="md:col-span-2">
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Keperluan</label>
-                    <input type="text" name="purpose" value="{{ old('purpose', $handover['purpose'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-                <div class="md:col-span-2">
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Pernyataan</label>
-                    <textarea name="statement" rows="3" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ old('statement', $payload['statement'] ?? '') }}</textarea>
-                </div>
-                <div class="md:col-span-2">
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Catatan</label>
-                    <textarea name="notes" rows="2" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ old('notes', $payload['notes'] ?? '') }}</textarea>
-                </div>
+                <x-input type="date" name="handover_date" label="Tanggal penyerahan" :value="old('handover_date', $handover['date'] ?? '')" />
+                <x-input type="date" name="received_date" label="Tanggal diterima" :value="old('received_date', $handover['received_date'] ?? '')" />
+                <x-input name="purpose" label="Keperluan" :value="old('purpose', $handover['purpose'] ?? '')" class="md:col-span-2" />
+                <x-textarea name="statement" label="Pernyataan" rows="3" :value="old('statement', $payload['statement'] ?? '')" class="md:col-span-2" />
+                <x-textarea name="notes" label="Catatan" rows="2" :value="old('notes', $payload['notes'] ?? '')" class="md:col-span-2" />
             </div>
         </x-card>
 
         <x-card title="E. Karyawan (User)">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Karyawan (User)</label>
-                    <input type="text" name="user_name" value="{{ old('user_name', $payload['user_name'] ?? $receiver['name'] ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
+                <x-input name="user_name" label="Nama Karyawan (User)" :value="old('user_name', $payload['user_name'] ?? $receiver['name'] ?? '')" />
             </div>
             <p class="mt-2 text-theme-xs text-gray-500">Tanda tangan hanya dua kolom: Penyerah memakai nama di kolom A, Penerima memakai nama di kolom B. Tidak ada kolom Mengetahui.</p>
         </x-card>

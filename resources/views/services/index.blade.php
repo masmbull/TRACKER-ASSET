@@ -6,7 +6,7 @@
 <x-page-header icon="services.index" title="Services & engines" subtitle="Runtime checks for the engines, infrastructure, and integrations configured in this project.">
     <x-slot:actions>
         <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('services.health') }}" class="inline-flex items-center gap-1.5 text-theme-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400"><x-icon name="code" class="h-4 w-4" /> JSON</a>
+            <x-button variant="secondary" size="sm" :href="route('services.health')"><x-icon name="code" class="h-4 w-4" /> JSON</x-button>
             <x-button id="services-recheck" type="button" variant="secondary" size="sm"><x-icon name="refresh" class="h-4 w-4" /> Re-check</x-button>
         </div>
     </x-slot:actions>
@@ -69,26 +69,30 @@
                     default => 'services.index',
                 };
             @endphp
-            <article @class([
-                'service-status-card animate-fade-up rounded-xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-theme-md dark:bg-gray-800/60',
-                'border-gray-200 border-l-success-500 dark:border-gray-800 dark:border-l-success-500' => $isOk,
-                'border-gray-200 border-l-gray-300 dark:border-gray-800 dark:border-l-gray-500' => $isSkipped,
-                'border-gray-200 border-l-error-500 dark:border-gray-800 dark:border-l-error-500' => ! $isOk && ! $isSkipped,
-            ])>
+            {{-- x-card merges `class` with string concatenation, so the
+                 conditional set has to be resolved to a string first -
+                 passing the @class-style array literal straight through
+                 hits ComponentAttributeBag's prop filter as an array and
+                 fatals with "Array to string conversion". --}}
+            <x-card class="animate-fade-up border-l-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-theme-md {{
+                $isOk
+                    ? 'border-success-500'
+                    : ($isSkipped ? 'border-gray-300 dark:border-gray-500' : 'border-error-500')
+            }}">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-50 text-brand-600 dark:bg-gray-700/60 dark:text-brand-300"><x-icon :name="$serviceIcon" class="h-4 w-4" /></span>
                     <span @class([
                         'h-2.5 w-2.5 flex-shrink-0 rounded-full',
                         'bg-success-500 status-glow-ok' => $isOk,
                         'bg-gray-400' => $isSkipped,
-                        'bg-error-500 status-glow-down' => ! $isOk && ! $isSkipped,
+                        'bg-error-500 status-glow-down' => !$isOk && !$isSkipped,
                     ])></span>
                     <h2 class="service-status-name text-theme-sm font-semibold text-gray-800 dark:text-white">{{ $service['name'] }}</h2>
-                    <span class="service-category ml-auto">{{ $service['category'] ?? 'Service' }}</span>
+                    <x-badge variant="gray" class="ml-auto">{{ $service['category'] ?? 'Service' }}</x-badge>
                     <span class="service-status-badge" aria-label="Service status">
                         @if($isSkipped)
                             <x-badge variant="gray">not checked</x-badge>
-                        @elseif(! $isOk)
+                        @elseif(!$isOk)
                             <x-badge variant="error">down</x-badge>
                         @elseif($service['ms'] >= 500)
                             {{-- Slow is not down, but an operator should see it before
@@ -106,7 +110,7 @@
                 @if(!empty($service['checked_at']))
                     <p class="mt-2 text-[10px] text-gray-400 dark:text-gray-500">Last checked {{ \Illuminate\Support\Carbon::parse($service['checked_at'])->format('H:i:s') }}</p>
                 @endif
-            </article>
+            </x-card>
         @endforeach
     </div>
 </section>
