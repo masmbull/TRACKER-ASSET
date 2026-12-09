@@ -19,8 +19,7 @@
         @csrf
         <div class="min-w-[16rem] flex-1">
             <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Excel file</label>
-            <input type="file" name="file" accept=".xlsx,.xls,.csv" required
-                   class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-theme-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+            <x-input type="file" name="file" accept=".xlsx,.xls,.csv" required />
         </div>
         <x-button type="submit" variant="primary" size="md"><x-icon name="search" class="h-4 w-4" /> Analyze</x-button>
     </form>
@@ -77,23 +76,18 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-theme-sm">
-                <thead class="bg-gray-50 text-theme-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                    <tr><th class="px-3 py-2">Row</th><th class="px-3 py-2">Full Name</th><th class="px-3 py-2">Office Email</th><th class="px-3 py-2">Asset ID</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Note</th></tr>
-                </thead>
-                <tbody>
-                    @foreach($analysis['rows'] as $row)
-                        <tr class="border-b border-gray-100 dark:border-gray-800">
-                            <td class="px-3 py-2 text-gray-400">{{ $row['row'] }}</td>
-                            <td class="px-3 py-2 text-gray-800 dark:text-gray-200">{{ $row['name'] ?: '—' }}</td>
-                            <td class="px-3 py-2 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $row['email'] ?: '—' }}</td>
-                            <td class="px-3 py-2 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $row['asset_id'] ?: '—' }}</td>
-                            <td class="px-3 py-2"><span class="rounded-full bg-gray-100 px-2 py-0.5 text-theme-xs dark:bg-gray-700">{{ $row['status'] }}</span></td>
-                            <td class="px-3 py-2 text-gray-500 dark:text-gray-400">{{ $row['note'] }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <x-table :headers="['Row', 'Full Name', 'Office Email', 'Asset ID', 'Status', 'Note']">
+                @foreach($analysis['rows'] as $row)
+                    <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <td class="px-3 py-2 text-gray-400">{{ $row['row'] }}</td>
+                        <td class="px-3 py-2 text-gray-800 dark:text-gray-200">{{ $row['name'] ?: '—' }}</td>
+                        <td class="px-3 py-2 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $row['email'] ?: '—' }}</td>
+                        <td class="px-3 py-2 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $row['asset_id'] ?: '—' }}</td>
+                        <td class="px-3 py-2"><span class="rounded-full bg-gray-100 px-2 py-0.5 text-theme-xs dark:bg-gray-700">{{ $row['status'] }}</span></td>
+                        <td class="px-3 py-2 text-gray-500 dark:text-gray-400">{{ $row['note'] }}</td>
+                    </tr>
+                @endforeach
+            </x-table>
         </div>
 
         <div class="mt-4 flex flex-wrap items-center justify-between gap-3">

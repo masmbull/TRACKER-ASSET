@@ -74,6 +74,18 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middl
 Route::post('/login', [AuthController::class, 'login'])->middleware('guest');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
+// Self-service password reset. The POST endpoints are throttled: without it the
+// reset mailer is a free way to flood an inbox or hammer the broker.
+Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
+    ->name('password.email')
+    ->middleware(['guest', 'throttle:6,1']);
+Route::get('/reset-password/{token}', [AuthController::class, 'showResetForm'])
+    ->name('password.reset')
+    ->middleware('guest');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    ->name('password.store')
+    ->middleware(['guest', 'throttle:6,1']);
+
 // Microsoft Entra ID SSO (PRD §12, §38) — only functional when ENTRA_ENABLED=true.
 Route::get('/auth/microsoft', [AuthController::class, 'microsoftRedirect'])->name('auth.microsoft')->middleware('guest');
 Route::get('/auth/microsoft/callback', [AuthController::class, 'microsoftCallback'])->name('auth.microsoft.callback');

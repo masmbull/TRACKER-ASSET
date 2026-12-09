@@ -69,7 +69,7 @@
     @can('forceDelete', $asset)
         <dialog id="delete-asset-{{ $asset->id }}" class="tracker-dialog w-full max-w-md">
             <form method="POST" action="{{ route('assets.force-destroy', $asset) }}"
-                  class="rounded-2xl border border-gray-200 bg-white p-6 text-left shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+                  class="rounded-[4px] border border-gray-200 bg-white p-6 text-left shadow-2xl dark:border-gray-700 dark:bg-gray-900">
                 @csrf
                 @method('DELETE')
 

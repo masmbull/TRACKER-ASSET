@@ -340,6 +340,30 @@ class AssetController extends Controller
             'old_value' => $assetId,
         ]);
 
+        // Destroying an asset retires every device enrolled against it: a device
+        // has no meaning without the asset it reports to, so its token, telemetry,
+        // fingerprint and queued commands go with the asset. Deleting a device from
+        // the fleet never touches the asset - that is a separate action there.
+        $devices = AgentApiToken::whereHas('telemetry', fn ($q) => $q->where('asset_id', $asset->id))->get();
+        foreach ($devices as $device) {
+            $device->commands()->delete();
+            $device->telemetry()->delete();
+            $device->fingerprint()?->delete();
+            $device->delete();
+
+            ActivityLog::create([
+                'actor_id' => Auth::id(),
+                'action' => 'DELETE',
+                'entity_type' => 'agent_tokens',
+                'entity_id' => $device->id,
+                'entity_identifier' => $device->name,
+                'source' => 'Asset deletion',
+                'old_value' => null,
+                'new_value' => null,
+                'metadata' => ['device' => $device->name, 'asset' => $asset->asset_id],
+            ]);
+        }
+
         $asset->delete();
 
         return redirect()->route('assets.index')

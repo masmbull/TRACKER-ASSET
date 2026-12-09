@@ -9,8 +9,12 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
             fonts: [
-                bunny('Plus Jakarta Sans', {
-                    weights: [400, 500, 600, 700, 800],
+                // Lato is the ManageEngine Endpoint Central face. It ships
+                // only 100/300/400/700/900, so every non-standard weight in
+                // app.css (550/650/750) snaps to one of these three - the CSS
+                // uses 400/700/900 on purpose for that reason.
+                bunny('Lato', {
+                    weights: [400, 700, 900],
                     preload: [{ weight: 400 }, { weight: 700 }],
                     // fontaine not installed; skip metric-matched fallbacks
                     optimizedFallbacks: false,

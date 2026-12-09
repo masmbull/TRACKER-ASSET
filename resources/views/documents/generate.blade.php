@@ -23,7 +23,7 @@
 <div class="mx-auto max-w-6xl space-y-6">
     <x-page-header title="Generate Document" :subtitle="$asset ? $asset->asset_id . ' · ' . trim(($asset->brand ?? '') . ' ' . ($asset->model ?? '')) : 'Dokumen kosong — isi informasi secara manual.'">
         <x-slot:actions>
-            <a href="{{ $asset ? route('assets.show', $asset) : route('documents.index') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">{{ $asset ? 'Back to asset' : 'Back to documents' }}</a>
+            <x-button variant="secondary" size="sm" :href="$asset ? route('assets.show', $asset) : route('documents.index')">{{ $asset ? 'Back to asset' : 'Back to documents' }}</x-button>
         </x-slot:actions>
     </x-page-header>
 
@@ -31,7 +31,7 @@
         {{-- Errors and success travel through the layout (global error box +
              toasts), so this page renders none of its own: the old boxes
              doubled every notice. --}}
-        <div class="mb-6 rounded-2xl border border-brand-100 bg-brand-50 px-4 py-3 dark:border-brand-500/20 dark:bg-brand-500/10">
+        <div class="mb-6 rounded-[4px] border border-brand-100 bg-brand-50 px-4 py-3 dark:border-brand-500/20 dark:bg-brand-500/10">
             <p class="text-theme-sm font-medium text-brand-700 dark:text-brand-300">{{ $asset ? 'Data terisi otomatis dari registrasi aset. Tidak perlu copy/paste.' : 'Isi detail dokumen dan aset secara manual sebelum membuat PDF.' }}</p>
         </div>
 
@@ -39,90 +39,70 @@
             @csrf
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Document Type *</label>
-                    <select name="document_type" required class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" id="document-type">
-                        @foreach($types as $type)
-                            @php
-                                $typeCopy = array_merge(
-                                    (array) config('documents.copy.FAT', []),
-                                    (array) config('documents.copy.'.$type, [])
-                                );
-                            @endphp
-                            <option value="{{ $type }}"
-                                    data-handover-label="{{ $typeCopy['handover_date'] ?? '' }}"
-                                    data-received-label="{{ $typeCopy['received_date'] ?? '' }}"
-                                    data-statement="{{ $typeCopy['statement'] ?? '' }}"
-                                    data-statement-sender="{{ $typeCopy['statement_sender'] ?? ($typeCopy['statement'] ?? '') }}"
-                                    data-statement-receiver="{{ $typeCopy['statement_receiver'] ?? ($typeCopy['statement'] ?? '') }}"
-                                    {{ $formType === $type ? 'selected' : '' }}>{{ $type }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Document Date</label>
-                    <input type="date" name="document_date" value="{{ old('document_date', now()->toDateString()) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                </div>
-            </div>
-
-            <div>
-                <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Template (opsional)</label>
-                {{-- Only templates for the selected type. Listing a BAST template
-                     under a FAT document invited picking the wrong one, and a
-                     template whose fields do not match the document renders gaps
-                     nobody notices until someone signs. --}}
-                <select name="template_id" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    <option value="">None</option>
-                    @foreach($templates as $template)
-                        <option value="{{ $template->id }}" data-document-type="{{ $template->document_type }}" @if($template->document_type !== $formType) hidden disabled @endif {{ (string) old('template_id', $selectedTemplateId ?? '') === (string) $template->id ? 'selected' : '' }}>
-                            {{ $template->name }}
-                        </option>
+                <x-select name="document_type" id="document-type" label="Document Type *" required>
+                    @foreach($types as $type)
+                        @php
+                            $typeCopy = array_merge(
+                                (array) config('documents.copy.FAT', []),
+                                (array) config('documents.copy.'.$type, [])
+                            );
+                        @endphp
+                        <option value="{{ $type }}"
+                                data-handover-label="{{ $typeCopy['handover_date'] ?? '' }}"
+                                data-received-label="{{ $typeCopy['received_date'] ?? '' }}"
+                                data-statement="{{ $typeCopy['statement'] ?? '' }}"
+                                data-statement-sender="{{ $typeCopy['statement_sender'] ?? ($typeCopy['statement'] ?? '') }}"
+                                data-statement-receiver="{{ $typeCopy['statement_receiver'] ?? ($typeCopy['statement'] ?? '') }}"
+                                {{ $formType === $type ? 'selected' : '' }}>{{ $type }}</option>
                     @endforeach
-                </select>
+                </x-select>
+
+                <x-input type="date" name="document_date" label="Document Date" :value="old('document_date', now()->toDateString())" />
             </div>
 
-                {{-- The operator's side decides both signature names. Whichever
-                     side is not chosen belongs to the employee in "Nama Karyawan
-                     (User)" below, so the two columns can never both carry the
-                     administrator's name. --}}
-                <div id="party-role-card" class="rounded-2xl border border-brand-100 bg-brand-50/60 p-4 dark:border-brand-500/20 dark:bg-brand-500/5" data-operator="{{ json_encode($operator ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}">
-                    <h3 class="mb-1 text-theme-base font-semibold text-gray-800 dark:text-white">Saya pada dokumen ini</h3>
-                    <p class="mb-3 text-theme-xs text-gray-600 dark:text-gray-400">Pilih peran Anda — data Anda dan tanda tangan akan terisi otomatis. Pihak satunya memakai nama karyawan di bawah.</p>
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
-                            <input type="radio" name="operator_role" value="sender" checked class="h-4 w-4 accent-brand-600">
-                            <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-200">Saya yang menyerahkan</span>
-                        </label>
-                        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
-                            <input type="radio" name="operator_role" value="receiver" class="h-4 w-4 accent-brand-600">
-                            <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-200">Saya yang menerima</span>
-                        </label>
-                    </div>
+            <x-select name="template_id" label="Template (opsional)">
+                <option value="">None</option>
+                @foreach($templates as $template)
+                    <option value="{{ $template->id }}" data-document-type="{{ $template->document_type }}" @if($template->document_type !== $formType) hidden disabled @endif {{ (string) old('template_id', $selectedTemplateId ?? '') === (string) $template->id ? 'selected' : '' }}>
+                        {{ $template->name }}
+                    </option>
+                @endforeach
+            </x-select>
+
+            {{-- The operator's side decides both signature names. Whichever
+                 side is not chosen belongs to the employee in "Nama Karyawan
+                 (User)" below, so the two columns can never both carry the
+                 administrator's name. --}}
+            <div id="party-role-card" class="rounded-[4px] border border-brand-100 bg-brand-50/60 p-4 dark:border-brand-500/20 dark:bg-brand-500/5" data-operator="{{ json_encode($operator ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}">
+                <h3 class="mb-1 text-theme-base font-semibold text-gray-800 dark:text-white">Saya pada dokumen ini</h3>
+                <p class="mb-3 text-theme-xs text-gray-600 dark:text-gray-400">Pilih peran Anda — data Anda dan tanda tangan akan terisi otomatis. Pihak satunya memakai nama karyawan di bawah.</p>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label class="flex cursor-pointer items-center gap-3 rounded-[4px] border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
+                        <input type="radio" name="operator_role" value="sender" checked class="h-4 w-4 accent-brand-600">
+                        <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-200">Saya yang menyerahkan</span>
+                    </label>
+                    <label class="flex cursor-pointer items-center gap-3 rounded-[4px] border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
+                        <input type="radio" name="operator_role" value="receiver" class="h-4 w-4 accent-brand-600">
+                        <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-200">Saya yang menerima</span>
+                    </label>
                 </div>
+            </div>
 
             @if($asset)
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Linked Transfer (optional)</label>
-                        <select name="transfer_id" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                            <option value="">None</option>
-                            @foreach($transfers as $transfer)
-                                <option value="{{ $transfer->id }}" {{ (string) old('transfer_id') === (string) $transfer->id ? 'selected' : '' }}>
-                                    {{ $transfer->transfer_number }} — {{ $transfer->fromUser?->name }} → {{ $transfer->toUser?->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Status Aset</label>
-                        <input type="text" value="{{ $asset->status?->name ?? '—' }}" class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" readonly>
-                    </div>
+                    <x-select name="transfer_id" label="Linked Transfer (optional)">
+                        <option value="">None</option>
+                        @foreach($transfers as $transfer)
+                            <option value="{{ $transfer->id }}" {{ (string) old('transfer_id') === (string) $transfer->id ? 'selected' : '' }}>
+                                {{ $transfer->transfer_number }} — {{ $transfer->fromUser?->name }} → {{ $transfer->toUser?->name }}
+                            </option>
+                        @endforeach
+                    </x-select>
+                    <x-input label="Status Aset" :value="$asset->status?->name ?? '—'" readonly />
                 </div>
             @endif
 
-            <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">{{ $formType === 'JUALBELI' ? 'A. Informasi PT Penjual' : 'A. Informasi Yang Menyerahkan' }}</h3>
+            <x-card title="{{ $formType === 'JUALBELI' ? 'A. Informasi PT Penjual' : 'A. Informasi Yang Menyerahkan' }}" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 {{-- Prefilled from the register instead of from whoever happens to
                      be logged in.
 
@@ -147,149 +127,63 @@
                     $senderEntityDefault = $asset ? ($asset?->company?->name ?? '') : ($operator['entity'] ?? '');
                 @endphp
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Penyerah</label>
-                        <input type="text" name="signatory_menyerahkan" value="{{ old('signatory_menyerahkan', $defaultSenderName ?? Auth::user()?->name) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">NIK / ID Karyawan</label>
-                        <input type="text" name="sender_employee_id" value="{{ old('sender_employee_id', $senderEmployeeId) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                            {{-- Prefills from whichever person the sender turned out to be.
-                                 Before users had an employee_id column this defaulted from
-                                 Auth::user()?->employee_id, which was always empty - the
-                                 expression was decoration, and the box was retyped off a
-                                 payroll sheet on every document. --}}
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $formType === 'JUALBELI' ? 'Entitas PT Penjual *' : 'Entitas Penyerah *' }}</label>
-                        {{-- A choice, not free text. Two spellings of one company
-                             ("PT Mito" / "PT. Mito") make one organisation look
-                             like two on a document people sign, and the sender is
-                             normally the asset's own company. --}}
-                        <select name="sender_entity" required class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                            <option value="">— pilih entitas —</option>
-                            @foreach($companies as $company)
-                                <option value="{{ $company->name }}" {{ old('sender_entity', $senderEntityDefault) === $company->name ? 'selected' : '' }}>
-                                    {{ $company->name }}
-                                </option>
-                            @endforeach
-                            {{-- A company entered before this feature existed, or
-                                 one that is no longer in master data, must not
-                                 silently disappear from its own document. --}}
-                            @php
-                                $currentSender = old('sender_entity', $senderEntityDefault);
-                            @endphp
-                            @if($currentSender && ! $companies->contains('name', $currentSender))
-                                <option value="{{ $currentSender }}" selected>{{ $currentSender }} (tidak ada di master data)</option>
-                            @endif
-                        </select>
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Divisi / Jabatan</label>
-                        <input type="text" name="sender_division" value="{{ old('sender_division', $defaultSenderDepartment ?? Auth::user()?->department ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                        <input type="email" name="sender_email" value="{{ old('sender_email', $defaultSenderEmail ?? Auth::user()?->email) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">No. Telepon</label>
-                        <input type="text" name="sender_phone" value="{{ old('sender_phone') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" placeholder="N/A">
-                    </div>
+                    <x-input name="signatory_menyerahkan" label="Nama Penyerah" :value="old('signatory_menyerahkan', $defaultSenderName ?? Auth::user()?->name)" />
+                    <x-input name="sender_employee_id" label="NIK / ID Karyawan" :value="old('sender_employee_id', $senderEmployeeId)" />
+                    <x-select name="sender_entity" label="{{ $formType === 'JUALBELI' ? 'Entitas PT Penjual *' : 'Entitas Penyerah *' }}" required>
+                        <option value="">— pilih entitas —</option>
+                        @foreach($companies as $company)
+                            <option value="{{ $company->name }}" {{ old('sender_entity', $senderEntityDefault) === $company->name ? 'selected' : '' }}>
+                                {{ $company->name }}
+                            </option>
+                        @endforeach
+                        {{-- A company entered before this feature existed, or
+                             one that is no longer in master data, must not
+                             silently disappear from its own document. --}}
+                        @php
+                            $currentSender = old('sender_entity', $senderEntityDefault);
+                        @endphp
+                        @if($currentSender && ! $companies->contains('name', $currentSender))
+                            <option value="{{ $currentSender }}" selected>{{ $currentSender }} (tidak ada di master data)</option>
+                        @endif
+                    </x-select>
+                    <x-input name="sender_division" label="Divisi / Jabatan" :value="old('sender_division', $defaultSenderDepartment ?? Auth::user()?->department ?? '')" />
+                    <x-input type="email" name="sender_email" label="Email" :value="old('sender_email', $defaultSenderEmail ?? Auth::user()?->email)" />
+                    <x-input name="sender_phone" label="No. Telepon" :value="old('sender_phone')" placeholder="N/A" />
                 </div>
-            </div>
+            </x-card>
 
-            <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">B. Informasi Yang Menerima</h3>
+            <x-card title="B. Informasi Yang Menerima" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Penerima</label>
-                        <input type="text" name="signatory_menerima" value="{{ old('signatory_menerima', $asset?->currentUser?->name ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">NIK / ID Karyawan</label>
-                        <input type="text" name="receiver_employee_id" value="{{ old('receiver_employee_id', $asset?->currentUser?->employee_id ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $formType === 'JUALBELI' ? 'Entitas PT Pembeli *' : 'Entitas Penerima *' }}</label>
-                        {{-- Was free text defaulting to "Company / Location" mashed
-                             together with a slash. Two master-data concepts in one
-                             string matches nothing, so it could not be a choice and
-                             could not be checked. The branch now has its own field
-                             below; this one is the legal entity. --}}
-                        <select name="receiver_entity" required class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                            <option value="">— pilih entitas —</option>
-                            @foreach($companies as $company)
-                                <option value="{{ $company->name }}" {{ old('receiver_entity') === $company->name ? 'selected' : '' }}>{{ $company->name }}</option>
-                            @endforeach
-                            @php($currentReceiver = old('receiver_entity'))
-                            @if($currentReceiver && ! $companies->contains('name', $currentReceiver))
-                                <option value="{{ $currentReceiver }}" selected>{{ $currentReceiver }} (tidak ada di master data)</option>
-                            @endif
-                        </select>
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Cabang / Lokasi</label>
-                        <input type="text" name="receiver_location" value="{{ old('receiver_location', $asset?->location?->name ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Divisi / Jabatan</label>
-                        <input type="text" name="receiver_division" value="{{ old('receiver_division', $asset?->currentUser?->department ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                        <input type="email" name="receiver_email" value="{{ old('receiver_email', $asset?->currentUser?->email ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">No. Telepon</label>
-                        <input type="tel" name="receiver_phone" value="{{ old('receiver_phone') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
+                    <x-input name="signatory_menerima" label="Nama Penerima" :value="old('signatory_menerima', $asset?->currentUser?->name ?? '')" />
+                    <x-input name="receiver_employee_id" label="NIK / ID Karyawan" :value="old('receiver_employee_id', $asset?->currentUser?->employee_id ?? '')" />
+                    <x-select name="receiver_entity" label="{{ $formType === 'JUALBELI' ? 'Entitas PT Pembeli *' : 'Entitas Penerima *' }}" required>
+                        <option value="">— pilih entitas —</option>
+                        @foreach($companies as $company)
+                            <option value="{{ $company->name }}" {{ old('receiver_entity') === $company->name ? 'selected' : '' }}>{{ $company->name }}</option>
+                        @endforeach
+                        @php($currentReceiver = old('receiver_entity'))
+                        @if($currentReceiver && ! $companies->contains('name', $currentReceiver))
+                            <option value="{{ $currentReceiver }}" selected>{{ $currentReceiver }} (tidak ada di master data)</option>
+                        @endif
+                    </x-select>
+                    <x-input name="receiver_location" label="Cabang / Lokasi" :value="old('receiver_location', $asset?->location?->name ?? '')" />
+                    <x-input name="receiver_division" label="Divisi / Jabatan" :value="old('receiver_division', $asset?->currentUser?->department ?? '')" />
+                    <x-input type="email" name="receiver_email" label="Email" :value="old('receiver_email', $asset?->currentUser?->email ?? '')" />
+                    <x-input type="tel" name="receiver_phone" label="No. Telepon" :value="old('receiver_phone')" />
                 </div>
-            </div>
+            </x-card>
 
-            <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">C. Informasi Aset</h3>
+            <x-card title="C. Informasi Aset" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Jenis Aset</label>
-                        <input type="text" value="{{ old('asset_type', $asset?->category?->name ?? '') }}" name="asset_type" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Brand &amp; Model</label>
-                        <input type="text" value="{{ old('asset_brand_model', trim(($asset?->brand ?? '') . ' ' . ($asset?->model ?? ''))) }}" name="asset_brand_model" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Serial Number</label>
-                        <input type="text" value="{{ old('asset_serial_number', $asset?->serial_number ?? '') }}" name="asset_serial_number" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Asset Tag / Inventory Code</label>
-                        <input type="text" value="{{ old('asset_tag', $asset?->asset_id ?? '') }}" name="asset_tag" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Processor</label>
-                        <input type="text" value="{{ old('asset_processor', $asset?->processor ?? '') }}" name="asset_processor" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">RAM</label>
-                        <input type="text" value="{{ old('asset_ram', $asset?->ram ?? '') }}" name="asset_ram" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        {{-- One field for the fact that matters on a signed sheet:
-                             capacity/type combined, e.g. "512 GB NVMe". The old
-                             Storage + Storage Type + Capacity triple asked the
-                             same question three times and printed one answer. --}}
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Storage / Kapasitas</label>
-                        <input type="text" value="{{ old('asset_storage', $asset?->storage ?? '') }}" name="asset_storage" placeholder="Contoh: 512 GB NVMe" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Sistem Operasi</label>
-                        <input type="text" value="{{ old('asset_os_version', $asset?->os_version ?? '') }}" name="asset_os_version" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Catatan</label>
-                        <textarea name="notes" rows="3" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ old('notes') }}</textarea>
-                    </div>
+                    <x-input name="asset_type" label="Jenis Aset" :value="old('asset_type', $asset?->category?->name ?? '')" />
+                    <x-input name="asset_brand_model" label="Brand &amp; Model" :value="old('asset_brand_model', trim(($asset?->brand ?? '') . ' ' . ($asset?->model ?? '')))" />
+                    <x-input name="asset_serial_number" label="Serial Number" :value="old('asset_serial_number', $asset?->serial_number ?? '')" />
+                    <x-input name="asset_tag" label="Asset Tag / Inventory Code" :value="old('asset_tag', $asset?->asset_id ?? '')" />
+                    <x-input name="asset_processor" label="Processor" :value="old('asset_processor', $asset?->processor ?? '')" />
+                    <x-input name="asset_ram" label="RAM" :value="old('asset_ram', $asset?->ram ?? '')" />
+                    <x-input name="asset_storage" label="Storage / Kapasitas" :value="old('asset_storage', $asset?->storage ?? '')" placeholder="Contoh: 512 GB NVMe" />
+                    <x-input name="asset_os_version" label="Sistem Operasi" :value="old('asset_os_version', $asset?->os_version ?? '')" />
+                    <x-textarea name="notes" label="Catatan" rows="3" :value="old('notes')" class="md:col-span-2" />
                 </div>
 
                 {{-- Kelengkapan asset, item per item, the way the paper form asks.
@@ -305,7 +199,7 @@
                                 @foreach($completenessItems as $index => $item)
                                     @php($answer = $completenessType === $formType ? old("kelengkapan.{$index}", 'ada') : 'ada')
                                     @php($needsDetail = stripos($item, 'accessor') !== false || str_contains($item, 'Aksesoris'))
-                                    <div class="flex flex-col gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 dark:border-gray-800 dark:bg-gray-900/50 md:flex-row md:items-center md:justify-between">
+                                    <div class="flex flex-col gap-2 rounded-[4px] border border-gray-100 bg-gray-50 px-3 py-2.5 dark:border-gray-800 dark:bg-gray-900/50 md:flex-row md:items-center md:justify-between">
                                         <span class="text-theme-sm text-gray-700 dark:text-gray-300">{{ $item }}</span>
                                         <div class="flex flex-wrap items-center gap-3 text-theme-xs">
                                             @foreach(['ada' => 'Ada', 'tidak' => 'Tidak Ada'] as $value => $label)
@@ -331,41 +225,27 @@
                         </div>
                     @endif
                 @endforeach
-            </div>
+            </x-card>
 
-            <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">D. Waktu Penyerahan</h3>
+            <x-card title="D. Waktu Penyerahan" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <div>
-                        <label id="handover-date-label" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $formCopy['handover_date'] }}</label>
-                        <input type="date" name="handover_date" value="{{ old('handover_date', now()->toDateString()) }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label id="received-date-label" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $formCopy['received_date'] }}</label>
-                        <input type="date" name="received_date" value="{{ old('received_date') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Keperluan</label>
-                        <input type="text" name="purpose" value="{{ old('purpose') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" placeholder="Alat Kerja Karyawan Baru">
-                    </div>
+                    <x-input type="date" name="handover_date" :label="$formCopy['handover_date']" id="handover-date-label" :value="old('handover_date', now()->toDateString())" />
+                    <x-input type="date" name="received_date" :label="$formCopy['received_date']" id="received-date-label" :value="old('received_date')" />
+                    <x-input name="purpose" label="Keperluan" :value="old('purpose')" placeholder="Alat Kerja Karyawan Baru" />
                 </div>
-            </div>
+            </x-card>
 
-            <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">E. Pernyataan</h3>
-                <textarea name="statement" rows="4" data-default-statement="{{ $formCopy['statement'] }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">{{ old('statement', $formCopy['statement']) }}</textarea>
-            </div>
+            <x-card title="E. Pernyataan" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
+                <x-textarea name="statement" label="Pernyataan" rows="4" data-default-statement="{{ $formCopy['statement'] }}" :value="old('statement', $formCopy['statement'])" />
+            </x-card>
 
-            <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-                <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">F. Persetujuan</h3>
+            <x-card title="F. Persetujuan" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama Karyawan (User)</label>
-                        <input type="text" name="user_name" value="{{ old('user_name', $asset?->currentUser?->name ?? '') }}" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" placeholder="Nama karyawan pemegang aset">
+                        <x-input name="user_name" label="Nama Karyawan (User)" :value="old('user_name', $asset?->currentUser?->name ?? '')" placeholder="Nama karyawan pemegang aset" />
                         <p class="mt-1 text-theme-xs text-gray-500">Dipakai otomatis untuk kolom tanda tangan yang tidak Anda pilih di atas.</p>
                     </div>
                     <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Nama di tanda tangan</label>
                         <p class="mt-1 text-theme-xs text-gray-500">Hanya dua kolom: Penyerah dan Penerima. Nama diambil dari kolom A dan B, mengikuti peran Anda — tidak ada kolom Mengetahui.</p>
                     </div>
                 </div>
@@ -383,17 +263,16 @@
                     </div>
                 </div>
 
-            </div>
+            </x-card>
 
             @foreach($types as $checklistType)
                 @php($checklistItems = (array) config('documents.checklists.'.$checklistType, []))
                 @if(!empty($checklistItems))
-                    <div class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800" data-checklist-type="{{ $checklistType }}" @if($checklistType !== $formType) hidden @endif>
-                        <h3 class="mb-4 text-theme-base font-semibold text-gray-800 dark:text-white">Checklist {{ $checklistType }}</h3>
+                    <x-card title="Checklist {{ $checklistType }}" class="rounded-[4px] border border-gray-200 dark:border-gray-800" data-checklist-type="{{ $checklistType }}" :hidden="$checklistType !== $formType">
                         <div class="space-y-3">
                             @foreach($checklistItems as $index => $item)
                                 @php($answer = $checklistType === $formType ? old("checklist.{$index}", 'pass') : 'pass')
-                                <div class="flex flex-col gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-3 dark:border-gray-800 dark:bg-gray-900/50 md:flex-row md:items-center md:justify-between">
+                                <div class="flex flex-col gap-2 rounded-[4px] border border-gray-100 bg-gray-50 px-3 py-3 dark:border-gray-800 dark:bg-gray-900/50 md:flex-row md:items-center md:justify-between">
                                     <span class="text-theme-sm text-gray-700 dark:text-gray-300">{{ $item }}</span>
                                     <div class="flex gap-3 text-theme-xs">
                                         @foreach(['pass' => 'PASS', 'fail' => 'FAIL', 'na' => 'N/A'] as $value => $label)
@@ -406,12 +285,12 @@
                                 </div>
                             @endforeach
                         </div>
-                    </div>
+                    </x-card>
                 @endif
             @endforeach
 
             <div class="flex justify-end gap-3 pt-2">
-                <a href="{{ $asset ? route('assets.show', $asset) : route('documents.index') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</a>
+                <x-button type="button" variant="secondary" :href="$asset ? route('assets.show', $asset) : route('documents.index')">Cancel</x-button>
                 <x-button type="submit" variant="primary">Generate &amp; Preview</x-button>
             </div>
         </form>

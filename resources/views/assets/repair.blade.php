@@ -3,21 +3,22 @@
 @section('title', 'Add Repair')
 
 @section('content')
-<h1 class="text-2xl font-bold mb-6">Add Repair - {{ $asset->asset_id }}</h1>
+<x-page-header :title="'Add Repair - ' . $asset->asset_id" subtitle="Record a new repair entry for this asset.">
 
-<div class="bg-white p-6 rounded-xl shadow mb-6 dark:bg-[#1d2939]">
-    <h2 class="text-lg font-semibold mb-4">Asset Info</h2>
+</x-page-header>
+
+<x-card title="Asset Info" class="mb-6">
     <dl class="grid grid-cols-2 gap-2">
         <dt class="font-medium">Hostname</dt><dd>{{ $asset->hostname }}</dd>
         <dt class="font-medium">Serial</dt><dd>{{ $asset->serial_number }}</dd>
         <dt class="font-medium">Brand/Model</dt><dd>{{ $asset->brand }} {{ $asset->model }}</dd>
         <dt class="font-medium">Current User</dt><dd>{{ $asset->currentUser?->name }}</dd>
         <dt class="font-medium">Location</dt><dd>{{ $asset->location?->name }}</dd>
-        <dt class="font-medium">Status</dt><dd><span class="px-2 py-1 text-xs rounded bg-gray-200 dark:bg-gray-700">{{ $asset->status?->name }}</span></dd>
+        <dt class="font-medium">Status</dt><dd><x-badge variant="gray">{{ $asset->status?->name }}</x-badge></dd>
     </dl>
-</div>
+</x-card>
 
-<form method="POST" action="/assets/{{ $asset->id }}/repair" class="bg-white p-6 rounded-xl shadow space-y-4 dark:bg-[#1d2939]">
+<form method="POST" action="/assets/{{ $asset->id }}/repair" class="space-y-6">
     @csrf
 
     {{-- The layout prints every validation error in one block above the form
@@ -28,7 +29,7 @@
          control itself close that gap - the summary says what is wrong, these
          say where. --}}
     @if($errors->any())
-        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+        <div class="rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-300">
             <p class="font-semibold">Please fix the following before saving:</p>
             <ul class="mt-1 list-inside list-disc space-y-0.5">
                 @foreach($errors->all() as $message)
@@ -38,56 +39,31 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-2 gap-4">
-        <div>
-            <label class="block text-sm font-medium">Repair Date *</label>
-            <input type="date" name="date" required value="{{ old('date', now()->toDateString()) }}" class="w-full border rounded-lg px-3 py-2 @error('date') border-red-400 @enderror dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-            @error('date') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-        </div>
-        <div>
-            <label class="block text-sm font-medium">Status</label>
-            <select name="status" class="w-full border rounded-lg px-3 py-2 @error('status') border-red-400 @enderror dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+    <x-card>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <x-input id="date" type="date" name="date" label="Repair Date *" required :value="old('date', now()->toDateString())" />
+            <x-select id="status" name="status" label="Status">
                 <option value="open" {{ old('status', 'open') === 'open' ? 'selected' : '' }}>Open</option>
                 <option value="in_progress" {{ old('status') === 'in_progress' ? 'selected' : '' }}>In Progress</option>
                 <option value="completed" {{ old('status') === 'completed' ? 'selected' : '' }}>Completed</option>
                 <option value="cancelled" {{ old('status') === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
-            </select>
-            @error('status') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+            </x-select>
         </div>
-    </div>
 
-    <div>
-        <label class="block text-sm font-medium">Problem *</label>
-        <textarea name="problem" required class="w-full border rounded-lg px-3 py-2 @error('problem') border-red-400 @enderror dark:border-gray-700 dark:bg-gray-900 dark:text-white">{{ old('problem') }}</textarea>
-        @error('problem') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-    </div>
+        <x-textarea id="problem" name="problem" label="Problem *" required :value="old('problem')" />
+        <x-textarea id="action" name="action" label="Action Taken" :value="old('action')" />
 
-    <div>
-        <label class="block text-sm font-medium">Action Taken</label>
-        <textarea name="action" class="w-full border rounded-lg px-3 py-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white">{{ old('action') }}</textarea>
-    </div>
-
-    <div class="grid grid-cols-2 gap-4">
-        <div>
-            <label class="block text-sm font-medium">Vendor</label>
-            <input type="text" name="vendor" value="{{ old('vendor') }}" class="w-full border rounded-lg px-3 py-2 @error('vendor') border-red-400 @enderror dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-            @error('vendor') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <x-input id="vendor" name="vendor" label="Vendor" :value="old('vendor')" />
+            <x-input id="cost" type="number" step="0.01" name="cost" label="Cost (Rp)" :value="old('cost')" />
         </div>
-        <div>
-            <label class="block text-sm font-medium">Cost (Rp)</label>
-            <input type="number" name="cost" step="0.01" value="{{ old('cost') }}" class="w-full border rounded-lg px-3 py-2 @error('cost') border-red-400 @enderror dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-            @error('cost') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-        </div>
-    </div>
 
-    <div>
-        <label class="block text-sm font-medium">Notes</label>
-        <textarea name="notes" class="w-full border rounded-lg px-3 py-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white"></textarea>
-    </div>
+        <x-textarea id="notes" name="notes" label="Notes" :value="old('notes')" />
+    </x-card>
 
     <div class="flex flex-wrap items-center gap-2 pt-4">
-        <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition-all duration-200 active:scale-[0.97] hover:bg-brand-600">Add Repair</button>
-        <a href="/assets/{{ $asset->id }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-2 text-theme-sm font-medium text-gray-700 transition-all duration-200 active:scale-[0.97] hover:bg-gray-50 dark:border-gray-600 dark:bg-[#1d2939] dark:text-gray-100 dark:hover:bg-gray-800">Cancel</a>
+        <x-button type="submit" variant="primary">Add Repair</x-button>
+        <x-button type="button" variant="secondary" @click="window.history.back()">Cancel</x-button>
     </div>
 </form>
 @endsection

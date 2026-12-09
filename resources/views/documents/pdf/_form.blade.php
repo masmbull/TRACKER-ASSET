@@ -57,6 +57,20 @@
     ];
 
     [$firstRole, $secondRole, $assetLetter, $timeLetter, $statementLetter] = $roles[$variant] ?? $roles['fat'];
+
+    // Who signs in each column. The left column holds the receiver's data and
+    // the right column the sender's, but "receiver" means different things per
+    // document: on a REPAIR the user hands the device in and IT receives it, so
+    // the FAT wording ("User / Penerima") would have both roles backwards.
+    $signRoles = [
+        'fat' => ['User / Penerima Aset', 'IT / Penyerah Aset'],
+        'bast' => ['Penerima Aset (Karyawan)', 'Penyerah Aset (PIC IT)'],
+        'assignment' => ['Penerima', 'Penyerah'],
+        'repair' => ['User / Pemilik Perangkat', 'IT / Penerima Perangkat'],
+        'disposal' => ['Verifikator / Penerima', 'Pihak Pengaju'],
+        'jualbeli' => ['PT Pembeli (PIC)', 'PT Penjual (PIC)'],
+    ];
+    [$receiverSignRole, $senderSignRole] = $signRoles[$variant] ?? $signRoles['fat'];
 @endphp
 
 @foreach([$firstRole, $secondRole] as [$heading, $nameLabel, $party])
@@ -92,7 +106,7 @@
 {{-- Physical completeness, two items per row to keep the sheet to one page --}}
 @if($kelengkapan)
 <table class="form completeness-grid">
-    <tr><th class="section-head" colspan="4">{{ $variant === 'bast' ? '' : $assetLetter.'. ' }}KELENGKAPAN ASET</th></tr>
+    <tr><th class="section-head" colspan="4">KELENGKAPAN ASET</th></tr>
     @foreach(collect($kelengkapan)->chunk(2) as $chunk)
         <tr>
             @foreach($chunk as $item => $answer)
@@ -119,7 +133,9 @@
     @foreach(collect($document['checklist'])->chunk(2) as $chunk)
         <tr>
             @foreach($chunk as $check)
-                @php($result = $check['result'] ?? 'na')
+                @php
+                    $result = $check['result'] ?? 'na';
+                @endphp
                 <td>{{ $check['item'] }}</td>
                 <td class="check-cell {{ $result === 'fail' ? 'fail' : ($result === 'pass' ? 'pass' : '') }}">
                     {{ ['pass' => 'YA / PASS', 'fail' => 'TIDAK / FAIL', 'na' => 'N/A'][$result] ?? 'N/A' }}
@@ -138,8 +154,13 @@
     <tr><th class="section-head" colspan="2">{{ $timeLetter }}. {{ $variant === 'jualbeli' ? 'WAKTU JUAL BELI' : 'WAKTU SERAH TERIMA' }}</th></tr>
     <tr><td class="label">{{ $copyView['handover_date'] ?? 'Tanggal Penyerahan' }}</td><td>{{ $blank($handover['date_long'] ?? ($handover['date'] ?? null)) }}</td></tr>
     <tr><td class="label">{{ $copyView['received_date'] ?? 'Tanggal Diterima' }}</td><td>{{ $blank($handover['received_long'] ?? ($handover['received_date'] ?? null)) }}</td></tr>
-    @if($variant === 'jualbeli')
-        <tr><td class="label">Nilai Jual</td><td>{{ $blank($document['sale_value'] ?? null) }}</td></tr>
+    {{-- The form asks for a "Keperluan" on every document; without this row the
+         answer was collected, stored in the payload and never printed. --}}
+    @if(filled($handover['purpose'] ?? null))
+        <tr><td class="label">Keperluan</td><td>{{ $handover['purpose'] }}</td></tr>
+    @endif
+    @if($variant === 'jualbeli' && filled($document['sale_value'] ?? null))
+        <tr><td class="label">Nilai Jual</td><td>{{ $document['sale_value'] }}</td></tr>
     @endif
     @if(filled($document['location'] ?? null))
         <tr><td class="label">Lokasi</td><td>{{ $document['location'] }}</td></tr>
@@ -152,33 +173,45 @@
     <tr><td class="statement" colspan="2">{{ $document['statement'] ?? ($copyView['statement'] ?? '-') }}</td></tr>
 </table>
 
-{{-- Signatures --}}
+{{-- Signatures. The two columns follow the same A/B order as the party
+     sections above, so the first name read in the table is the first box
+     signed: BAST and REPAIR open with the receiver, the others with the
+     sender. The names themselves come from the role the operator picked -
+     "Saya yang menyerahkan" fills the sender box, "Saya yang menerima" the
+     receiver box - never from the signed-in administrator by default. --}}
+@php
+    $receiverCell = [
+        'role' => $receiverSignRole,
+        'image' => $document['receiver_signature_image_data'] ?? null,
+        'name' => $sign['menerima'] ?? $receiver['name'] ?? null,
+        'date' => $sign['menerima_date'] ?? null,
+    ];
+    $senderCell = [
+        'role' => $senderSignRole,
+        'image' => $document['signature_image_data'] ?? null,
+        'name' => $sign['menyerahkan'] ?? $sender['name'] ?? null,
+        'date' => $sign['menyerahkan_date'] ?? null,
+    ];
+    $signCells = in_array($variant, ['bast', 'repair'], true)
+        ? [$receiverCell, $senderCell]
+        : [$senderCell, $receiverCell];
+@endphp
 <table class="sign-grid">
     <tr>
         <th colspan="2">TANDA TANGAN DAN PENERIMAAN</th>
     </tr>
     <tr>
-        {{-- Penerima / Menerima --}}
-        <td>
-            <div class="sign-cell-role">{{ $variant === 'jualbeli' ? 'PT Pembeli (PIC)' : ($variant === 'bast' ? 'Penerima Aset (Karyawan)' : 'User / Penerima Aset') }}</div>
-            @if(!empty($document['receiver_signature_image_data']))
-                <img class="sign-cell-image" src="{{ $document['receiver_signature_image_data'] }}" alt="">
-            @else
-                <div class="sign-cell-dashed"></div>
-            @endif
-            <div class="sign-cell-name">{{ $blank($sign['menerima'] ?? $receiver['name'] ?? null) }}</div>
-            <div class="sign-cell-date">{{ $blank($sign['menerima_date'] ?? null) }}</div>
-        </td>
-        {{-- Penyerah / Menyerahkan --}}
-        <td>
-            <div class="sign-cell-role">{{ $variant === 'jualbeli' ? 'PT Penjual (PIC)' : ($variant === 'bast' ? 'Penyerah Aset (PIC IT)' : 'IT / Penyerah Aset') }}</div>
-            @if(!empty($document['signature_image_data']))
-                <img class="sign-cell-image" src="{{ $document['signature_image_data'] }}" alt="">
-            @else
-                <div class="sign-cell-dashed"></div>
-            @endif
-            <div class="sign-cell-name">{{ $blank($sign['menyerahkan'] ?? $sender['name'] ?? null) }}</div>
-            <div class="sign-cell-date">{{ $blank($sign['menyerahkan_date'] ?? null) }}</div>
-        </td>
+        @foreach($signCells as $cell)
+            <td>
+                <div class="sign-cell-role">{{ $cell['role'] }}</div>
+                @if(!empty($cell['image']))
+                    <img class="sign-cell-image" src="{{ $cell['image'] }}" alt="">
+                @else
+                    <div class="sign-cell-dashed"></div>
+                @endif
+                <div class="sign-cell-name">{{ $blank($cell['name']) }}</div>
+                <div class="sign-cell-date">{{ $blank($cell['date']) }}</div>
+            </td>
+        @endforeach
     </tr>
 </table>

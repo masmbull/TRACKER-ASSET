@@ -40,7 +40,7 @@
 <dialog id="{{ $modalId }}" class="document-dialog w-full max-w-5xl"
         data-pdf-src="{{ $previewDataRoute }}"
         data-pdf-auto="{{ $autoOpen ? '1' : '0' }}">
-    <div class="flex h-[92vh] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+    <div class="flex h-[92vh] flex-col overflow-hidden rounded border border-gray-200 bg-white text-left shadow-2xl dark:border-gray-700 dark:bg-gray-900">
         <header class="flex shrink-0 items-start justify-between gap-4 border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
             <div class="min-w-0">
                 <p class="truncate text-theme-sm font-semibold text-gray-900 dark:text-white">{{ $document->title }}</p>
@@ -52,15 +52,15 @@
 
             <div class="flex shrink-0 items-center gap-1.5">
                 <a href="{{ $downloadRoute }}"
-                   class="inline-flex items-center gap-1.5 rounded-lg bg-success-500 px-3 py-2 text-theme-xs font-semibold text-white shadow-theme-xs transition hover:-translate-y-0.5 hover:bg-success-600 hover:shadow-theme-md">
+                   class="inline-flex items-center gap-1.5 rounded bg-success-500 px-3 py-2 text-theme-xs font-semibold text-white shadow-theme-xs transition-colors hover:bg-success-600">
                     <x-icon name="download" class="h-4 w-4" /> Download
                 </a>
                 <button type="button" data-pdf-print
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-theme-xs font-semibold text-gray-700 shadow-theme-xs transition hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                        class="inline-flex items-center gap-1.5 rounded border border-gray-200 bg-white px-3 py-2 text-theme-xs font-semibold text-gray-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
                     <x-icon name="printer" class="h-4 w-4" /> Print
                 </button>
                 <button type="button" data-pdf-close aria-label="Close preview"
-                        class="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/5 dark:hover:text-gray-200">
+                        class="rounded p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/5 dark:hover:text-gray-200">
                     <x-icon name="close" class="h-5 w-5" />
                 </button>
             </div>
@@ -79,12 +79,12 @@
 
         <footer data-pdf-footer class="hidden shrink-0 items-center justify-center gap-3 border-t border-gray-100 px-5 py-2.5 text-theme-xs dark:border-gray-800">
             <button type="button" data-pdf-prev
-                    class="rounded-lg border border-gray-200 px-2.5 py-1 font-medium text-gray-600 transition disabled:opacity-40 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
+                    class="rounded border border-gray-200 px-2.5 py-1 font-semibold text-gray-600 transition-colors disabled:opacity-40 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
                 Sebelumnya
             </button>
             <span class="tabular-nums text-gray-500 dark:text-gray-400" data-pdf-counter></span>
             <button type="button" data-pdf-next
-                    class="rounded-lg border border-gray-200 px-2.5 py-1 font-medium text-gray-600 transition disabled:opacity-40 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
+                    class="rounded border border-gray-200 px-2.5 py-1 font-semibold text-gray-600 transition-colors disabled:opacity-40 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
                 Berikutnya
             </button>
         </footer>

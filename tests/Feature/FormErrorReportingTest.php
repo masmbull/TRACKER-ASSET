@@ -173,7 +173,7 @@ class FormErrorReportingTest extends TestCase
             ->getContent();
 
         $this->assertMatchesRegularExpression(
-            '/name="cost"[^>]*border-red-400/',
+            '/name="cost"[^>]*border-error-400/',
             $html,
             'the cost input should be highlighted when its value is rejected'
         );
@@ -314,7 +314,7 @@ class FormErrorReportingTest extends TestCase
 
         // The serial is what failed, so it is the one marked...
         $this->assertMatchesRegularExpression(
-            '/name="manual_serial"[^>]*border-red-400/',
+            '/name="manual_serial"[^>]*border-error-400/',
             $html,
             'the over-length serial should be highlighted'
         );
