@@ -86,6 +86,25 @@ if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     fi
 fi
 
+# Compile the framework caches once per container start.
+#
+# Without this every request re-reads and re-parses the config, the 500-line
+# route file, the event map and (on a miss) each Blade view. `optimize` writes
+# all of them to bootstrap/cache and storage/framework/views, which is the
+# single biggest per-request win in production. A failure is not fatal: the app
+# still runs uncached, and stopping the web server over it would be worse.
+#
+# Skipped when APP_ENV=local: the local compose stack bind-mounts the source, and
+# a cached config would hide .env edits until the container restarted.
+if [ "${RUN_OPTIMIZE:-true}" = "true" ] && [ "${APP_ENV:-production}" != "local" ]; then
+    if php artisan optimize; then
+        echo "[entrypoint] config, routes, views and events cached"
+    else
+        php artisan optimize:clear || true
+        echo "[entrypoint] optimize failed; continuing without framework caches" >&2
+    fi
+fi
+
 # Hand off to the real process. `exec` so php-fpm (or `php artisan schedule:work`
 # for the scheduler service) becomes PID 1 and receives signals directly.
 exec "$@"
