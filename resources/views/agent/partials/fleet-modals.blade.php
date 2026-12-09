@@ -26,7 +26,7 @@
 
     {{-- Detail --}}
     <x-modal id="device-{{ $device->id }}" title="{{ $device->name }}" maxWidth="full">
-        <div class="space-y-5 text-theme-sm">
+        <div class="space-y-3 text-theme-xs">
             <div class="flex flex-wrap items-center gap-2">
                 @if($state['status'] === 'online')
                     <x-badge variant="success">online</x-badge>
@@ -72,8 +72,8 @@
             @foreach($rows as $section => $fields)
                 @if(collect($fields)->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty())
                     <section>
-                        <h3 class="mb-2 border-b border-gray-100 pb-1 text-theme-xs font-bold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">{{ $section }}</h3>
-                        <dl class="grid grid-cols-1 gap-x-8 gap-y-1.5 sm:grid-cols-2">
+                        <h3 class="mb-1 border-b border-gray-100 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">{{ $section }}</h3>
+                        <dl class="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
                             @foreach($fields as $label => $value)
                                 @if($value !== null && $value !== '')
                                     <div class="flex min-w-0 justify-between gap-4 border-b border-dashed border-gray-100 py-0.5 dark:border-gray-800">
@@ -89,7 +89,7 @@
 
             @if($audit)
                 <section>
-                    <h3 class="mb-2 border-b border-gray-100 pb-1 text-theme-xs font-bold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">Last audit</h3>
+                    <h3 class="mb-1 border-b border-gray-100 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">Last audit</h3>
                     <p class="text-gray-700 dark:text-gray-300">
                         {{ $audit->result ?? '—' }}
                         @if($audit->audit_date)
@@ -101,7 +101,7 @@
 
             @if($printers->isNotEmpty())
                 <section>
-                    <h3 class="mb-2 border-b border-gray-100 pb-1 text-theme-xs font-bold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">Printers</h3>
+                    <h3 class="mb-1 border-b border-gray-100 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">Printers</h3>
                     <ul class="list-inside list-disc text-gray-700 dark:text-gray-300">
                         @foreach($printers as $printer)
                             <li>{{ $printer->name }}@if($printer->is_offline) <span class="text-theme-xs text-warning-600">(offline)</span>@endif</li>
@@ -117,13 +117,13 @@
                         @if($raw['telemetry'] ?? null)
                             <div>
                                 <p class="mb-1 text-theme-xs font-bold uppercase tracking-wide text-gray-400">Telemetry</p>
-                                <pre class="max-h-64 overflow-auto rounded bg-gray-50 p-2 text-[11px] leading-relaxed dark:bg-gray-900">{{ $raw['telemetry'] }}</pre>
+                                <pre class="max-h-40 overflow-auto rounded bg-gray-50 p-2 text-[11px] leading-relaxed dark:bg-gray-900">{{ $raw['telemetry'] }}</pre>
                             </div>
                         @endif
                         @if($raw['fingerprint'] ?? null)
                             <div>
                                 <p class="mb-1 text-theme-xs font-bold uppercase tracking-wide text-gray-400">Fingerprint</p>
-                                <pre class="max-h-64 overflow-auto rounded bg-gray-50 p-2 text-[11px] leading-relaxed dark:bg-gray-900">{{ $raw['fingerprint'] }}</pre>
+                                <pre class="max-h-40 overflow-auto rounded bg-gray-50 p-2 text-[11px] leading-relaxed dark:bg-gray-900">{{ $raw['fingerprint'] }}</pre>
                             </div>
                         @endif
                     </div>
