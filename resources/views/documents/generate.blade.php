@@ -176,7 +176,7 @@
             <x-card title="C. Informasi Aset" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <x-input name="asset_type" label="Jenis Aset" :value="old('asset_type', $asset?->category?->name ?? '')" />
-                    <x-input name="asset_brand_model" label="Brand &amp; Model" :value="old('asset_brand_model', trim(($asset?->brand ?? '') . ' ' . ($asset?->model ?? '')))" />
+                    <x-input name="asset_brand_model" label="Brand & Model" :value="old('asset_brand_model', trim(($asset?->brand ?? '') . ' ' . ($asset?->model ?? '')))" />
                     <x-input name="asset_serial_number" label="Serial Number" :value="old('asset_serial_number', $asset?->serial_number ?? '')" />
                     <x-input name="asset_tag" label="Asset Tag / Inventory Code" :value="old('asset_tag', $asset?->asset_id ?? '')" />
                     <x-input name="asset_processor" label="Processor" :value="old('asset_processor', $asset?->processor ?? '')" />
@@ -247,19 +247,6 @@
                     </div>
                     <div>
                         <p class="mt-1 text-theme-xs text-gray-500">Hanya dua kolom: Penyerah dan Penerima. Nama diambil dari kolom A dan B, mengikuti peran Anda — tidak ada kolom Mengetahui.</p>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 mt-4">
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tanda Tangan User / Penerima (PNG/JPG, max 2MB)</label>
-                        <input type="file" name="signatory_receiver_image" accept="image/png,image/jpeg" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        <p class="mt-1 text-theme-xs text-gray-500">Dicetak di kotak kiri: User / Penerima Aset.</p>
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tanda Tangan IT / Penyerah (PNG/JPG, max 2MB)</label>
-                        <input type="file" name="signatory_image" accept="image/png,image/jpeg" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        <p class="mt-1 text-theme-xs text-gray-500">Dicetak di kotak tengah: IT / Penyerah Aset.</p>
                     </div>
                 </div>
 
@@ -470,7 +457,10 @@
             });
 
             document.querySelector('[name="user_name"]')?.addEventListener('input', () => {
-                if (document.querySelector('[name="operator_role"]')) syncEmployee();
+                // Runs on the blank form too, where there is no role picker: the
+            // employee typed into user_name still fills the opposite signature
+            // box instead of leaving both empty.
+            syncEmployee();
             });
         }
 
