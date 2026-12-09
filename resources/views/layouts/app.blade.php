@@ -154,7 +154,7 @@
                 \Illuminate\Support\Str::is(['assets.*', 'transfers.*', 'ike-bast.*', 'barcode.*'], (string) $route) => 'inventory',
                 \Illuminate\Support\Str::is(['documents.*', 'templates.*'], (string) $route) => 'documents',
                 \Illuminate\Support\Str::is(['reports.*'], (string) $route) => 'reports',
-                \Illuminate\Support\Str::is(['users.*', 'master.*', 'agent.*', 'services.*'], (string) $route) => 'admin',
+                \Illuminate\Support\Str::is(['users.*', 'master.*', 'agent.*', 'services.*', 'trash.*'], (string) $route) => 'admin',
                 default => 'home',
             };
 

@@ -33,7 +33,9 @@ class TrashTest extends TestCase
             ->assertOk()
             ->assertSee($archived->asset_id)
             ->assertDontSee($live->asset_id)
-            ->assertSee('revoked-laptop');
+            ->assertSee('revoked-laptop')
+            // The rail is the Admin one, not Home: trash belongs to the admin module.
+            ->assertSee('Access Control');
     }
 
     public function test_non_admins_cannot_open_the_recycle_bin(): void
