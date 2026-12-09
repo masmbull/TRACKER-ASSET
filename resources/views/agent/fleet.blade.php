@@ -324,6 +324,16 @@
                                                 <x-icon name="trash" class="h-4 w-4" />
                                             </button>
                                         @endif
+
+                                        {{-- Soft delete: the token is revoked but kept, so the device
+                                             and its history stay visible under Revoked Devices. --}}
+                                        <form method="POST" action="{{ route('agent.revoke', $device) }}" data-modal-action class="inline-flex">
+                                            @csrf
+                                            <button type="submit" title="Revoke (soft delete)"
+                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-warning-600 dark:text-gray-400 dark:hover:bg-gray-800">
+                                                <x-icon name="lock" class="h-4 w-4" />
+                                            </button>
+                                        </form>
                                     @endif
                                 </div>
                             </td>
