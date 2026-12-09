@@ -54,10 +54,17 @@ PS;
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
-    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start' -Value 4
-    $actual = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start').Start
-    if ($actual -ne 4) { throw "USBSTOR Start is $actual, expected 4" }
-    Write-Log 'OK: USB mass storage disabled (USBSTOR Start=4). A reboot applies it.'
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR'
+    $before = (Get-ItemProperty -LiteralPath $key -Name 'Start' -ErrorAction SilentlyContinue).Start
+    Write-Log "USBSTOR Start before: $before"
+    Set-RegistryValue -Path $key -Name 'Start' -Value 4
+    # The service key only stops new enumerations; the Removable Storage policy
+    # is what actually denies a drive that is already attached.
+    Set-RegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All' -Value 1
+    $actual = (Get-ItemProperty -LiteralPath $key -Name 'Start').Start
+    $deny = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All').Deny_All
+    if ($actual -ne 4 -or $deny -ne 1) { throw "USBSTOR Start is $actual, Deny_All is $deny - expected 4 and 1" }
+    Write-Log 'OK: USB mass storage disabled (USBSTOR Start=4, RemovableStorage Deny_All=1). Unplug and re-plug the drive, or reboot, to apply.'
     exit 0
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message)
@@ -71,9 +78,10 @@ PS;
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
     Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start' -Value 3
+    Set-RegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All' -Value 0
     $actual = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start').Start
     if ($actual -ne 3) { throw "USBSTOR Start is $actual, expected 3" }
-    Write-Log 'OK: USB mass storage enabled (USBSTOR Start=3). A reboot applies it.'
+    Write-Log 'OK: USB mass storage enabled (USBSTOR Start=3, Deny_All=0). Re-plug the drive or reboot to apply.'
     exit 0
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message)
