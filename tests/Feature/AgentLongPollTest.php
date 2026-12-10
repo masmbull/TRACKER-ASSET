@@ -297,15 +297,15 @@ class AgentLongPollTest extends TestCase
         $response->assertRedirect(route('agent.fleet'));
         $this->assertStringContainsString('1 already on the release', (string) session('success'));
 
-        // Only the behind device gets a command; the current one is skipped.
+        // Only the behind device gets a command. A 1.7.44 device takes the
+        // SYSTEM bootstrap script (the built-in updater is broken on that
+        // build); the current one is skipped entirely.
         $this->assertDatabaseHas('agent_commands', [
-            'command' => 'update',
             'status' => 'pending',
             'agent_token_id' => AgentApiToken::where('name', 'behind-laptop')->value('id'),
         ]);
 
         $this->assertDatabaseMissing('agent_commands', [
-            'command' => 'update',
             'agent_token_id' => $this->agent->id,
         ]);
     }
