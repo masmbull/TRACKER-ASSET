@@ -572,9 +572,19 @@ $ErrorActionPreference = 'Stop'
 $serverUrl = '__TRACKER_SERVER_URL__'
 $target = Join-Path $env:LOCALAPPDATA 'TRACKER\TrackerAgent.exe'
 $installDir = Split-Path -Parent $target
-$temp = Join-Path $env:TEMP 'tracker-agent-bootstrap.exe'
-$helperPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-helper.ps1'
-$statusPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-status.txt'
+# SYSTEM's %TEMP% is C:\Windows\Temp: unreadable by an operator and different
+# from the tray's. A failed swap used to vanish without a trace there. ProgramData
+# is writable by SYSTEM and readable afterwards, so put every artifact here.
+$work = Join-Path $env:ProgramData 'MITO\bootstrap'
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+$log = Join-Path $work 'bootstrap.log'
+# PID in the name: a helper still holding the previous download must not block
+# the next attempt (that was the exit-code-1 failure on the second click).
+$temp = Join-Path $work ('TrackerAgent-{0}.exe' -f $PID)
+$helperPath = Join-Path $work ('swap-helper-{0}.ps1' -f $PID)
+$statusPath = Join-Path $work ('status-{0}.txt' -f $PID)
+function Log { param([string]$Message) Add-Content -LiteralPath $log -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) }
+Log ("=== bootstrap started, PID {0}, as {1} ===" -f $PID, [Security.Principal.WindowsIdentity]::GetCurrent().Name)
 
 try {
     if (-not (Test-Path -LiteralPath $installDir)) {
@@ -593,6 +603,7 @@ try {
     $web = New-Object System.Net.WebClient
     $web.DownloadFile($serverUrl, $temp)
     $web.Dispose()
+    Log ("downloaded {0} bytes" -f (Get-Item -LiteralPath $temp).Length)
 
     $stream = [IO.File]::OpenRead($temp)
     $magic = New-Object byte[] 2
@@ -623,9 +634,11 @@ try {
     }
 
     $helper = @'
-param([string]$Target, [string]$New, [string]$Status, [string]$InstallDir)
+param([string]$Target, [string]$New, [string]$Status, [string]$InstallDir, [string]$LogPath)
+function Log { param([string]$Message) Add-Content -LiteralPath $LogPath -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) }
 # Give the agent time to acknowledge this script before we stop its process.
 Start-Sleep -Seconds 6
+Log 'helper started'
 $result = 'failed'
 try {
     # Older builds put a DENY on Delete with inheritance: SYSTEM's token still
@@ -637,6 +650,7 @@ try {
         if ($rule.AccessControlType -eq 'Deny') { $dacl.RemoveAccessRule($rule) | Out-Null }
     }
     $dir.SetAccessControl($dacl)
+    Log 'folder deny cleared'
     foreach ($file in Get-ChildItem -LiteralPath $InstallDir -File -ErrorAction SilentlyContinue) {
         $acl = $file.GetAccessControl()
         $denies = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
@@ -661,6 +675,7 @@ try {
             $_.ExecutablePath -like (Join-Path $InstallDir '_new_TrackerAgent_*.exe')
         )
     } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Log 'agent and orphan staging processes stopped'
     Start-Sleep -Seconds 2
 
     # Leftovers from failed swaps would be adopted as "new builds" again by the
@@ -675,18 +690,25 @@ try {
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 
     Copy-Item -LiteralPath $New -Destination $Target -Force
+    Log ('copied new exe: ' + (Get-Item -LiteralPath $Target).VersionInfo.ProductVersion)
     $result = 'swapped'
 
     & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
     & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
-    if (-not (Test-Path -LiteralPath $Target)) { Start-Process -FilePath $Target }
+    # A machine whose task was removed still needs its daemon back. The trailer
+    # on the downloaded exe carries the server URL; the token comes from config.
+    Start-Process -FilePath $Target -ArgumentList @('--daemon','--quiet') -WindowStyle Hidden
+    Log 'guard enabled and daemon restarted'
 } catch {
     $result = 'error: ' + $_.Exception.Message
+    Log ('ERROR: ' + $result)
     # Never leave a machine without an agent, even if the copy failed.
     & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
     & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
+    try { Start-Process -FilePath $Target -ArgumentList @('--daemon','--quiet') -WindowStyle Hidden } catch { }
 }
 Set-Content -LiteralPath $Status -Value $result
+Log ('helper finished: ' + $result)
 '@
     Set-Content -LiteralPath $helperPath -Value $helper -Encoding UTF8
     $helperArgs = @(
@@ -695,14 +717,17 @@ Set-Content -LiteralPath $Status -Value $result
         '-Target', ('"' + $target + '"'),
         '-New', ('"' + $temp + '"'),
         '-Status', ('"' + $statusPath + '"'),
-        '-InstallDir', ('"' + $installDir + '"')
+        '-InstallDir', ('"' + $installDir + '"'),
+        '-LogPath', ('"' + $log + '"')
     )
     Start-Process -FilePath powershell -ArgumentList $helperArgs -WindowStyle Hidden
+    Log 'helper launched; script exiting 0'
 
     $label = if ($installed) { $installed } else { 'the installed build' }
     Write-Output ('Bootstrap started. Build ' + $downloaded + ' will replace ' + $label + ' shortly.')
     exit 0
 } catch {
+    Log ('FAIL: ' + $_.Exception.Message)
     Write-Output ('FAIL: ' + $_.Exception.Message)
     exit 1
 }

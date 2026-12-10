@@ -222,6 +222,10 @@ class AgentReleaseTrackingTest extends TestCase
         $this->assertStringContainsString('GetAccessRules', $body);
         $this->assertStringContainsString('_new_TrackerAgent_*.exe', $body);
         $this->assertStringContainsString('MitoAuditTrackerGuard', $body);
+        // Artifacts go to a readable location; the old SYSTEM %TEMP% made a
+        // failed swap impossible to trace.
+        $this->assertStringContainsString("MITO\bootstrap'", $body);
+        $this->assertStringContainsString("'bootstrap.log'", $body);
         $this->assertSame(
             hash('sha256', $body),
             $command->payload['sha256']
