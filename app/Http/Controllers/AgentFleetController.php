@@ -1138,7 +1138,7 @@ class AgentFleetController extends Controller
             ? " {$current} already on the release will be left alone."
             : '';
 
-        return $this->actionResponse($request, "Update queued for every agent that is behind{$note} — each re-pulls the binary and restarts in the background.", commandIds: $commandIds);
+        return $this->actionResponse($request, "Update queued for every agent that is behind{$note} — each replaces its agent in the background. The version shown here changes when the device reports back; 'queued' is not 'installed'.", commandIds: $commandIds);
     }
 
     /**
@@ -1181,7 +1181,7 @@ class AgentFleetController extends Controller
             return $this->actionResponse($request, 'No selected device needed an update.'.$note, commandIds: []);
         }
 
-        return $this->actionResponse($request, count($commandIds)." update queued for the selected device(s){$note} — each re-pulls the binary and restarts in the background.", commandIds: $commandIds);
+        return $this->actionResponse($request, count($commandIds)." update queued for the selected device(s){$note} — each replaces its agent in the background; the fleet version changes when the device reports back ('queued' is not 'installed').", commandIds: $commandIds);
     }
 
     /**
@@ -1220,7 +1220,7 @@ class AgentFleetController extends Controller
 
         $command = $this->queueUpdate($token);
 
-        return $this->actionResponse($request, "Update queued for {$token->name} — it re-pulls the latest binary and restarts.", commandId: $command->id);
+        return $this->actionResponse($request, "Update queued for {$token->name} — it installs the latest build in the background; the fleet version changes when the device reports back ('queued' is not 'installed').", commandId: $command->id);
     }
 
     /**
@@ -1617,26 +1617,45 @@ class AgentFleetController extends Controller
     }
 
     /**
-     * Agents up to 1.7.38 cannot self-update: their updater waits for the swap
-     * helper while still holding the exe open, so it always acks a failure.
-     * Those devices get a script command that downloads the current build and
-     * lets a detached helper replace the exe after the command is acknowledged.
+     * Agents before 1.7.47 cannot complete an OTA update on their own: 1.7.44
+     * resumes a partial download with a Range the new binary cannot satisfy
+     * (HTTP 416), and 1.7.45/1.7.46 still cannot replace the exe because the
+     * install folder denies Delete to Builtin\Users. Those devices get a script
+     * command that downloads the current build without a Range request and lets
+     * a detached SYSTEM helper do the swap after the command is acknowledged.
+     *
+     * The threshold follows the binary actually shipped in this image, not only
+     * the release registry: the registry has lagged the deployed build before,
+     * and a lagging row must not send a 1.7.44 laptop through the broken updater.
      */
     private function queueUpdate(AgentApiToken $token): AgentCommand
     {
         $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
-        $current = AgentRelease::current();
+        $shipped = $this->shippedAgentVersion() ?? AgentRelease::normalize(
+            (string) (AgentRelease::current()?->version ?? '')
+        );
 
-        // Only bootstrap when the server actually has the fixed build to offer.
-        // On older test/staging releases the normal update path still applies.
-        if ($current
-            && version_compare(AgentRelease::normalize($current->version), '1.7.40', '>=')
+        if ($shipped !== '0'
+            && version_compare($shipped, '1.7.47', '>=')
             && $version !== '0'
-            && version_compare($version, '1.7.40', '<')) {
+            && version_compare($version, '1.7.47', '<')) {
             return $this->enqueue($token->id, 'script', $this->bootstrapPayload());
         }
 
         return $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
+    }
+
+    /** The version of the agent binary carried by this deployment. */
+    private function shippedAgentVersion(): ?string
+    {
+        $csproj = base_path('agent/TrackerAgent/TrackerAgent.csproj');
+
+        if (! is_file($csproj) ||
+            ! preg_match('/<Version>([^<]+)<\/Version>/', (string) file_get_contents($csproj), $match)) {
+            return null;
+        }
+
+        return AgentRelease::normalize(trim($match[1]));
     }
 
     private function bootstrapPayload(): array
@@ -1649,7 +1668,9 @@ class AgentFleetController extends Controller
             'script_type' => 'powershell',
             'script_body' => $body,
             'working_directory' => 'C:\\Temp\\Scripts',
-            'run_as' => 'current-user',
+            // The swap stops the SYSTEM daemon and clears a deny ACL. A script
+            // left at current-user was claimed by the tray and failed on both.
+            'run_as' => 'system',
             'timeout_seconds' => 900,
             'sha256' => hash('sha256', $body),
             'trigger' => 'once',
