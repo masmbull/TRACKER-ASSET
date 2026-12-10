@@ -142,7 +142,7 @@ public static class InstallerService
     /// <summary>Remove stale artifacts left by a previous partial update.</summary>
     public static void CleanLeftovers(string installDir)
     {
-        foreach (var pattern in new[] { "*.old", "_new_TrackerAgent_*.exe", "_check_TrackerAgent_*.exe", "_update_runner.bat" })
+        foreach (var pattern in new[] { "*.old", "_new_TrackerAgent_*.exe", "_check_TrackerAgent_*.exe", "_update_runner.bat", "_update_status_*.txt" })
         {
             try
             {
