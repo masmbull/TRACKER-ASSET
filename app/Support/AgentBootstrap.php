@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\AgentRelease;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * The out-of-band agent replacement path, shared by the fleet controller and
+ * the agent's ack endpoint.
+ *
+ * A device whose built-in updater fails must not need somebody to walk over to
+ * it: the ack handler re-queues exactly this payload so the next poll performs
+ * the proven SYSTEM swap instead.
+ */
+class AgentBootstrap
+{
+    /** The oldest build whose own updater can be trusted for future versions. */
+    public const MIN_SELF_UPDATE_VERSION = '1.7.47';
+
+    /** Payload for the bootstrap script command. */
+    public static function payload(?string $createdBy = null): array
+    {
+        $url = URL::route('agent.download.latest');
+        $body = str_replace('__TRACKER_SERVER_URL__', $url, ScriptPresets::AGENT_BOOTSTRAP);
+
+        return [
+            'script_name' => 'tracker-agent-bootstrap.ps1',
+            'script_type' => 'powershell',
+            'script_body' => $body,
+            'working_directory' => 'C:\\Temp\\Scripts',
+            // The swap stops the SYSTEM daemon and clears a deny ACL. A script
+            // left at current-user was claimed by the tray and failed on both.
+            'run_as' => 'system',
+            'timeout_seconds' => 900,
+            'sha256' => hash('sha256', $body),
+            'trigger' => 'once',
+            'notes' => 'agent-bootstrap',
+            'created_by' => $createdBy ?? 'system',
+        ];
+    }
+
+    /** The version of the agent binary carried by this deployment. */
+    public static function shippedVersion(): ?string
+    {
+        $csproj = base_path('agent/TrackerAgent/TrackerAgent.csproj');
+
+        if (! is_file($csproj) ||
+            ! preg_match('/<Version>([^<]+)<\/Version>/', (string) file_get_contents($csproj), $match)) {
+            return null;
+        }
+
+        return AgentRelease::normalize(trim($match[1]));
+    }
+}

@@ -13,7 +13,7 @@ use App\Models\AgentTelemetry;
 use App\Models\AssetAudit;
 use App\Services\ScriptPayload;
 use App\Services\WakeOnLanService;
-use App\Support\ScriptPresets;
+use App\Support\AgentBootstrap;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -1605,10 +1605,10 @@ class AgentFleetController extends Controller
         );
 
         if ($shipped !== '0'
-            && version_compare($shipped, '1.7.47', '>=')
+            && version_compare($shipped, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '>=')
             && $version !== '0'
-            && version_compare($version, '1.7.47', '<')) {
-            return $this->enqueue($token->id, 'script', $this->bootstrapPayload());
+            && version_compare($version, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '<')) {
+            return $this->enqueue($token->id, 'script', AgentBootstrap::payload(auth()->user()?->name));
         }
 
         return $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
@@ -1617,35 +1617,7 @@ class AgentFleetController extends Controller
     /** The version of the agent binary carried by this deployment. */
     private function shippedAgentVersion(): ?string
     {
-        $csproj = base_path('agent/TrackerAgent/TrackerAgent.csproj');
-
-        if (! is_file($csproj) ||
-            ! preg_match('/<Version>([^<]+)<\/Version>/', (string) file_get_contents($csproj), $match)) {
-            return null;
-        }
-
-        return AgentRelease::normalize(trim($match[1]));
-    }
-
-    private function bootstrapPayload(): array
-    {
-        $url = URL::route('agent.download.latest');
-        $body = str_replace('__TRACKER_SERVER_URL__', $url, ScriptPresets::AGENT_BOOTSTRAP);
-
-        return [
-            'script_name' => 'tracker-agent-bootstrap.ps1',
-            'script_type' => 'powershell',
-            'script_body' => $body,
-            'working_directory' => 'C:\\Temp\\Scripts',
-            // The swap stops the SYSTEM daemon and clears a deny ACL. A script
-            // left at current-user was claimed by the tray and failed on both.
-            'run_as' => 'system',
-            'timeout_seconds' => 900,
-            'sha256' => hash('sha256', $body),
-            'trigger' => 'once',
-            'notes' => 'agent-bootstrap',
-            'created_by' => auth()->user()?->name ?? 'system',
-        ];
+        return AgentBootstrap::shippedVersion();
     }
 
     private function enqueue(?int $tokenId, string $command, array $payload = []): AgentCommand
