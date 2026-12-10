@@ -50,7 +50,7 @@ PS;
      * Disable USB mass storage by setting USBSTOR Start=4 at boot.
      * Silent, SYSTEM/admin only, idempotent.
      */
-    public const DISABLE_USB = self::SILENT_HEADER.<<<'PS'
+    public const DISABLE_USB = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
@@ -73,7 +73,7 @@ try {
 PS;
 
     /** Re-enable USB mass storage (3 = manual / on demand). Inverse of DISABLE_USB. */
-    public const ENABLE_USB = self::SILENT_HEADER.<<<'PS'
+    public const ENABLE_USB = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
@@ -340,7 +340,7 @@ try {
 PS;
 
     /** Disable Windows Update services - silent, reversible, logged. */
-    public const DISABLE_WINDOWS_UPDATE = self::SILENT_HEADER.<<<'PS'
+    public const DISABLE_WINDOWS_UPDATE = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
@@ -358,7 +358,7 @@ try {
 PS;
 
     /** Restore Windows Update services to their defaults. */
-    public const RESTORE_WINDOWS_UPDATE = self::SILENT_HEADER.<<<'PS'
+    public const RESTORE_WINDOWS_UPDATE = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
@@ -532,7 +532,7 @@ try {
 PS;
 
     /** Allow incoming Remote Desktop. Only Windows Pro/Enterprise can host it. */
-    public const ENABLE_RDP = self::SILENT_HEADER.<<<'PS'
+    public const ENABLE_RDP = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 $edition = (Get-CimInstance Win32_OperatingSystem).Caption
@@ -553,7 +553,7 @@ try {
 PS;
 
     /** Turn incoming Remote Desktop off again. */
-    public const DISABLE_RDP = self::SILENT_HEADER.<<<'PS'
+    public const DISABLE_RDP = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
