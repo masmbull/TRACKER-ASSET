@@ -19,8 +19,11 @@
         @foreach($tabs as $key => $label)
             <a href="{{ route('master.index', $key) }}"
                @click.prevent="go('{{ $key }}')"
+               {{-- Only Alpine owns is-active. A server-side is-active here is
+                    merged into, not replaced by, the :class binding, so the
+                    first tab stayed underlined forever. --}}
                :class="current === '{{ $key }}' ? 'ec-page-tab is-active' : 'ec-page-tab'"
-               class="ec-page-tab {{ $type === $key ? 'is-active' : '' }}">
+               class="ec-page-tab">
                 {{ $label }}
             </a>
         @endforeach
