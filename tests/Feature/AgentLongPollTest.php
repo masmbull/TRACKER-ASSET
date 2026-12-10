@@ -279,15 +279,15 @@ class AgentLongPollTest extends TestCase
      */
     public function test_update_all_reports_how_many_devices_were_left_alone(): void
     {
-        AgentRelease::create(['version' => '3.0.0', 'is_current' => true, 'released_at' => now()]);
-        $this->agent->update(['agent_version' => '3.0.0']);
+        AgentRelease::create(['version' => '1.7.47', 'is_current' => true, 'released_at' => now()]);
+        $this->agent->update(['agent_version' => '1.7.47']);
 
         AgentApiToken::create([
             'name' => 'behind-laptop',
             'device_id' => 'MITO-0011',
             'token_hash' => hash('sha256', 'tat_'.Str::random(48)),
             'is_active' => true,
-            'agent_version' => '2.9.0',
+            'agent_version' => '1.7.44',
         ]);
 
         $admin = User::factory()->create(['role' => 'admin']);

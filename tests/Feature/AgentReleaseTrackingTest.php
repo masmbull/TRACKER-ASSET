@@ -285,6 +285,9 @@ class AgentReleaseTrackingTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $target = $this->makeToken('MITO-0001', '1.7.47');
+        // A separate device behind the shipped build: Update All should still
+        // queue for it even though the other token is already current.
+        $this->makeToken('MITO-0002', '1.7.44');
 
         $one = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $target));
