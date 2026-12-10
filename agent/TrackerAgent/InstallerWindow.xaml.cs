@@ -999,6 +999,17 @@ public partial class InstallerWindow : Window
         {
             return;
         }
+
+        // Declining the UAC prompt used to leave a working tray agent that
+        // silently could not run machine-level scripts - every such action then
+        // popped its own UAC on the user machine. Say it out loud instead.
+        System.Windows.MessageBox.Show(
+            "The agent is running as the logged-in user, not as a Windows service.\n\n"
+            + "Actions that need SYSTEM rights (USB policy, services, registry) will ask for UAC on the machine every time.\n\n"
+            + "Re-run the installer and approve the UAC prompt to install the service.",
+            "TrackerAgent",
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Warning);
     }
 
     /// <summary>
