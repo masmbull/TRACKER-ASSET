@@ -230,6 +230,9 @@ class AgentReleaseTrackingTest extends TestCase
         // is exactly what kept the exe locked and made the copy fail.
         $this->assertStringContainsString("\$_.Name -like 'TrackerAgent*'", $body);
         $this->assertStringContainsString('Copy failed after 10 attempts', $body);
+        // The repair must also restore the SYSTEM task and guard, otherwise the
+        // machine loses its agent on the next reboot.
+        $this->assertStringContainsString("'--install-service'", $body);
         $this->assertSame(
             hash('sha256', $body),
             $command->payload['sha256']

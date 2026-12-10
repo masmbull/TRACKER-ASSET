@@ -710,10 +710,22 @@ try {
     Log ('copied new exe: ' + (Get-Item -LiteralPath $Target).VersionInfo.ProductVersion)
     $result = 'swapped'
 
+    # Re-register the SYSTEM task and guard from the credentials already on
+    # disk. Several machines had both tasks deleted while the daemon kept
+    # running; a plain exe swap left them with no agent after the next reboot.
+    $cfgPath = Join-Path $InstallDir 'config.json'
+    if (Test-Path -LiteralPath $cfgPath) {
+        $cfg = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        if ($cfg.server_url -and $cfg.token) {
+            Start-Process -FilePath $Target -ArgumentList @(
+                '--install-service', '--quiet', '--url', $cfg.server_url, '--token', $cfg.token
+            ) -WindowStyle Hidden
+            Start-Sleep -Seconds 3
+            Log 'SYSTEM task and guard re-registered from config.json'
+        }
+    }
     & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
     & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
-    # A machine whose task was removed still needs its daemon back. The trailer
-    # on the downloaded exe carries the server URL; the token comes from config.
     Start-Process -FilePath $Target -ArgumentList @('--daemon','--quiet') -WindowStyle Hidden
     Log 'guard enabled and daemon restarted'
 } catch {

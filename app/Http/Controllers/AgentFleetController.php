@@ -1122,9 +1122,21 @@ class AgentFleetController extends Controller
         // progress figure belonging to some other machine. Per-device rows are
         // what the batch watcher can track honestly, one bar over N rows.
         $commandIds = [];
+        $shipped = $this->shippedAgentVersion() ?? AgentRelease::normalize(
+            (string) (AgentRelease::current()?->version ?? '')
+        );
 
         foreach ($tokens as $token) {
-            if ($token->isOutdated() === false) {
+            // Compare against the binary this deployment actually serves, not
+            // just the release row: a lagging registry used to mark a 1.7.44
+            // laptop "current" and skip it from Update All entirely, which is
+            // why the operator had to click each device by hand.
+            if ($shipped !== '0') {
+                $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+                if ($version !== '0' && version_compare($version, $shipped, '>=')) {
+                    continue;
+                }
+            } elseif ($token->isOutdated() === false) {
                 continue;
             }
 
