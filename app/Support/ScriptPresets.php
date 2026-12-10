@@ -571,17 +571,25 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $serverUrl = '__TRACKER_SERVER_URL__'
 $target = Join-Path $env:LOCALAPPDATA 'TRACKER\TrackerAgent.exe'
+$installDir = Split-Path -Parent $target
 $temp = Join-Path $env:TEMP 'tracker-agent-bootstrap.exe'
 $helperPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-helper.ps1'
 $statusPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-status.txt'
 
 try {
-    if (-not (Test-Path -LiteralPath (Split-Path -Parent $target))) {
-        throw "No installed agent folder at $target"
+    if (-not (Test-Path -LiteralPath $installDir)) {
+        throw "No installed agent folder at $installDir"
     }
 
-    if (Test-Path -LiteralPath $statusPath) { Remove-Item -LiteralPath $statusPath -Force }
+    foreach ($path in @($statusPath, $temp, $helperPath)) {
+        if (Test-Path -LiteralPath $path) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        }
+    }
 
+    # WebClient does not send a Range header. The broken updater on 1.7.44-1.7.46
+    # resumes a partial file past the end of the new binary and gets a 416, so it
+    # never reaches the swap at all. This path bypasses that code entirely.
     $web = New-Object System.Net.WebClient
     $web.DownloadFile($serverUrl, $temp)
     $web.Dispose()
@@ -596,38 +604,103 @@ try {
 
     $downloaded = (Get-Item -LiteralPath $temp).VersionInfo.ProductVersion
     $numeric = ($downloaded -split '\+')[0]
-    if ([version]$numeric -lt [version]'1.7.40') {
-        throw "Server served build $downloaded, expected at least 1.7.40."
+    $downloadedVersion = $null
+    if (-not [version]::TryParse($numeric, [ref]$downloadedVersion)) {
+        throw "Downloaded file has no readable version ($downloaded)."
+    }
+    if ($downloadedVersion -lt [version]'1.7.47') {
+        throw "Server served build $downloaded, expected at least 1.7.47."
+    }
+
+    $installed = $null
+    $installedVersion = $null
+    if (Test-Path -LiteralPath $target) {
+        $installed = ((Get-Item -LiteralPath $target).VersionInfo.ProductVersion -split '\+')[0]
+        [void][version]::TryParse($installed, [ref]$installedVersion)
+    }
+    if ($installedVersion -and $downloadedVersion -le $installedVersion) {
+        throw "Server build $downloaded is not newer than installed $installed."
     }
 
     $helper = @'
-param([string]$Target, [string]$New, [string]$Status)
-Start-Sleep -Seconds 4
+param([string]$Target, [string]$New, [string]$Status, [string]$InstallDir)
+# Give the agent time to acknowledge this script before we stop its process.
+Start-Sleep -Seconds 6
+$result = 'failed'
 try {
-    Stop-Process -Name TrackerAgent -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Copy-Item -LiteralPath $New -Destination $Target -Force
-    if (Test-Path -LiteralPath $Target) {
-        Start-Process -FilePath $Target
-        Set-Content -LiteralPath $Status -Value 'swapped'
-    } else {
-        Set-Content -LiteralPath $Status -Value 'failed'
+    # Older builds put a DENY on Delete with inheritance: SYSTEM's token still
+    # contains Builtin\Users, so that deny beats its granted Full control and
+    # the swap could never replace the exe. Drop it before anything else.
+    $dir = New-Object IO.DirectoryInfo($InstallDir)
+    $dacl = $dir.GetAccessControl()
+    foreach ($rule in $dacl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq 'Deny') { $dacl.RemoveAccessRule($rule) | Out-Null }
     }
+    $dir.SetAccessControl($dacl)
+    foreach ($file in Get-ChildItem -LiteralPath $InstallDir -File -ErrorAction SilentlyContinue) {
+        $acl = $file.GetAccessControl()
+        $denies = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
+            $_.AccessControlType -eq 'Deny' -and ($_.FileSystemRights -band [IO.FileSystemRights]::Delete)
+        })
+        if ($denies.Count -gt 0) {
+            $acl.SetAccessRuleProtection($true, $true)
+            foreach ($rule in $denies) { $acl.RemoveAccessRule($rule) | Out-Null }
+            $file.SetAccessControl($acl)
+        }
+    }
+
+    # Stop the guard and the daemon so neither can re-lock the exe mid-swap.
+    & schtasks /Change /TN 'MitoAuditTrackerGuard' /DISABLE 2>$null | Out-Null
+    & schtasks /End /TN 'MitoAuditTrackerService' 2>$null | Out-Null
+
+    # The old guard launched _new_TrackerAgent_*.exe as orphan SYSTEM agents.
+    # They hold the staging files open, so stop them before deleting them.
+    Get-CimInstance Win32_Process | Where-Object {
+        $_.ExecutablePath -and (
+            $_.ExecutablePath -eq $Target -or
+            $_.ExecutablePath -like (Join-Path $InstallDir '_new_TrackerAgent_*.exe')
+        )
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+
+    # Leftovers from failed swaps would be adopted as "new builds" again by the
+    # old guard, so they must go before the new agent comes back.
+    Get-ChildItem -LiteralPath $InstallDir -File -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -like '_new_TrackerAgent_*.exe' -or
+            $_.Name -like '_update_status_*.txt' -or
+            $_.Name -like '_check_TrackerAgent_*.exe' -or
+            $_.Name -eq '_update_runner.bat'
+        } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+
+    Copy-Item -LiteralPath $New -Destination $Target -Force
+    $result = 'swapped'
+
+    & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
+    & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
+    if (-not (Test-Path -LiteralPath $Target)) { Start-Process -FilePath $Target }
 } catch {
-    Set-Content -LiteralPath $Status -Value ('error: ' + $_.Exception.Message)
+    $result = 'error: ' + $_.Exception.Message
+    # Never leave a machine without an agent, even if the copy failed.
+    & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
+    & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
 }
+Set-Content -LiteralPath $Status -Value $result
 '@
     Set-Content -LiteralPath $helperPath -Value $helper -Encoding UTF8
-    $args = @(
+    $helperArgs = @(
         '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass',
         '-File', ('"' + $helperPath + '"'),
         '-Target', ('"' + $target + '"'),
         '-New', ('"' + $temp + '"'),
-        '-Status', ('"' + $statusPath + '"')
+        '-Status', ('"' + $statusPath + '"'),
+        '-InstallDir', ('"' + $installDir + '"')
     )
-    Start-Process -FilePath powershell -ArgumentList $args -WindowStyle Hidden
+    Start-Process -FilePath powershell -ArgumentList $helperArgs -WindowStyle Hidden
 
-    Write-Output ('Bootstrap started. Build ' + $downloaded + ' will replace the installed exe shortly.')
+    $label = if ($installed) { $installed } else { 'the installed build' }
+    Write-Output ('Bootstrap started. Build ' + $downloaded + ' will replace ' + $label + ' shortly.')
     exit 0
 } catch {
     Write-Output ('FAIL: ' + $_.Exception.Message)

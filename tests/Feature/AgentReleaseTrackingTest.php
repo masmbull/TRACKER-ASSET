@@ -173,8 +173,8 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_updating_one_device_targets_only_that_device(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.0.0');
-        $other = $this->makeToken('MITO-0002', '1.1.0');
+        $target = $this->makeToken('MITO-0001', '1.7.47');
+        $other = $this->makeToken('MITO-0002', '1.7.47');
 
         $this->actingAs($admin)
             ->from(route('agent.fleet'))
@@ -193,34 +193,62 @@ class AgentReleaseTrackingTest extends TestCase
         ]);
     }
 
-    /** The payload must point at the real download route, not a retired script. */
+    /**
+     * The built-in updater of 1.7.44 resumes a partial download with a Range
+     * the new binary cannot satisfy (416); 1.7.45/1.7.46 still cannot swap the
+     * exe because the folder denies Delete. Every build before 1.7.47 must take
+     * the SYSTEM bootstrap path instead of that broken updater.
+     */
     public function test_an_old_agent_gets_a_bootstrap_script_instead_of_the_builtin_update(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        AgentRelease::ship('1.7.40');
-        $old = $this->makeToken('MITO-0001', '1.7.38');
+        AgentRelease::ship('1.7.47');
+        $old = $this->makeToken('MITO-0001', '1.7.44');
 
         $this->actingAs($admin)->postJson(route('agent.updateOne', $old))->assertOk();
 
         $command = AgentCommand::where('agent_token_id', $old->id)->firstOrFail();
         $this->assertSame('script', $command->command);
         $this->assertSame('agent-bootstrap', $command->payload['notes']);
-        $this->assertSame('current-user', $command->payload['run_as']);
+        $this->assertSame('system', $command->payload['run_as']);
         $this->assertSame(900, $command->payload['timeout_seconds']);
         $this->assertStringContainsString(
             URL::route('agent.download.latest'),
             $command->payload['script_body']
         );
+        // The helper has to clear the inherited deny and stop the orphan staging
+        // processes before it can replace the exe.
+        $body = $command->payload['script_body'];
+        $this->assertStringContainsString('GetAccessRules', $body);
+        $this->assertStringContainsString('_new_TrackerAgent_*.exe', $body);
+        $this->assertStringContainsString('MitoAuditTrackerGuard', $body);
         $this->assertSame(
-            hash('sha256', $command->payload['script_body']),
+            hash('sha256', $body),
             $command->payload['sha256']
+        );
+    }
+
+    /** 1.7.47 itself has the fixed updater and takes the normal fast path. */
+    public function test_a_current_agent_uses_the_builtin_update(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        AgentRelease::ship('1.7.47');
+        $current = $this->makeToken('MITO-0002', '1.7.47');
+
+        $this->actingAs($admin)->postJson(route('agent.updateOne', $current))->assertOk();
+
+        $command = AgentCommand::where('agent_token_id', $current->id)->firstOrFail();
+        $this->assertSame('update', $command->command);
+        $this->assertSame(
+            URL::route('agent.download.latest'),
+            $command->payload['url'] ?? null
         );
     }
 
     public function test_a_per_device_update_carries_the_download_url(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.0.0');
+        $target = $this->makeToken('MITO-0001', '1.7.47');
 
         $this->actingAs($admin)->post(route('agent.updateOne', $target));
 
@@ -245,7 +273,7 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_update_actions_return_a_command_id_for_the_progress_modal(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.0.0');
+        $target = $this->makeToken('MITO-0001', '1.7.47');
 
         $one = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $target));
