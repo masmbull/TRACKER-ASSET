@@ -80,6 +80,10 @@
         <p class="text-theme-sm text-gray-600 dark:text-gray-300">
             Showing {{ $paginatedDevices->firstItem() ?? 0 }}-{{ $paginatedDevices->lastItem() ?? 0 }} of {{ $paginatedDevices->total() }} devices
         </p>
+        <form id="fleet-bulk-form" method="POST" action="{{ route('agent.updateSelected') }}" data-modal-action>
+            @csrf
+            <x-button type="submit" variant="primary" size="sm">Update selected</x-button>
+        </form>
         <form method="GET" action="{{ route('agent.fleet') }}" class="flex items-center gap-2">
             @foreach(request()->except(['per_page', 'page']) as $key => $value)
                 @if(is_scalar($value))
@@ -105,6 +109,11 @@
             <table class="table-enterprise">
                 <thead>
                     <tr>
+                        <th class="w-8">
+                            <input type="checkbox" aria-label="Select all devices" title="Select all"
+                                   onchange="document.querySelectorAll('.fleet-select').forEach((cb) => { cb.checked = this.checked })"
+                                   class="h-3.5 w-3.5 rounded-[3px] border-gray-300 accent-brand-600">
+                        </th>
                         <th>Device</th>
                         <th>Status</th>
                         <th>Host / IP</th>
@@ -137,6 +146,11 @@
                         @endphp
 
                         <tr data-fleet-device="{{ $device->id }}" data-device-usable="{{ $usable ? 'true' : 'false' }}" class="align-top">
+                            <td class="w-8">
+                                <input type="checkbox" form="fleet-bulk-form" name="ids[]" value="{{ $device->id }}"
+                                       aria-label="Select {{ $device->name }}"
+                                       class="fleet-select h-3.5 w-3.5 rounded-[3px] border-gray-300 accent-brand-600">
+                            </td>
                             {{-- Device: identity plus the two facts that used to
                                  have their own columns. At this content width a
                                  separate User and OS column pushed the table

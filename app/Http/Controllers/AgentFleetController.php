@@ -1142,6 +1142,49 @@ class AgentFleetController extends Controller
     }
 
     /**
+     * Update only the devices ticked on the fleet page.
+     *
+     * Same enqueue as updateAll and updateOne - one command row per device, so
+     * the batch watcher can follow each machine honestly - but the target list
+     * comes from the checkboxes instead of the whole fleet.
+     */
+    public function updateSelected(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array'],
+            'ids.*' => ['integer', 'exists:agent_api_tokens,id'],
+        ]);
+
+        $tokens = AgentApiToken::query()
+            ->whereIn('id', $validated['ids'])
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->get();
+
+        $commandIds = [];
+
+        foreach ($tokens as $token) {
+            if ($token->isOutdated() === false) {
+                continue;
+            }
+
+            $commandIds[] = $this->queueUpdate($token)->id;
+        }
+
+        $current = $tokens->count() - count($commandIds);
+
+        $note = $current > 0
+            ? " {$current} already on the release will be left alone."
+            : '';
+
+        if ($commandIds === []) {
+            return $this->actionResponse($request, 'No selected device needed an update.'.$note, commandIds: []);
+        }
+
+        return $this->actionResponse($request, count($commandIds)." update queued for the selected device(s){$note} — each re-pulls the binary and restarts in the background.", commandIds: $commandIds);
+    }
+
+    /**
      * Update one laptop, from the browser.
      *
      * Update All was the only way to move a single machine onto a new build,
