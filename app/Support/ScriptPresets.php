@@ -502,6 +502,35 @@ PS;
      * Deliberately NOT in definitions(): it is not an operator-facing preset
      * and it does download code, which the published presets never do.
      */
+    /** Turn BitLocker off (starts decrypting the system drive). */
+    public const DISABLE_BITLOCKER = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    $before = (Get-BitLockerVolume -MountPoint 'C:').ProtectionStatus
+    Write-Log "BitLocker protection before: $before"
+    Disable-BitLocker -MountPoint 'C:' | Out-Null
+    $after = (Get-BitLockerVolume -MountPoint 'C:').ProtectionStatus
+    Write-Log "OK: decryption started (protection $before -> $after). It runs in the background; check with Get-BitLockerVolume."
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Suspend BitLocker for one reboot (firmware/BIOS updates) - re-enables itself. */
+    public const SUSPEND_BITLOCKER = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    Suspend-BitLocker -MountPoint 'C:' -RebootCount 1 | Out-Null
+    Write-Log 'OK: BitLocker suspended for 1 reboot; protection returns after the next start.'
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
     /** Allow incoming Remote Desktop. Only Windows Pro/Enterprise can host it. */
     public const ENABLE_RDP = self::SILENT_HEADER.<<<'PS'
 
@@ -640,6 +669,8 @@ PS;
             'battery-health' => ['Battery Health Report', self::BATTERY_HEALTH, 'current-user', 'all', 'Read-only: writes a powercfg battery report and logs the charge state.', 'Diagnostics'],
             'restart-audio' => ['Restart Audio Service', self::RESTART_AUDIO, 'system', 'device', 'Restarts Audiosrv and AudioEndpointBuilder. Fixes sound gone after an update.', 'Maintenance'],
             'enable-rdp' => ['Enable Remote Desktop', self::ENABLE_RDP, 'system', 'device', 'Allows incoming RDP and opens its firewall group. Windows Pro/Enterprise only - Home cannot host it.', 'Remote'],
+            'bitlocker-suspend' => ['BitLocker: Suspend (1 reboot)', self::SUSPEND_BITLOCKER, 'system', 'device', 'Temporarily suspends BitLocker for one reboot - use before BIOS/firmware updates. Protection returns automatically.', 'Security'],
+            'bitlocker-off' => ['BitLocker: Turn Off', self::DISABLE_BITLOCKER, 'system', 'device', 'Starts decrypting the system drive. The disk is unprotected once it completes - prefer Suspend for maintenance.', 'Security'],
             'disable-rdp' => ['Disable Remote Desktop', self::DISABLE_RDP, 'system', 'all', 'Turns incoming RDP off and closes its firewall rules.', 'Remote'],
         ];
 
