@@ -86,6 +86,15 @@ if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     fi
 fi
 
+# Keep the Releases page in step with the agent this image actually serves.
+# Idempotent, and a failure here (database not migrated yet, for instance)
+# must not keep the web server from starting.
+if php artisan agent:sync-release; then
+    :
+else
+    echo "[entrypoint] agent:sync-release failed; the Releases page may name an older agent" >&2
+fi
+
 # Compile the framework caches once per container start.
 #
 # Without this every request re-reads and re-parses the config, the 500-line
