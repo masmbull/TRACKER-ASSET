@@ -1164,10 +1164,10 @@ class AgentFleetController extends Controller
         $commandIds = [];
 
         foreach ($tokens as $token) {
-            if ($token->isOutdated() === false) {
-                continue;
-            }
-
+            // No version check, same as updateOne: the download route serves the
+            // binary from this image, which can be newer than the release
+            // registry row, so isOutdated() would skip devices that actually
+            // need the update.
             $commandIds[] = $this->queueUpdate($token)->id;
         }
 
