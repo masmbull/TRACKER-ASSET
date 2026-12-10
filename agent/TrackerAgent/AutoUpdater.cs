@@ -156,6 +156,19 @@ public static class AutoUpdater
                     }
 
                     using var resp = Http.Send(req, HttpCompletionOption.ResponseHeadersRead);
+
+                    // The partial file belongs to an older build (its size can be
+                    // past the end of the new one): Range is refused with 416.
+                    // Throw the fragment away and start from zero instead of
+                    // failing the update the operator cannot fix.
+                    if (resp.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable && offset > 0)
+                    {
+                        Console.Error.WriteLine("[!] Download range refused; restarting from zero.");
+                        try { File.Delete(tempNewExe); } catch { }
+                        expectedTotal = 0;
+                        continue;
+                    }
+
                     if (!resp.IsSuccessStatusCode)
                     {
                         LastError = $"Download HTTP {(int) resp.StatusCode} {resp.ReasonPhrase}.";
