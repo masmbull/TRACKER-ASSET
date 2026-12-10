@@ -119,7 +119,10 @@ public static class AutoUpdater
             }
 
             var currentDir = Path.GetDirectoryName(currentExe)!;
-            var tempNewExe = Path.Combine(currentDir, $"_new_TrackerAgent_{Guid.NewGuid():N}.exe");
+            // One staging name, not a fresh GUID per attempt: a failed swap used
+            // to strand a 155 MB file each time, and the next attempt could not
+            // resume into a differently named file anyway.
+            var tempNewExe = Path.Combine(currentDir, "_new_TrackerAgent.exe");
             var updateScript = Path.Combine(currentDir, "_update_runner.bat");
 
             onProgress?.Invoke(5, "Downloading the new version...");
@@ -310,6 +313,12 @@ set ""STATUS={statusPath}""
 set /a tries=0
 
 :retry
+rem The old agent runs twice on a normal machine (tray in the user session and
+rem the SYSTEM daemon), and every copy holds its own exe open - the swap could
+rem therefore never delete it and always fell back. Kill them first, matching on
+rem the install folder so a setup wizard from Downloads (same file name) stays
+rem alive. A SYSTEM process this runner cannot end is left to its own daemon.
+powershell -NoProfile -WindowStyle Hidden -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.Name -like '_new_*' -or ($_.Name -eq 'TrackerAgent.exe' -and (-not $_.ExecutablePath -or $_.ExecutablePath -like '{currentDir}\*')) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}""
 del /f /q ""%TARGET%"" >nul 2>&1
 if not exist ""%TARGET%"" goto install
 set /a tries+=1
@@ -325,7 +334,8 @@ goto launch
 :fallback
 rem Could not replace the exe. Keep the working one, but record the failure so
 rem the caller does NOT ack this update as done while still running the old build.
-if exist ""%NEW%"" del /f /q ""%NEW%"" >nul 2>&1
+rem NEW is kept: the next attempt resumes the download instead of re-fetching
+rem 155 MB, and the startup sweep removes it when it goes stale.
 echo fallback > ""%STATUS%""
 
 :launch

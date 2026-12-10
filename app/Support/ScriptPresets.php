@@ -685,7 +685,7 @@ try {
     # old guard, so they must go before the new agent comes back.
     Get-ChildItem -LiteralPath $InstallDir -File -ErrorAction SilentlyContinue |
         Where-Object {
-            $_.Name -like '_new_TrackerAgent_*.exe' -or
+            $_.Name -like '_new_TrackerAgent*' -or
             $_.Name -like '_update_status_*.txt' -or
             $_.Name -like '_check_TrackerAgent_*.exe' -or
             $_.Name -eq '_update_runner.bat'

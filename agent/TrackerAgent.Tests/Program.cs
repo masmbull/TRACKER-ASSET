@@ -674,6 +674,17 @@ internal static class Program
 
         // The old deny rule inherited into every file, so the swap runner could
         // never delete the exe it was replacing.
+        // The swap runner must end every other agent copy first: the tray and
+        // the daemon each hold the exe open, which is what made every update
+        // fall back while still reporting "downloaded".
+        var updaterCode = SourceOf("AutoUpdater.cs");
+        Check("the swap runner stops the other agent processes",
+            updaterCode is not null &&
+            updaterCode.Contains("Stop-Process -Id $_.ProcessId", StringComparison.Ordinal));
+        Check("the updater reuses one staging file",
+            updaterCode is not null &&
+            updaterCode.Contains("\"_new_TrackerAgent.exe\"", StringComparison.Ordinal));
+
         Check("folder protection applies", InstallFolderProtection.Protect(dir.Path, out _));
         var denies = new FileInfo(installed).GetAccessControl()
             .GetAccessRules(true, true, typeof(SecurityIdentifier))
