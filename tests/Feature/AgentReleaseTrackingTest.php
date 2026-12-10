@@ -222,6 +222,17 @@ class AgentReleaseTrackingTest extends TestCase
         $this->assertStringContainsString('GetAccessRules', $body);
         $this->assertStringContainsString('_new_TrackerAgent_*.exe', $body);
         $this->assertStringContainsString('MitoAuditTrackerGuard', $body);
+        // Artifacts go to a readable location; the old SYSTEM %TEMP% made a
+        // failed swap impossible to trace.
+        $this->assertStringContainsString("MITO\bootstrap'", $body);
+        $this->assertStringContainsString("'bootstrap.log'", $body);
+        // Killing by ExecutablePath misses the SYSTEM daemon (empty path), which
+        // is exactly what kept the exe locked and made the copy fail.
+        $this->assertStringContainsString("\$_.Name -like 'TrackerAgent*'", $body);
+        $this->assertStringContainsString('Copy failed after 10 attempts', $body);
+        // The repair must also restore the SYSTEM task and guard, otherwise the
+        // machine loses its agent on the next reboot.
+        $this->assertStringContainsString("'--install-service'", $body);
         $this->assertSame(
             hash('sha256', $body),
             $command->payload['sha256']
@@ -274,6 +285,9 @@ class AgentReleaseTrackingTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $target = $this->makeToken('MITO-0001', '1.7.47');
+        // A separate device behind the shipped build: Update All should still
+        // queue for it even though the other token is already current.
+        $this->makeToken('MITO-0002', '1.7.44');
 
         $one = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $target));

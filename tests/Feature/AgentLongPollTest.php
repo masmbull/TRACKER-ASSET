@@ -279,15 +279,15 @@ class AgentLongPollTest extends TestCase
      */
     public function test_update_all_reports_how_many_devices_were_left_alone(): void
     {
-        AgentRelease::create(['version' => '3.0.0', 'is_current' => true, 'released_at' => now()]);
-        $this->agent->update(['agent_version' => '3.0.0']);
+        AgentRelease::create(['version' => '1.7.47', 'is_current' => true, 'released_at' => now()]);
+        $this->agent->update(['agent_version' => '1.7.47']);
 
         AgentApiToken::create([
             'name' => 'behind-laptop',
             'device_id' => 'MITO-0011',
             'token_hash' => hash('sha256', 'tat_'.Str::random(48)),
             'is_active' => true,
-            'agent_version' => '2.9.0',
+            'agent_version' => '1.7.44',
         ]);
 
         $admin = User::factory()->create(['role' => 'admin']);
@@ -297,15 +297,15 @@ class AgentLongPollTest extends TestCase
         $response->assertRedirect(route('agent.fleet'));
         $this->assertStringContainsString('1 already on the release', (string) session('success'));
 
-        // Only the behind device gets a command; the current one is skipped.
+        // Only the behind device gets a command. A 1.7.44 device takes the
+        // SYSTEM bootstrap script (the built-in updater is broken on that
+        // build); the current one is skipped entirely.
         $this->assertDatabaseHas('agent_commands', [
-            'command' => 'update',
             'status' => 'pending',
             'agent_token_id' => AgentApiToken::where('name', 'behind-laptop')->value('id'),
         ]);
 
         $this->assertDatabaseMissing('agent_commands', [
-            'command' => 'update',
             'agent_token_id' => $this->agent->id,
         ]);
     }
@@ -324,5 +324,72 @@ class AgentLongPollTest extends TestCase
         $this->withHeaders($this->headers())->getJson('/api/agent/inbox?wait=1')->assertOk();
 
         $this->actingAs($admin)->get(route('agent.fleet'))->assertOk();
+    }
+
+    /**
+     * A failed built-in update on a future version must self-heal: the next
+     * inbox poll gets the proven SYSTEM bootstrap, with nobody walking over.
+     */
+    public function test_a_failed_update_queues_one_bootstrap_fallback(): void
+    {
+        AgentRelease::ship('1.7.47');
+        $this->agent->update(['agent_version' => '1.7.44']);
+
+        $update = AgentCommand::create([
+            'agent_token_id' => $this->agent->id,
+            'command' => 'update',
+            'status' => 'pending',
+            'payload' => ['url' => 'https://example.test/agent/download'],
+        ]);
+
+        $this->withHeaders($this->headers())
+            ->postJson("/api/agent/commands/{$update->id}/ack", [
+                'status' => 'failed',
+                'result' => ['message' => 'Download HTTP 416 Range Not Satisfiable.'],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('agent_commands', [
+            'agent_token_id' => $this->agent->id,
+            'command' => 'script',
+            'status' => 'pending',
+        ]);
+
+        $fallback = AgentCommand::where('agent_token_id', $this->agent->id)
+            ->where('command', 'script')
+            ->firstOrFail();
+        $this->assertSame('agent-bootstrap', $fallback->payload['notes']);
+        $this->assertSame('system', $fallback->payload['run_as']);
+
+        // A duplicate failure must not stack a second script on the device.
+        $this->withHeaders($this->headers())
+            ->getJson('/api/agent/inbox')
+            ->assertOk()
+            ->assertJsonFragment(['command' => 'script']);
+
+        $this->assertSame(1, AgentCommand::where('agent_token_id', $this->agent->id)
+            ->where('command', 'script')->count());
+    }
+
+    /** A successful update needs no fallback. */
+    public function test_a_successful_update_does_not_queue_bootstrap(): void
+    {
+        AgentRelease::ship('1.7.47');
+        $this->agent->update(['agent_version' => '1.7.44']);
+
+        $update = AgentCommand::create([
+            'agent_token_id' => $this->agent->id,
+            'command' => 'update',
+            'status' => 'pending',
+        ]);
+
+        $this->withHeaders($this->headers())
+            ->postJson("/api/agent/commands/{$update->id}/ack", ['status' => 'done'])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('agent_commands', [
+            'agent_token_id' => $this->agent->id,
+            'command' => 'script',
+        ]);
     }
 }

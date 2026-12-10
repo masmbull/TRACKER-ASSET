@@ -13,7 +13,7 @@ use App\Models\AgentTelemetry;
 use App\Models\AssetAudit;
 use App\Services\ScriptPayload;
 use App\Services\WakeOnLanService;
-use App\Support\ScriptPresets;
+use App\Support\AgentBootstrap;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -1122,9 +1122,21 @@ class AgentFleetController extends Controller
         // progress figure belonging to some other machine. Per-device rows are
         // what the batch watcher can track honestly, one bar over N rows.
         $commandIds = [];
+        $shipped = $this->shippedAgentVersion() ?? AgentRelease::normalize(
+            (string) (AgentRelease::current()?->version ?? '')
+        );
 
         foreach ($tokens as $token) {
-            if ($token->isOutdated() === false) {
+            // Compare against the binary this deployment actually serves, not
+            // just the release row: a lagging registry used to mark a 1.7.44
+            // laptop "current" and skip it from Update All entirely, which is
+            // why the operator had to click each device by hand.
+            if ($shipped !== '0') {
+                $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+                if ($version !== '0' && version_compare($version, $shipped, '>=')) {
+                    continue;
+                }
+            } elseif ($token->isOutdated() === false) {
                 continue;
             }
 
@@ -1139,49 +1151,6 @@ class AgentFleetController extends Controller
             : '';
 
         return $this->actionResponse($request, "Update queued for every agent that is behind{$note} — each replaces its agent in the background. The version shown here changes when the device reports back; 'queued' is not 'installed'.", commandIds: $commandIds);
-    }
-
-    /**
-     * Update only the devices ticked on the fleet page.
-     *
-     * Same enqueue as updateAll and updateOne - one command row per device, so
-     * the batch watcher can follow each machine honestly - but the target list
-     * comes from the checkboxes instead of the whole fleet.
-     */
-    public function updateSelected(Request $request): JsonResponse|RedirectResponse
-    {
-        $validated = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => ['integer', 'exists:agent_api_tokens,id'],
-        ]);
-
-        $tokens = AgentApiToken::query()
-            ->whereIn('id', $validated['ids'])
-            ->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->get();
-
-        $commandIds = [];
-
-        foreach ($tokens as $token) {
-            // No version check, same as updateOne: the download route serves the
-            // binary from this image, which can be newer than the release
-            // registry row, so isOutdated() would skip devices that actually
-            // need the update.
-            $commandIds[] = $this->queueUpdate($token)->id;
-        }
-
-        $current = $tokens->count() - count($commandIds);
-
-        $note = $current > 0
-            ? " {$current} already on the release will be left alone."
-            : '';
-
-        if ($commandIds === []) {
-            return $this->actionResponse($request, 'No selected device needed an update.'.$note, commandIds: []);
-        }
-
-        return $this->actionResponse($request, count($commandIds)." update queued for the selected device(s){$note} — each replaces its agent in the background; the fleet version changes when the device reports back ('queued' is not 'installed').", commandIds: $commandIds);
     }
 
     /**
@@ -1636,10 +1605,10 @@ class AgentFleetController extends Controller
         );
 
         if ($shipped !== '0'
-            && version_compare($shipped, '1.7.47', '>=')
+            && version_compare($shipped, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '>=')
             && $version !== '0'
-            && version_compare($version, '1.7.47', '<')) {
-            return $this->enqueue($token->id, 'script', $this->bootstrapPayload());
+            && version_compare($version, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '<')) {
+            return $this->enqueue($token->id, 'script', AgentBootstrap::payload(auth()->user()?->name));
         }
 
         return $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
@@ -1648,35 +1617,7 @@ class AgentFleetController extends Controller
     /** The version of the agent binary carried by this deployment. */
     private function shippedAgentVersion(): ?string
     {
-        $csproj = base_path('agent/TrackerAgent/TrackerAgent.csproj');
-
-        if (! is_file($csproj) ||
-            ! preg_match('/<Version>([^<]+)<\/Version>/', (string) file_get_contents($csproj), $match)) {
-            return null;
-        }
-
-        return AgentRelease::normalize(trim($match[1]));
-    }
-
-    private function bootstrapPayload(): array
-    {
-        $url = URL::route('agent.download.latest');
-        $body = str_replace('__TRACKER_SERVER_URL__', $url, ScriptPresets::AGENT_BOOTSTRAP);
-
-        return [
-            'script_name' => 'tracker-agent-bootstrap.ps1',
-            'script_type' => 'powershell',
-            'script_body' => $body,
-            'working_directory' => 'C:\\Temp\\Scripts',
-            // The swap stops the SYSTEM daemon and clears a deny ACL. A script
-            // left at current-user was claimed by the tray and failed on both.
-            'run_as' => 'system',
-            'timeout_seconds' => 900,
-            'sha256' => hash('sha256', $body),
-            'trigger' => 'once',
-            'notes' => 'agent-bootstrap',
-            'created_by' => auth()->user()?->name ?? 'system',
-        ];
+        return AgentBootstrap::shippedVersion();
     }
 
     private function enqueue(?int $tokenId, string $command, array $payload = []): AgentCommand

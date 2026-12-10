@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
+use App\Models\AgentRelease;
+use App\Support\AgentBootstrap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -329,6 +331,57 @@ class AgentCommandApiController extends Controller
             }
         }
 
+        // A failed built-in update must not leave the operator with a laptop
+        // stuck on the old build and no way to fix it except walking over. The
+        // next inbox poll re-runs the swap through the SYSTEM bootstrap that
+        // was proven on the machines whose own updater could not replace its
+        // exe. Only one fallback is ever queued, so a failure cannot loop.
+        if ($command->command === 'update'
+            && $validated['status'] === 'failed'
+            && $tokenId !== 0) {
+            $this->queueBootstrapFallback($tokenId);
+        }
+
         return response()->json(['ok' => true]);
+    }
+
+    /** Queue one SYSTEM bootstrap after a built-in update reports failure. */
+    private function queueBootstrapFallback(int $tokenId): void
+    {
+        $shipped = AgentBootstrap::shippedVersion();
+
+        if ($shipped === null || version_compare($shipped, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '<')) {
+            return;
+        }
+
+        $token = AgentApiToken::find($tokenId);
+
+        if ($token === null) {
+            return;
+        }
+
+        $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+
+        if ($version === '0' || version_compare($version, $shipped, '>=')) {
+            return;
+        }
+
+        $alreadyQueued = AgentCommand::query()
+            ->where('agent_token_id', $tokenId)
+            ->where('command', 'script')
+            ->where('status', 'pending')
+            ->where('payload->notes', 'agent-bootstrap')
+            ->exists();
+
+        if ($alreadyQueued) {
+            return;
+        }
+
+        AgentCommand::create([
+            'agent_token_id' => $tokenId,
+            'command' => 'script',
+            'payload' => AgentBootstrap::payload('auto-fallback'),
+            'status' => 'pending',
+        ]);
     }
 }
