@@ -54,10 +54,17 @@ PS;
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
-    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start' -Value 4
-    $actual = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start').Start
-    if ($actual -ne 4) { throw "USBSTOR Start is $actual, expected 4" }
-    Write-Log 'OK: USB mass storage disabled (USBSTOR Start=4). A reboot applies it.'
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR'
+    $before = (Get-ItemProperty -LiteralPath $key -Name 'Start' -ErrorAction SilentlyContinue).Start
+    Write-Log "USBSTOR Start before: $before"
+    Set-RegistryValue -Path $key -Name 'Start' -Value 4
+    # The service key only stops new enumerations; the Removable Storage policy
+    # is what actually denies a drive that is already attached.
+    Set-RegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All' -Value 1
+    $actual = (Get-ItemProperty -LiteralPath $key -Name 'Start').Start
+    $deny = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All').Deny_All
+    if ($actual -ne 4 -or $deny -ne 1) { throw "USBSTOR Start is $actual, Deny_All is $deny - expected 4 and 1" }
+    Write-Log 'OK: USB mass storage disabled (USBSTOR Start=4, RemovableStorage Deny_All=1). Unplug and re-plug the drive, or reboot, to apply.'
     exit 0
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message)
@@ -71,9 +78,10 @@ PS;
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
     Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start' -Value 3
+    Set-RegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All' -Value 0
     $actual = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start').Start
     if ($actual -ne 3) { throw "USBSTOR Start is $actual, expected 3" }
-    Write-Log 'OK: USB mass storage enabled (USBSTOR Start=3). A reboot applies it.'
+    Write-Log 'OK: USB mass storage enabled (USBSTOR Start=3, Deny_All=0). Re-plug the drive or reboot to apply.'
     exit 0
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message)
@@ -437,6 +445,53 @@ try {
 }
 PS;
 
+    /** Read-only disk and volume health, for a laptop that feels slow or at risk. */
+    public const DISK_HEALTH = self::SILENT_HEADER.<<<'PS'
+
+try {
+    Get-PhysicalDisk | ForEach-Object {
+        Write-Log ('Disk {0}: {1} {2} health={3} size={4} GB' -f $_.DeviceId, $_.FriendlyName, $_.MediaType, $_.HealthStatus, [math]::Round($_.Size / 1GB))
+    }
+    Get-Volume | Where-Object { $_.DriveLetter } | ForEach-Object {
+        Write-Log ('Volume {0}: free {1} GB of {2} GB' -f $_.DriveLetter, [math]::Round($_.SizeRemaining / 1GB), [math]::Round($_.Size / 1GB))
+    }
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Writes a powercfg battery report and logs the current charge state. */
+    public const BATTERY_HEALTH = self::SILENT_HEADER.<<<'PS'
+
+$report = Join-Path $env:TEMP 'battery-report.html'
+powercfg /batteryreport /output $report | Out-Null
+if (-not (Test-Path $report)) {
+    Write-Log 'FAIL: powercfg could not write a battery report.'
+    exit 1
+}
+Write-Log "Battery report written to $report"
+Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Log ('Battery: {0}% charge, status code {1}' -f $_.EstimatedChargeRemaining, $_.BatteryStatus)
+}
+exit 0
+PS;
+
+    /** Restarts the audio services, the usual fix for sound gone after an update. */
+    public const RESTART_AUDIO = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    foreach ($svc in 'Audiosrv', 'AudioEndpointBuilder') {
+        Restart-Service $svc -Force -ErrorAction Stop
+        Write-Log "Restarted $svc"
+    }
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
     /**
      * Internal bootstrap for agents still on 1.7.38 or older. Their own updater
      * waits for the swap helper while still holding the exe open, so every
@@ -447,6 +502,41 @@ PS;
      * Deliberately NOT in definitions(): it is not an operator-facing preset
      * and it does download code, which the published presets never do.
      */
+    /** Allow incoming Remote Desktop. Only Windows Pro/Enterprise can host it. */
+    public const ENABLE_RDP = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+$edition = (Get-CimInstance Win32_OperatingSystem).Caption
+if ($edition -match 'Home') {
+    Write-Log "FAIL: $edition cannot host Remote Desktop (Windows Home has no RDP server). Use RustDesk or UltraViewer instead."
+    exit 1
+}
+try {
+    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+    Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Out-Null
+    $state = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections').fDenyTSConnections
+    if ($state -ne 0) { throw "fDenyTSConnections is $state, expected 0" }
+    Write-Log "OK: Remote Desktop enabled on $edition."
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Turn incoming Remote Desktop off again. */
+    public const DISABLE_RDP = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 1
+    Disable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Out-Null
+    Write-Log 'OK: Remote Desktop disabled.'
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
     public const AGENT_BOOTSTRAP = <<<'PS'
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -546,6 +636,11 @@ PS;
             'system-health' => ['System Health Check', self::SYSTEM_HEALTH_CHECK, 'current-user', 'all', 'Read-only OS, disk, memory and stopped-services report in the log.', 'Diagnostics'],
             'sfc-dism' => ['SFC + DISM Scan', self::SFC_DISM_SCAN, 'system', 'device', 'Repairs the component store and system files. Allow a long timeout.', 'Diagnostics'],
             'ultraviewer-credentials' => ['Read UltraViewer ID/Password', self::READ_ULTRAVIEWER_CREDENTIALS, 'current-user', 'device', 'Read-only: reports the current UltraViewer ID and password so the Remote button can open a session.', 'Diagnostics'],
+            'disk-health' => ['Disk Health Check', self::DISK_HEALTH, 'current-user', 'all', 'Read-only physical disk and volume health report in the log.', 'Diagnostics'],
+            'battery-health' => ['Battery Health Report', self::BATTERY_HEALTH, 'current-user', 'all', 'Read-only: writes a powercfg battery report and logs the charge state.', 'Diagnostics'],
+            'restart-audio' => ['Restart Audio Service', self::RESTART_AUDIO, 'system', 'device', 'Restarts Audiosrv and AudioEndpointBuilder. Fixes sound gone after an update.', 'Maintenance'],
+            'enable-rdp' => ['Enable Remote Desktop', self::ENABLE_RDP, 'system', 'device', 'Allows incoming RDP and opens its firewall group. Windows Pro/Enterprise only - Home cannot host it.', 'Remote'],
+            'disable-rdp' => ['Disable Remote Desktop', self::DISABLE_RDP, 'system', 'all', 'Turns incoming RDP off and closes its firewall rules.', 'Remote'],
         ];
 
         return collect($definitions)->mapWithKeys(fn (array $preset, string $key) => [
@@ -711,6 +806,28 @@ foreach ($line in @($findings)) {
     if ($line -match 'PASSWORD_CANDIDATE:\s*(.+)$') { $passwordCandidates += $Matches[1].Trim() }
 }
 $password = ($passwordCandidates | Where-Object { $_ } | Select-Object -First 1)
+
+# The ID/password controls are owner-drawn in some builds, but when their text
+# is readable it is the freshest source: UltraViewer rotates the password every
+# time it starts, while a registry copy can be stale. Registry candidates stay
+# first, these fill the gap when the registry has nothing.
+foreach ($line in @($findings)) {
+    if ($line -match '^(?:CONTROL|WINDOW):\s*([A-Za-z0-9]{4,12})$') {
+        $token = $Matches[1]
+        if ($token -ne "$id" -and $token -notmatch '^\d+$') { $passwordCandidates += $token }
+    }
+}
+if (-not $password) { $password = ($passwordCandidates | Where-Object { $_ } | Select-Object -First 1) }
+
+# Session context. EnumWindows only sees windows of its own session, so when
+# the agent command runs as a service (session 0) and UltraViewer runs on the
+# logged-in desktop (session 1+) the window scan is silently empty. Printing
+# both session ids is what tells "no window" apart from "wrong session".
+$agentSession = (Get-Process -Id $PID -ErrorAction SilentlyContinue).SessionId
+$uvSessions = @($script:uvPids | ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).SessionId }) | Sort-Object -Unique
+
+Write-Output "UV_SESSION=$agentSession"
+Write-Output "UV_UV_SESSIONS=$($uvSessions -join ',')"
 
 Write-Output "UV_ID=$id"
 Write-Output "UV_PASS=$password"
