@@ -96,6 +96,10 @@ public partial class App : System.Windows.Application
         // so the Remote button works without a manual .reg download.
         RemoteProtocol.EnsureRegistered();
 
+        // Remove staging files from failed updates and repair the old inheriting
+        // deny rule that stopped the swap runner from replacing the exe.
+        UpdateArtifacts.CleanInstallFolder();
+
         // CLI modes documented in agent/README.md (--token, --daemon, --uninstall, --update...).
         // When any CLI flag is present we never open the installer/tray UI: run
         // AgentRunner headless (one-shot audit or resident inbox daemon) and exit

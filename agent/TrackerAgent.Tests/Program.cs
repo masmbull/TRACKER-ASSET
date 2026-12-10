@@ -1,6 +1,8 @@
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 
 namespace TrackerAgent.Tests;
@@ -29,6 +31,7 @@ internal static class Program
         FingerprintRoundTripCases();
         FullScanCases();
         ServiceTaskCases();
+        UpdateArtifactCases();
 
         Console.WriteLine(_failures == 0
             ? "\n[OK] All agent checks passed."
@@ -608,6 +611,63 @@ internal static class Program
         Check("older guard task is deleted before re-registering",
             installerCode is not null &&
             installerCode.Contains("/Delete /TN \\\"MitoAuditTrackerGuard\\\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The failed-swap leftovers that filled %LOCALAPPDATA%\TRACKER with five
+    /// 155 MB exes, two of them running as orphan SYSTEM agents.
+    /// </summary>
+    private static void UpdateArtifactCases()
+    {
+        Console.WriteLine("[*] update leftovers and guard candidates");
+
+        using var dir = new TempDir();
+        var installed = Path.Combine(dir.Path, "TrackerAgent.exe");
+        File.WriteAllBytes(installed, new byte[2 * 1024 * 1024]);
+
+        // A real versioned binary: with the old code the guard adopted this
+        // staging file and launched it, locking it against deletion.
+        var versioned = Path.Combine(AppContext.BaseDirectory, "TrackerAgent.Tests.dll");
+
+        var staging = Path.Combine(dir.Path, "_new_TrackerAgent_" + new string('a', 32) + ".exe");
+        var fresh = Path.Combine(dir.Path, "_new_TrackerAgent_" + new string('b', 32) + ".exe");
+        File.Copy(versioned, staging, true);
+        File.Copy(versioned, fresh, true);
+
+        var status = Path.Combine(dir.Path, "_update_status_" + new string('c', 32) + ".txt");
+        File.WriteAllText(status, "fallback");
+        var runner = Path.Combine(dir.Path, "_update_runner.bat");
+        File.WriteAllText(runner, "@echo off");
+
+        Check("guard never adopts a staging update file",
+            AgentRunner.FindNewerSiblingBuild(dir.Path, installed) is null);
+
+        var old = DateTime.UtcNow - TimeSpan.FromHours(1);
+        File.SetLastWriteTimeUtc(staging, old);
+        File.SetLastWriteTimeUtc(status, old);
+        File.SetLastWriteTimeUtc(runner, old);
+
+        Check("abandoned update leftovers are removed",
+            UpdateArtifacts.CleanStale(dir.Path, TimeSpan.FromMinutes(10)) == 3);
+        Check("a download still in progress is kept", File.Exists(fresh));
+        Check("the installed agent is untouched", File.Exists(installed));
+
+        var sibling = Path.Combine(dir.Path, "TrackerAgent-9.9.9.exe");
+        File.Copy(versioned, sibling, true);
+        Check("guard still adopts a newer versioned sibling",
+            AgentRunner.FindNewerSiblingBuild(dir.Path, installed) == sibling);
+
+        // The old deny rule inherited into every file, so the swap runner could
+        // never delete the exe it was replacing.
+        Check("folder protection applies", InstallFolderProtection.Protect(dir.Path, out _));
+        var denies = new FileInfo(installed).GetAccessControl()
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .OfType<FileSystemAccessRule>()
+            .Where(r => r.AccessControlType == AccessControlType.Deny &&
+                        (r.FileSystemRights & FileSystemRights.Delete) != 0)
+            .ToList();
+        Check("the installed exe has no inherited delete deny", denies.Count == 0);
+        InstallFolderProtection.Clear(dir.Path, out _);
     }
 
     /// <summary>A source file from the agent project, or null when not found.</summary>

@@ -113,6 +113,11 @@ public static class AgentRunner
         // attach to a terminal that already exists; create nothing.
         var interactive = TryAttachConsole();
 
+        // Clear abandoned update staging files before anything else happens.
+        // A failed swap used to leave a 155 MB exe behind per attempt, and the
+        // guard launched some of them as orphan processes that locked them.
+        UpdateArtifacts.CleanInstallFolder();
+
         string serverUrl = ResolveDefaultServerUrl();
         string token = Environment.GetEnvironmentVariable("TRACKER_AUDIT_TOKEN") ?? "";
         string? assetId = null;
@@ -2707,7 +2712,11 @@ public static class AgentRunner
             string? best = null;
             Version? bestVersion = null;
 
-            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent-*.exe").Concat(Directory.EnumerateFiles(targetDir, "_new_TrackerAgent_*.exe")))
+            // Only versioned siblings written by the installer are real builds.
+            // A failed update leaves a _new_TrackerAgent_*.exe staging file with
+            // a perfectly good version resource; the guard used to launch it as
+            // an orphan agent that then locked the 155 MB file forever.
+            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent-*.exe"))
             {
                 if (string.Equals(candidate, installedExe, StringComparison.OrdinalIgnoreCase))
                 {

@@ -23,7 +23,13 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.46</Version><!-- 1.7.44: self-update resumes a broken download with an
+          <Version>1.7.47</Version><!-- 1.7.47: the guard no longer adopts _new_TrackerAgent_*.exe
+               as a build (those orphan processes locked the 155 MB staging files);
+               the install-folder deny no longer inherits into files, so the updater
+               can actually replace the exe; stale staging files and orphan staging
+               processes are cleared on startup, and a failed swap is logged.
+               1.7.46: a 416 on a resumed download restarts it from zero.
+               1.7.44: self-update resumes a broken download with an
                HTTP Range request instead of restarting from zero, so a flaky link no
                longer fails the whole update after ~80 MB.
                1.7.43: status window rebuilt with a red-accent header,

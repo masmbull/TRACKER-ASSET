@@ -2067,7 +2067,7 @@ public partial class InstallerWindow : Window
                 }
             }
 
-            foreach (var pattern in new[] { "_new_TrackerAgent_*", "*.old", "*.tmp" })
+            foreach (var pattern in new[] { "_new_TrackerAgent_*", "_update_status_*", "*.old", "*.tmp" })
             {
                 foreach (var path in Directory.GetFiles(_installDir, pattern))
                 {
