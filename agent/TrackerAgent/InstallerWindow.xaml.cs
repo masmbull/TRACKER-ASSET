@@ -476,15 +476,33 @@ public partial class InstallerWindow : Window
         Report(17, "Menunggu pengisian 10 data aset...");
         EndShimmer();
 
-        var dialog = new AgentRegistrationWindow(lookups) { Owner = this };
+        // Inline, not a popup: the form lives in this window, so it cannot be
+        // lost while the install that needs it keeps running in the background.
+        var form = new AgentRegistrationForm(lookups);
+        var completion = new TaskCompletionSource<bool>();
 
-        if (dialog.ShowDialog() != true || dialog.Fields is null)
+        form.Submitted += fields =>
+        {
+            _registrationFields = fields;
+            completion.TrySetResult(true);
+        };
+
+        form.Cancelled += () => completion.TrySetResult(false);
+
+        RegistrationHost.Child = form;
+        RegistrationHost.Visibility = Visibility.Visible;
+
+        var completed = await completion.Task;
+
+        RegistrationHost.Child = null;
+        RegistrationHost.Visibility = Visibility.Collapsed;
+
+        if (!completed || _registrationFields is null)
         {
             ShowFailure("Pendaftaran dibatalkan. Belum ada data perangkat yang dikirim ke server.");
             return false;
         }
 
-        _registrationFields = dialog.Fields;
         BeginShimmer();
         Report(18, "Data aset lengkap; melanjutkan instalasi...");
 

@@ -12,6 +12,7 @@ using Color = System.Windows.Media.Color;
 using FontFamily = System.Windows.Media.FontFamily;
 using Orientation = System.Windows.Controls.Orientation;
 using TextBox = System.Windows.Controls.TextBox;
+using UserControl = System.Windows.Controls.UserControl;
 
 namespace TrackerAgent;
 
@@ -39,27 +40,40 @@ public sealed record AgentRegistrationFields(
     int PurchaseYear,
     string? Vendor,
     decimal? PurchasePrice);
+
 /// <summary>
-/// First-install form for the 10 asset fields from the Fleet promotion form.
+/// The ten asset fields, embedded in the installer window instead of a popup.
 /// </summary>
 /// <remarks>
-/// The layout lives in AgentRegistrationWindow.xaml, not in this file. It used to
-/// be built here with its own dark palette, so it drifted from the installer that
-/// opened it and looked like a separate application; sharing the wizard's light
-/// theme now means the two can only diverge if this file starts styling things
-/// again. This file builds the fields and reads the answers - nothing else.
+/// It used to be a separate Window. The popup could disappear without a trace
+/// (the installer's own stop-agent step once killed the process hosting it),
+/// and an operator who lost it had no way to see what had happened. Inline, the
+/// form shares the wizard's lifecycle, its footer sits under the same card, and
+/// the installer cannot proceed until the form is submitted or cancelled.
+///
+/// The layout lives in AgentRegistrationForm.xaml, not in this file. It used to
+/// be built here with its own dark palette, so it drifted from the installer
+/// that opened it; sharing the wizard's light theme means the two can only
+/// diverge if this file starts styling things again. This file builds the
+/// fields and reads the answers - nothing else.
 /// </remarks>
-public sealed partial class AgentRegistrationWindow : Window
+public sealed partial class AgentRegistrationForm : UserControl
 {
     private readonly RegistrationLookups _lookups;
     private readonly Dictionary<string, ComboBox> _selects = [];
     private TextBox _purchaseYear = null!;
     private TextBox _vendor = null!;
     private TextBox _purchasePrice = null!;
-    
+
     public AgentRegistrationFields? Fields { get; private set; }
 
-    public AgentRegistrationWindow(RegistrationLookups lookups)
+    /// <summary>The operator completed the form.</summary>
+    public event Action<AgentRegistrationFields>? Submitted;
+
+    /// <summary>The operator dismissed the form; nothing may be installed.</summary>
+    public event Action? Cancelled;
+
+    public AgentRegistrationForm(RegistrationLookups lookups)
     {
         _lookups = lookups;
 
@@ -226,7 +240,7 @@ public sealed partial class AgentRegistrationWindow : Window
         };
     }
 
-    /// <summary>Fades and lifts the form in, so the window does not just appear.</summary>
+    /// <summary>Fades and lifts the form in, so the fields do not just appear.</summary>
     private void AnimateIn()
     {
         var translate = new TranslateTransform(0, 8);
@@ -403,7 +417,6 @@ public sealed partial class AgentRegistrationWindow : Window
         return box;
     }
 
-
     private void UpdateCodePreview()
     {
         var company = _selects["company_id"].SelectedItem as RegistrationChoice;
@@ -453,11 +466,7 @@ public sealed partial class AgentRegistrationWindow : Window
             : (words.FirstOrDefault() ?? string.Empty)[..Math.Min(4, words.FirstOrDefault()?.Length ?? 0)];
     }
 
-    private void CancelButton_Click(object sender, RoutedEventArgs e)
-    {
-        DialogResult = false;
-        Close();
-    }
+    private void CancelButton_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke();
 
     private void SubmitButton_Click(object sender, RoutedEventArgs e) => Submit();
 
@@ -518,7 +527,6 @@ public sealed partial class AgentRegistrationWindow : Window
             if (!decimal.TryParse(digits, NumberStyles.None,
                     CultureInfo.InvariantCulture, out var parsed) || parsed < 0)
             {
-
                 ShowValidation("Harga pembelian harus berupa angka nol atau lebih.");
                 return;
             }
@@ -537,18 +545,9 @@ public sealed partial class AgentRegistrationWindow : Window
             NullIfBlank(_vendor.Text),
             price);
 
-        DialogResult = true;
-        Close();
+        Submitted?.Invoke(Fields);
     }
 
     private static string? NullIfBlank(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
-
-
-
-
-
-
-
-
