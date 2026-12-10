@@ -667,16 +667,19 @@ try {
     & schtasks /Change /TN 'MitoAuditTrackerGuard' /DISABLE 2>$null | Out-Null
     & schtasks /End /TN 'MitoAuditTrackerService' 2>$null | Out-Null
 
-    # The old guard launched _new_TrackerAgent_*.exe as orphan SYSTEM agents.
-    # They hold the staging files open, so stop them before deleting them.
-    Get-CimInstance Win32_Process | Where-Object {
-        $_.ExecutablePath -and (
-            $_.ExecutablePath -eq $Target -or
-            $_.ExecutablePath -like (Join-Path $InstallDir '_new_TrackerAgent_*.exe')
-        )
-    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    # Kill BY NAME, not by ExecutablePath: the SYSTEM daemon's path is empty to
+    # WMI, so a path filter misses it and it keeps the exe locked. The old guard
+    # also launched _new_TrackerAgent_*.exe as orphan SYSTEM agents.
+    for ($i = 0; $i -lt 6; $i++) {
+        Get-CimInstance Win32_Process | Where-Object {
+            $_.Name -like 'TrackerAgent*' -or $_.Name -like '_new_*'
+        } | ForEach-Object {
+            Log ("killing PID " + $_.ProcessId + " " + $_.Name)
+            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Seconds 1
+    }
     Log 'agent and orphan staging processes stopped'
-    Start-Sleep -Seconds 2
 
     # Leftovers from failed swaps would be adopted as "new builds" again by the
     # old guard, so they must go before the new agent comes back.
@@ -689,7 +692,21 @@ try {
         } |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 
-    Copy-Item -LiteralPath $New -Destination $Target -Force
+    $copied = $false
+    for ($i = 0; $i -lt 10 -and -not $copied; $i++) {
+        try {
+            Copy-Item -LiteralPath $New -Destination $Target -Force -ErrorAction Stop
+            $copied = $true
+            Log "copy OK on attempt $i"
+        } catch {
+            Log ("copy retry $i : " + $_.Exception.Message)
+            Get-CimInstance Win32_Process | Where-Object {
+                $_.Name -like 'TrackerAgent*' -or $_.Name -like '_new_*'
+            } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 2
+        }
+    }
+    if (-not $copied) { throw 'Copy failed after 10 attempts; see bootstrap.log.' }
     Log ('copied new exe: ' + (Get-Item -LiteralPath $Target).VersionInfo.ProductVersion)
     $result = 'swapped'
 

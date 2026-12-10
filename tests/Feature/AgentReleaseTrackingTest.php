@@ -226,6 +226,10 @@ class AgentReleaseTrackingTest extends TestCase
         // failed swap impossible to trace.
         $this->assertStringContainsString("MITO\bootstrap'", $body);
         $this->assertStringContainsString("'bootstrap.log'", $body);
+        // Killing by ExecutablePath misses the SYSTEM daemon (empty path), which
+        // is exactly what kept the exe locked and made the copy fail.
+        $this->assertStringContainsString("\$_.Name -like 'TrackerAgent*'", $body);
+        $this->assertStringContainsString('Copy failed after 10 attempts', $body);
         $this->assertSame(
             hash('sha256', $body),
             $command->payload['sha256']
