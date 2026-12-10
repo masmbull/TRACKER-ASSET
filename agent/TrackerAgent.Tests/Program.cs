@@ -495,7 +495,10 @@ internal static class Program
         // honest without starting a window: a dark colour reappearing in that
         // file is the exact regression.
         // ------------------------------------------------------------------
-        var registrationXaml = SourceOf("AgentRegistrationWindow.xaml");
+        // The form is a UserControl hosted inline in the installer, not a popup
+        // window: the popup could vanish with its host process and take the
+        // half-filled form with it.
+        var registrationXaml = SourceOf("AgentRegistrationForm.xaml");
 
         Check("registration form exists as XAML", registrationXaml is not null);
 
@@ -512,8 +515,13 @@ internal static class Program
             Check("registration form has no dark surface palette",
                 !colourValues.Contains("182230") && !colourValues.Contains("101825"));
 
-            Check("registration form uses the shared light surface",
-                colourValues.Contains("F3F4F6"));
+            // The form is inline now, so the light surface belongs to the
+            // installer window that hosts it.
+            var installerXaml = SourceOf("InstallerWindow.xaml");
+
+            Check("the installer uses the shared light surface",
+                installerXaml is not null &&
+                installerXaml.Contains("#F3F4F6", StringComparison.OrdinalIgnoreCase));
 
             Check("registration form shows the MITO mark",
                 registrationXaml.Contains("mito-logo-white.png", StringComparison.OrdinalIgnoreCase));
@@ -525,7 +533,7 @@ internal static class Program
                 registrationXaml.Contains("PopupAnimation", StringComparison.OrdinalIgnoreCase));
         }
 
-        var registrationCode = SourceOf("AgentRegistrationWindow.cs");
+        var registrationCode = SourceOf("AgentRegistrationForm.xaml.cs");
 
         Check("registration window builds no colours in C#",
             registrationCode is not null &&
@@ -581,6 +589,13 @@ internal static class Program
         Check("setup holds a single-instance mutex",
             installerCode is not null &&
             installerCode.Contains("Global\\MITO.TRACKER-ASSET.Setup", StringComparison.Ordinal));
+
+        // The downloaded installer is named TrackerAgent.exe, the same as the
+        // agent it is replacing. A kill by name without excluding self made the
+        // wizard vanish right after the asset form.
+        Check("installer never kills its own process",
+            installerCode is not null &&
+            installerCode.Contains("$_.Id -ne", StringComparison.Ordinal));
 
         Check("setup releases its mutex when the window closes",
             installerCode is not null &&

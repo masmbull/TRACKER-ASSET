@@ -279,8 +279,15 @@ class AgentLongPollTest extends TestCase
      */
     public function test_update_all_reports_how_many_devices_were_left_alone(): void
     {
-        AgentRelease::create(['version' => '1.7.47', 'is_current' => true, 'released_at' => now()]);
-        $this->agent->update(['agent_version' => '1.7.47']);
+        // The comparison is against the binary this deployment ships, which
+        // moves with every release. A hardcoded number here turns the test red
+        // on the next version bump for no real reason.
+        $csproj = (string) file_get_contents(base_path('agent/TrackerAgent/TrackerAgent.csproj'));
+        preg_match('/<Version>([^<]+)<\/Version>/', $csproj, $match);
+        $shipped = trim($match[1] ?? '1.7.49');
+
+        AgentRelease::create(['version' => $shipped, 'is_current' => true, 'released_at' => now()]);
+        $this->agent->update(['agent_version' => $shipped]);
 
         AgentApiToken::create([
             'name' => 'behind-laptop',

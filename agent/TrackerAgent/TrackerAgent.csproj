@@ -23,7 +23,17 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.47</Version><!-- 1.7.47: the guard no longer adopts _new_TrackerAgent_*.exe
+          <Version>1.7.49</Version><!-- 1.7.49: the ten-field asset form is embedded in the
+               installer window as a UserControl instead of a separate popup, so
+               it cannot be lost while the install that needs it keeps running.
+               1.7.48: the installer no longer kills itself. The
+               stop-old-agent step ran "Get-Process TrackerAgent | Stop-Process",
+               and the installer downloaded from Releases is itself named
+               TrackerAgent.exe, so the wizard vanished right after the asset form
+               with no result panel. Its own process id is now excluded.
+               The registration form is also regrouped into sections with a
+               footer hint and a polished asset-code bar.
+               1.7.47: the guard no longer adopts _new_TrackerAgent_*.exe
                as a build (those orphan processes locked the 155 MB staging files);
                the install-folder deny no longer inherits into files, so the updater
                can actually replace the exe; stale staging files and orphan staging

@@ -476,15 +476,33 @@ public partial class InstallerWindow : Window
         Report(17, "Menunggu pengisian 10 data aset...");
         EndShimmer();
 
-        var dialog = new AgentRegistrationWindow(lookups) { Owner = this };
+        // Inline, not a popup: the form lives in this window, so it cannot be
+        // lost while the install that needs it keeps running in the background.
+        var form = new AgentRegistrationForm(lookups);
+        var completion = new TaskCompletionSource<bool>();
 
-        if (dialog.ShowDialog() != true || dialog.Fields is null)
+        form.Submitted += fields =>
+        {
+            _registrationFields = fields;
+            completion.TrySetResult(true);
+        };
+
+        form.Cancelled += () => completion.TrySetResult(false);
+
+        RegistrationHost.Child = form;
+        RegistrationHost.Visibility = Visibility.Visible;
+
+        var completed = await completion.Task;
+
+        RegistrationHost.Child = null;
+        RegistrationHost.Visibility = Visibility.Collapsed;
+
+        if (!completed || _registrationFields is null)
         {
             ShowFailure("Pendaftaran dibatalkan. Belum ada data perangkat yang dikirim ke server.");
             return false;
         }
 
-        _registrationFields = dialog.Fields;
         BeginShimmer();
         Report(18, "Data aset lengkap; melanjutkan instalasi...");
 
@@ -1496,6 +1514,12 @@ public partial class InstallerWindow : Window
         // PowerShell is launched elevated once and does the whole stop in one
         // prompt, so the operator sees a single UAC dialog instead of a command that
         // quietly does nothing.
+        // The installer from Releases is itself named TrackerAgent.exe. A blind
+        // "Get-Process TrackerAgent | Stop-Process" killed the wizard that had
+        // just run it - the window vanished right after the asset form, with no
+        // success or failure panel. The current process is excluded by id.
+        var self = Environment.ProcessId;
+
         var script = string.Join("; ", new[]
         {
             "foreach ($t in 'MitoAuditTrackerGuard','MitoAuditTrackerService') {" +
@@ -1504,7 +1528,7 @@ public partial class InstallerWindow : Window
             // End the processes themselves as a backstop: a task that was started
             // outside the scheduler, or an orphan whose parent already died, keeps
             // the handle even after the task is ended.
-            "Get-Process TrackerAgent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+            $"Get-Process TrackerAgent -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {self} }} | Stop-Process -Force -ErrorAction SilentlyContinue",
             "Start-Sleep -Milliseconds 800",
         });
 
