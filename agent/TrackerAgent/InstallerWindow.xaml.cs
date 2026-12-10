@@ -1496,6 +1496,12 @@ public partial class InstallerWindow : Window
         // PowerShell is launched elevated once and does the whole stop in one
         // prompt, so the operator sees a single UAC dialog instead of a command that
         // quietly does nothing.
+        // The installer from Releases is itself named TrackerAgent.exe. A blind
+        // "Get-Process TrackerAgent | Stop-Process" killed the wizard that had
+        // just run it - the window vanished right after the asset form, with no
+        // success or failure panel. The current process is excluded by id.
+        var self = Environment.ProcessId;
+
         var script = string.Join("; ", new[]
         {
             "foreach ($t in 'MitoAuditTrackerGuard','MitoAuditTrackerService') {" +
@@ -1504,7 +1510,7 @@ public partial class InstallerWindow : Window
             // End the processes themselves as a backstop: a task that was started
             // outside the scheduler, or an orphan whose parent already died, keeps
             // the handle even after the task is ended.
-            "Get-Process TrackerAgent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+            $"Get-Process TrackerAgent -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {self} }} | Stop-Process -Force -ErrorAction SilentlyContinue",
             "Start-Sleep -Milliseconds 800",
         });
 

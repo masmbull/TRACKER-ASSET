@@ -81,35 +81,55 @@ public sealed partial class AgentRegistrationWindow : Window
     /// </remarks>
     private void BuildForm()
     {
-        var fields = new (string Label, string Icon, Func<UIElement> Build)[]
+        // Grouped the way an operator thinks about an asset, not as one flat
+        // list of ten: identity first, then who holds it, then what it cost.
+        var groups = new (string Title, (string Label, string Icon, Func<UIElement> Build)[] Fields)[]
         {
-            ("Perusahaan *", "\uE8C9", () => MakeSelect("company_id", "Pilih perusahaan", _lookups.Companies)),
-            ("Kategori *", "\uE8EC", () => MakeSelect("category_id", "Pilih kategori", _lookups.Categories)),
-            ("Lokasi *", "\uE707", () => MakeSelect("location_id", "Pilih lokasi", _lookups.Locations)),
-            ("Status aset *", "\uE9D5", () => MakeSelect("asset_status_id", "Pilih status", _lookups.Statuses)),
-            ("Pemakai", "\uE77B", () => MakeSelect("current_user_id", "Belum ditentukan", _lookups.Users, optional: true)),
-            ("IT PIC", "\uE779", () => MakeSelect("admin_it_pic", "Pilih IT PIC (opsional)", _lookups.Users, optional: true)),
-            ("Tahun pembelian *", "\uE787", () => _purchaseYear = MakeTextBox(
-                DateTime.Now.Year.ToString(CultureInfo.InvariantCulture),
-                placeholder: "Contoh: 2026", icon: "\uE787", maxLength: 4)),
-            ("Vendor", "\uE719", () => _vendor = MakeTextBox(placeholder: "Nama vendor (opsional)", icon: "\uE719")),
-            ("Harga pembelian", "\uE8C7", () => _purchasePrice = MakeTextBox(placeholder: "0", icon: "\uE716", maxLength: 18)),
+            ("Identitas aset", new (string, string, Func<UIElement>)[]
+            {
+                ("Perusahaan *", "\uE8C9", () => MakeSelect("company_id", "Pilih perusahaan", _lookups.Companies)),
+                ("Kategori *", "\uE8EC", () => MakeSelect("category_id", "Pilih kategori", _lookups.Categories)),
+                ("Lokasi *", "\uE707", () => MakeSelect("location_id", "Pilih lokasi", _lookups.Locations)),
+                ("Status aset *", "\uE9D5", () => MakeSelect("asset_status_id", "Pilih status", _lookups.Statuses)),
+            }),
+            ("Penanggung jawab", new (string, string, Func<UIElement>)[]
+            {
+                ("Pemakai", "\uE77B", () => MakeSelect("current_user_id", "Belum ditentukan", _lookups.Users, optional: true)),
+                ("IT PIC", "\uE779", () => MakeSelect("admin_it_pic", "Pilih IT PIC (opsional)", _lookups.Users, optional: true)),
+            }),
+            ("Data pembelian", new (string, string, Func<UIElement>)[]
+            {
+                ("Tahun pembelian *", "\uE787", () => _purchaseYear = MakeTextBox(
+                    DateTime.Now.Year.ToString(CultureInfo.InvariantCulture),
+                    placeholder: "Contoh: 2026", icon: "\uE787", maxLength: 4)),
+                ("Vendor", "\uE719", () => _vendor = MakeTextBox(placeholder: "Nama vendor (opsional)", icon: "\uE719")),
+                ("Harga pembelian", "\uE8C7", () => _purchasePrice = MakeTextBox(placeholder: "0", icon: "\uE716", maxLength: 18)),
+            }),
         };
 
         // Each field is two cells wide in a two-column grid, so the pairs are laid
-        // out row by row: 1-2, 3-4, and so on.
-        for (var i = 0; i < fields.Length; i++)
-        {
-            var row = i / 2;
-            var column = i % 2;
+        // out row by row: 1-2, 3-4, and so on. A section header takes a whole row.
+        var row = 0;
+        var index = 1;
 
-            while (FormPanel.RowDefinitions.Count <= row)
+        foreach (var group in groups)
+        {
+            EnsureRow(row);
+            AddSectionHeader(row, group.Title);
+            row++;
+
+            for (var i = 0; i < group.Fields.Length; i++)
             {
-                FormPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                if (i % 2 == 0)
+                {
+                    EnsureRow(row);
+                }
+
+                var field = group.Fields[i];
+                AddField(row, (i % 2) * 2, $"{index++} · {field.Label}", field.Icon, field.Build());
             }
 
-            var index = i + 1;
-            AddField(row, column * 2, $"{index} · {fields[i].Label}", fields[i].Icon, fields[i].Build());
+            row += (group.Fields.Length + 1) / 2;
         }
 
         foreach (var key in new[] { "company_id", "category_id" })
@@ -219,6 +239,53 @@ public sealed partial class AgentRegistrationWindow : Window
 
         FormPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, duration) { EasingFunction = ease });
         translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, duration) { EasingFunction = ease });
+    }
+
+    /// <summary>Grows the grid to hold a row, if it does not exist yet.</summary>
+    private void EnsureRow(int row)
+    {
+        while (FormPanel.RowDefinitions.Count <= row)
+        {
+            FormPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+    }
+
+    /// <summary>
+    /// A full-width section title above its fields: short brand rule, the name,
+    /// then nothing else - the fields below carry their own labels.
+    /// </summary>
+    private void AddSectionHeader(int row, string title)
+    {
+        var header = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, row == 0 ? 0 : 12, 0, 11),
+        };
+
+        header.Children.Add(new Border
+        {
+            Width = 3,
+            Height = 14,
+            CornerRadius = new CornerRadius(2),
+            Background = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26)),
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        header.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x18, 0x28)),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        Grid.SetRow(header, row);
+        Grid.SetColumn(header, 0);
+        Grid.SetColumnSpan(header, 3);
+
+        FormPanel.Children.Add(header);
     }
 
     /// <summary>One label + control pair, placed in the two-column grid.</summary>
@@ -397,6 +464,17 @@ public sealed partial class AgentRegistrationWindow : Window
     private void Submit()
     {
         ValidationText.Text = string.Empty;
+        ValidationIcon.Visibility = Visibility.Collapsed;
+        FooterHint.Visibility = Visibility.Visible;
+
+        // One place that shows an error: the message replaces the "required"
+        // hint, and the warning icon appears with it.
+        void ShowValidation(string message)
+        {
+            ValidationText.Text = message;
+            ValidationIcon.Visibility = Visibility.Visible;
+            FooterHint.Visibility = Visibility.Collapsed;
+        }
 
         RegistrationChoice? ReadRequired(string key, string label)
         {
@@ -405,7 +483,7 @@ public sealed partial class AgentRegistrationWindow : Window
                 return selected;
             }
 
-            ValidationText.Text = $"Pilih {label}.";
+            ShowValidation($"Pilih {label}.");
             return null;
         }
 
@@ -422,7 +500,7 @@ public sealed partial class AgentRegistrationWindow : Window
         if (!int.TryParse(_purchaseYear.Text.Trim(), out var year) ||
             year < 1900 || year > DateTime.Now.Year + 2)
         {
-            ValidationText.Text = "Tahun pembelian tidak valid.";
+            ShowValidation("Tahun pembelian tidak valid.");
             return;
         }
 
@@ -441,7 +519,7 @@ public sealed partial class AgentRegistrationWindow : Window
                     CultureInfo.InvariantCulture, out var parsed) || parsed < 0)
             {
 
-                ValidationText.Text = "Harga pembelian harus berupa angka nol atau lebih.";
+                ShowValidation("Harga pembelian harus berupa angka nol atau lebih.");
                 return;
             }
 

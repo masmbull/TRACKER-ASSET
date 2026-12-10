@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Daftarkan perangkat · TRACKER-ASSET"
         Icon="mito-icon.png"
-        Width="780" Height="700"
-        MinWidth="720" MinHeight="600"
+        Width="820" Height="740"
+        MinWidth="760" MinHeight="620"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         FontFamily="Segoe UI"
@@ -385,72 +385,89 @@
         </Style>
     </Window.Resources>
 
-    <Border Background="#F3F4F6" Padding="18">
+    <Border Background="#F3F4F6" Padding="20">
         <Border Background="#FFFFFF"
                 BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
-                CornerRadius="10">
+                CornerRadius="12">
             <Border.Effect>
-                <DropShadowEffect ShadowDepth="1" BlurRadius="14" Opacity="0.07" Color="#101828"/>
+                <DropShadowEffect ShadowDepth="2" BlurRadius="18" Opacity="0.08" Color="#101828"/>
             </Border.Effect>
 
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
+                <!-- Brand accent: the card reads as MITO even before the logo. -->
+                <Border Grid.Row="0" Height="3" Background="{StaticResource BrandBrush}"
+                        CornerRadius="12,12,0,0"/>
+
                 <!-- Header -->
-                <Border Grid.Row="0" Padding="24,20,24,18"
+                <Border Grid.Row="1" Padding="26,22,26,20"
                         BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="0" Width="46" Height="46" CornerRadius="10"
+                        <Border Grid.Column="0" Width="48" Height="48" CornerRadius="12"
                                 Background="{StaticResource BrandBrush}">
-                            <Image Source="mito-logo-white.png" Width="34" MaxHeight="26" Stretch="Uniform"
+                            <Image Source="mito-logo-white.png" Width="35" MaxHeight="27" Stretch="Uniform"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
-                        <StackPanel Grid.Column="1" Margin="15,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="Daftarkan perangkat baru"
-                                       FontSize="18" FontWeight="SemiBold"
+                                       FontSize="19" FontWeight="SemiBold"
                                        Foreground="{StaticResource NeutralTextBrush}"/>
                             <TextBlock Text="Lengkapi 10 data aset. Informasi teknis dari agent tersimpan otomatis."
                                        FontSize="12.5"
                                        Foreground="{StaticResource MutedTextBrush}"
-                                       Margin="0,3,0,0"/>
+                                       Margin="0,4,0,0"/>
                         </StackPanel>
+
+                        <Border Grid.Column="2" VerticalAlignment="Center"
+                                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1"
+                                CornerRadius="999" Padding="11,4">
+                            <TextBlock Text="ASET BARU" FontSize="10" FontWeight="Bold"
+                                       Foreground="#B42318"/>
+                        </Border>
                     </Grid>
                 </Border>
 
                 <!-- Body: asset code bar, then the ten fields in two columns -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
                     <ScrollViewer.Resources>
                         <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/>
                     </ScrollViewer.Resources>
 
-                    <StackPanel Margin="24,16,24,4">
+                    <StackPanel Margin="26,18,26,6">
                         <!-- The one value the operator cannot type gets its own bar
                              instead of a disabled field among the ten. -->
                         <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1"
-                                CornerRadius="8" Padding="14,11" Margin="0,0,0,18">
+                                CornerRadius="8" Padding="14,12" Margin="0,0,0,20">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Text="&#xE8EF;"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="15"
-                                           Foreground="#B45309"
-                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="7"
+                                        Background="#FEF3C7" VerticalAlignment="Center" Margin="0,0,11,0">
+                                    <TextBlock Text="&#xE8EF;"
+                                               FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                               Foreground="#B45309"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
 
-                                <StackPanel Grid.Column="1">
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="KODE ASET" FontSize="10" FontWeight="SemiBold"
                                                Foreground="#B45309" Margin="0,0,0,2"/>
                                     <TextBlock x:Name="AssetCodeText"
@@ -459,6 +476,13 @@
                                                Foreground="#92400E"
                                                TextWrapping="Wrap"/>
                                 </StackPanel>
+
+                                <Border Grid.Column="2" VerticalAlignment="Center"
+                                        BorderBrush="#FDE68A" BorderThickness="1"
+                                        Background="#FFFBEB" CornerRadius="999" Padding="9,3">
+                                    <TextBlock Text="OTOMATIS" FontSize="9.5" FontWeight="Bold"
+                                               Foreground="#B45309"/>
+                                </Border>
                             </Grid>
                         </Border>
 
@@ -475,7 +499,7 @@
                 </ScrollViewer>
 
                 <!-- Footer -->
-                <Border Grid.Row="2" Padding="24,14,24,18"
+                <Border Grid.Row="3" Padding="26,14,26,18"
                         BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -483,18 +507,25 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="ValidationIcon" Text="&#xE7BA;"
-                                       FontFamily="Segoe MDL2 Assets" FontSize="13"
-                                       Foreground="{StaticResource ErrorBrush}"
-                                       VerticalAlignment="Center" Margin="0,0,7,0"
-                                       Visibility="Collapsed"/>
-                            <TextBlock x:Name="ValidationText"
-                                       FontSize="12.5"
-                                       Foreground="{StaticResource ErrorBrush}"
-                                       TextWrapping="Wrap"
-                                       MaxWidth="380"
-                                       VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="ValidationIcon" Text="&#xE7BA;"
+                                           FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                           Foreground="{StaticResource ErrorBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,7,0"
+                                           Visibility="Collapsed"/>
+                                <TextBlock x:Name="ValidationText"
+                                           FontSize="12.5"
+                                           Foreground="{StaticResource ErrorBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="380"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock x:Name="FooterHint"
+                                       Text="Wajib diisi: kolom bertanda *"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource FaintTextBrush}"
+                                       Margin="0,2,0,0"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">

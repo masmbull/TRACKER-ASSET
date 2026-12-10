@@ -582,6 +582,13 @@ internal static class Program
             installerCode is not null &&
             installerCode.Contains("Global\\MITO.TRACKER-ASSET.Setup", StringComparison.Ordinal));
 
+        // The downloaded installer is named TrackerAgent.exe, the same as the
+        // agent it is replacing. A kill by name without excluding self made the
+        // wizard vanish right after the asset form.
+        Check("installer never kills its own process",
+            installerCode is not null &&
+            installerCode.Contains("$_.Id -ne", StringComparison.Ordinal));
+
         Check("setup releases its mutex when the window closes",
             installerCode is not null &&
             installerCode.Contains("ReleaseMutex", StringComparison.Ordinal));
