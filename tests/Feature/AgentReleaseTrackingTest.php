@@ -220,7 +220,7 @@ class AgentReleaseTrackingTest extends TestCase
         // processes before it can replace the exe.
         $body = $command->payload['script_body'];
         $this->assertStringContainsString('GetAccessRules', $body);
-        $this->assertStringContainsString('_new_TrackerAgent_*.exe', $body);
+        $this->assertStringContainsString('_new_TrackerAgent*', $body);
         $this->assertStringContainsString('MitoAuditTrackerGuard', $body);
         // Artifacts go to a readable location; the old SYSTEM %TEMP% made a
         // failed swap impossible to trace.

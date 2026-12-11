@@ -19,7 +19,7 @@ internal static class UpdateArtifacts
     /// <summary>Patterns owned by the update flow, never by the installed build.</summary>
     internal static readonly string[] StagingPatterns =
     {
-        "_new_TrackerAgent_*.exe",
+        "_new_TrackerAgent*.exe",
         "_update_status_*.txt",
         "_update_runner.bat",
         "_check_TrackerAgent_*.exe",
@@ -88,7 +88,7 @@ internal static class UpdateArtifacts
 
                 if (string.IsNullOrWhiteSpace(path) ||
                     !path.StartsWith(InstallCheck.InstallDir, StringComparison.OrdinalIgnoreCase) ||
-                    !Path.GetFileName(path).StartsWith("_new_TrackerAgent_", StringComparison.OrdinalIgnoreCase))
+                    !Path.GetFileName(path).StartsWith("_new_TrackerAgent", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
