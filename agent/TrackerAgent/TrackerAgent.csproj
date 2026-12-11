@@ -23,7 +23,13 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.51</Version><!-- 1.7.51: the guard revives a dead SYSTEM daemon, so
+          <Version>1.7.52</Version><!-- 1.7.52: the update swap renames the running exe
+               instead of deleting it, so no agent process has to be killed to
+               make room. A SYSTEM update restarts its task with /End then /Run
+               (a task stuck in Running refused /Run, which is how a machine
+               ended with no agent and no tray). A user-session update restarts
+               the tray on the new build.
+               1.7.51: the guard revives a dead SYSTEM daemon, so
                elevated scripts stop falling back to a UAC prompt on the user tray.
                1.7.50: the update swap runner ends the other agent
                copies (tray + daemon) before replacing the exe. Both held the

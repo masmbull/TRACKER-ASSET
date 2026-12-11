@@ -693,6 +693,12 @@ internal static class Program
         Check("the updater reuses one staging file",
             updaterCode is not null &&
             updaterCode.Contains("\"_new_TrackerAgent.exe\"", StringComparison.Ordinal));
+        // Renaming a running exe is allowed where deleting it is not; the old
+        // delete-first loop is what forced the tray to be killed every update.
+        Check("the swap renames the running exe instead of deleting it",
+            updaterCode is not null &&
+            updaterCode.Contains(".old", StringComparison.Ordinal) &&
+            updaterCode.Contains("IS_SYSTEM", StringComparison.Ordinal));
 
         Check("folder protection applies", InstallFolderProtection.Protect(dir.Path, out _));
         var denies = new FileInfo(installed).GetAccessControl()
