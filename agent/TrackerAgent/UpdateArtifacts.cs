@@ -23,6 +23,9 @@ internal static class UpdateArtifacts
         "_update_status_*.txt",
         "_update_runner.bat",
         "_check_TrackerAgent_*.exe",
+        // The running exe renamed out of the way by the swap. It stays locked
+        // until the process that owns it exits, so this is best effort.
+        "*.old",
     };
 
     /// <summary>

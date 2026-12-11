@@ -1764,8 +1764,7 @@ public static class AgentRunner
                             // otherwise. The only honest moment to settle this row
                             // is after the call returns.
                             if (AutoUpdater.PerformUpdate(url, token, downloadUrl,
-                                onProgress: (pct, stage) => Api.ReportProgress(url, token, id, pct, stage),
-                                resumeAsDaemon: IsElevated()))
+                                onProgress: (pct, stage) => Api.ReportProgress(url, token, id, pct, stage)))
                             {
                                 Api.Ack(url, token, id, "done", new Dictionary<string, string>
                                 {

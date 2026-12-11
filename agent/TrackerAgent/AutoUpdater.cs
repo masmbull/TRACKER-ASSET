@@ -94,15 +94,10 @@ public static class AutoUpdater
     /// route the operator pointed at. This used to be ignored in favour of a
     /// hardcoded /agent/download, which made the payload decoration only.
     /// </param>
-    /// <param name="resumeAsDaemon">
-    /// True when this process is the SYSTEM daemon, so the swap re-triggers the
-    /// boot task instead of launching a tray. A tray started from session 0 has no
-    /// desktop and exits, which is how an updated machine went silent.
-    /// </param>
     /// <summary>Why the last PerformUpdate returned false. Shown in the fleet dialog.</summary>
     public static string LastError { get; private set; } = string.Empty;
 
-    public static bool PerformUpdate(string serverUrl, string token, string? payloadUrl = null, Action<int, string>? onProgress = null, bool resumeAsDaemon = false)
+    public static bool PerformUpdate(string serverUrl, string token, string? payloadUrl = null, Action<int, string>? onProgress = null)
     {
         LastError = string.Empty;
 
@@ -276,53 +271,40 @@ public static class AutoUpdater
 
             Console.WriteLine($"[OK] Downloaded new version ({fi.Length / 1024 / 1024:N1} MB). Preparing swap...");
 
-            // Restart without CLI flags so installed config launches the tray
-            // and repairs the Run key instead of reviving a headless daemon.
+            // The swap renames the running exe instead of deleting it.
             //
-            // Bounded, and it ALWAYS ends by launching the installed exe.
+            // Windows refuses to delete a mapped image, but it allows the rename:
+            // the running processes keep the renamed file open and the canonical
+            // path is free for the new build. That removes the reason the old
+            // runner had to kill the tray (and the daemon) before every update -
+            // which is exactly how an updated machine ended with no tray icon
+            // and, when the task could not be restarted, no agent at all.
             //
-            // The previous version looped `del` until the old exe was gone and
-            // only then moved the new one in. If the delete never succeeded -
-            // antivirus holding the 160 MB file, a handle still open after the
-            // agent exited - that loop ran forever: the move and the restart
-            // never happened, and the machine was left with NO agent at all,
-            // silent on the fleet until someone walked over to it. Two machines
-            // died exactly this way. Now the retry is capped; on success it swaps
-            // and launches the new build, and on failure it launches whatever exe
-            // is present - so the worst case is "still the old version, still
-            // reporting", never "no agent".
-            // How the agent comes back after the swap. A SYSTEM daemon must resume as
-// the daemon (re-trigger the boot task), not as a tray - a tray launched
-// from session 0 has no desktop and dies, leaving the machine silent. A
-// user-mode agent resumes as the tray. The caller tells us which we are.
-            var restartLine = resumeAsDaemon
-                // Re-run the registered task; it carries the daemon's own
-                // --url/--token, so nothing has to be reconstructed here.
-                ? $"schtasks /Run /TN \"{AgentRunner.SystemTaskNameForRestart}\" >nul 2>&1"
-                : "if exist \"%TARGET%\" start \"\" \"%TARGET%\"";
-
+            // Bounded, and on failure it keeps the working exe and reports
+            // "fallback" - never "no agent".
+            //
+            // The restart depends on who runs this: a SYSTEM daemon restarts its
+            // task (a tray started from session 0 has no desktop and dies); a
+            // user-session agent brings its tray back on the new build.
             var statusPath = Path.Combine(currentDir, $"_update_status_{Guid.NewGuid():N}.txt");
             // ping is used instead of `timeout`: with no console attached (the
             // launcher is hidden) `timeout` fails immediately with an input
-            // redirection error, so the delete raced the still-running agent.
+            // redirection error, so the rename raced the still-running agent.
             var scriptContent = $@"@echo off
 ping -n 4 127.0.0.1 >nul 2>&1
 set ""TARGET={currentExe}""
 set ""NEW={tempNewExe}""
 set ""STATUS={statusPath}""
+set ""OLD=%TARGET%.%RANDOM%.old""
+set ""IS_SYSTEM=0""
+for /f ""delims="" %%u in ('whoami') do if /i ""%%u""==""nt authority\system"" set ""IS_SYSTEM=1""
 set /a tries=0
 
 :retry
-rem The old agent runs twice on a normal machine (tray in the user session and
-rem the SYSTEM daemon), and every copy holds its own exe open - the swap could
-rem therefore never delete it and always fell back. Kill them first, matching on
-rem the install folder so a setup wizard from Downloads (same file name) stays
-rem alive. A SYSTEM process this runner cannot end is left to its own daemon.
-powershell -NoProfile -WindowStyle Hidden -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.Name -like '_new_*' -or ($_.Name -eq 'TrackerAgent.exe' -and (-not $_.ExecutablePath -or $_.ExecutablePath -like '{currentDir}\*')) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}""
-del /f /q ""%TARGET%"" >nul 2>&1
+move /y ""%TARGET%"" ""%OLD%"" >nul 2>&1
 if not exist ""%TARGET%"" goto install
 set /a tries+=1
-if %tries% geq 30 goto fallback
+if %tries% geq 15 goto fallback
 ping -n 2 127.0.0.1 >nul 2>&1
 goto retry
 
@@ -339,7 +321,21 @@ rem 155 MB, and the startup sweep removes it when it goes stale.
 echo fallback > ""%STATUS%""
 
 :launch
-{restartLine}
+if ""%IS_SYSTEM%""==""1"" (
+    rem The task can stay ""Running"" after its process was ended, and /Run then
+    rem refuses. /End first resets it so the daemon really comes back.
+    schtasks /End /TN ""{AgentRunner.SystemTaskNameForRestart}"" >nul 2>&1
+    schtasks /Run /TN ""{AgentRunner.SystemTaskNameForRestart}"" >nul 2>&1
+) else (
+    rem The old tray still runs from the renamed file and holds the tray mutex,
+    rem so the new build would exit on start. End the user-session copies (a
+    rem setup wizard from Downloads keeps the same name and is left alone),
+    rem then start the new tray - the icon is gone for a second, not a day.
+    powershell -NoProfile -WindowStyle Hidden -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.Name -eq 'TrackerAgent.exe' -and $_.ExecutablePath -like '{currentDir}\*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}""
+    ping -n 3 127.0.0.1 >nul 2>&1
+    if exist ""%TARGET%"" start """" ""%TARGET%""
+)
+del /f /q ""%OLD%"" >nul 2>&1
 del /f /q ""%~f0"" >nul 2>&1
 ";
             File.WriteAllText(updateScript, scriptContent, System.Text.Encoding.ASCII);
