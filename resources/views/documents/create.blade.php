@@ -53,7 +53,7 @@
                 <x-input id="file_path" name="file_path" label="File Path *" required :value="old('file_path')" placeholder="/storage/docs/..." />
                 <x-input id="file_type" name="file_type" label="File Type *" required :value="old('file_type')" placeholder="pdf, docx, etc." />
                 <x-input id="penyerah" name="penyerah" label="Penyerah (IT) *" required :value="old('penyerah')" placeholder="Nama Penyerah" />
-                <x-input id="penerima" name="penerima" label="Penerima (IT) *" required :value="old('penerima')" placeholder="Nama Penerima" />
+                <x-input id="penerima" name="penerima" label="Penerima (User) *" required :value="old('penerima')" placeholder="Nama Penerima" />
                 <x-input id="user_name" name="user_name" label="USER / Nama *" required :value="old('user_name')" placeholder="Nama User" />
                 <x-input id="tangan_tangan" name="tangan_tangan" label="Tangan Tangan" :value="old('tangan_tangan')" placeholder="Contoh: SE, MENGETAHUI, dan sebagainya" help="* Kolom ini bisa dihapus jika tidak relevan" />
                 <div class="md:col-span-2 mb-3">

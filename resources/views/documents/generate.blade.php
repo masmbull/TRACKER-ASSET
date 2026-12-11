@@ -86,6 +86,13 @@
                         <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-200">Saya yang menerima</span>
                     </label>
                 </div>
+                {{-- The two columns as they will be printed. Picking the wrong
+                     side silently swapped IT and the employee on the signed PDF,
+                     which was reported as "my name is under User but I am IT". --}}
+                <div class="mt-3 flex flex-col gap-1 rounded-[4px] border border-gray-200 bg-white px-3 py-2 text-theme-xs text-gray-600 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                    <span>Kolom Penyerah: <strong id="preview-sender" class="font-semibold text-gray-800 dark:text-white">—</strong></span>
+                    <span>Kolom Penerima: <strong id="preview-receiver" class="font-semibold text-gray-800 dark:text-white">—</strong></span>
+                </div>
             </div>
 
             @if($asset)
@@ -423,6 +430,21 @@
 
             const checkedRole = () => roleCard.querySelector('input[name="operator_role"]:checked')?.value || 'sender';
 
+            // Mirror the two signature columns of the PDF, so the operator sees
+            // the swap before signing rather than after: the document is printed
+            // from these exact two values.
+            const updatePreview = () => {
+                const read = (name) => document.querySelector(`[name="${name}"]`)?.value.trim() || '—';
+                const sender = document.getElementById('preview-sender');
+                const receiver = document.getElementById('preview-receiver');
+                if (sender) sender.textContent = read('signatory_menyerahkan');
+                if (receiver) receiver.textContent = read('signatory_menerima');
+            };
+
+            ['signatory_menyerahkan', 'signatory_menerima'].forEach((name) => {
+                document.querySelector(`[name="${name}"]`)?.addEventListener('input', updatePreview);
+            });
+
             // The employee always takes the side the operator did not choose.
             // Both signature names then come from the A/B party fields, so a
             // change of role can never leave the administrator's name on both.
@@ -447,9 +469,11 @@
                 }
 
                 if (!onlyEmpty) applyStatement();
+                updatePreview();
             };
 
             applyRole(checkedRole(), true);
+            updatePreview();
 
             roleCard.querySelectorAll('input[name="operator_role"]').forEach((radio) => {
                 radio.addEventListener('change', () => {
@@ -462,6 +486,7 @@
             // employee typed into user_name still fills the opposite signature
             // box instead of leaving both empty.
             syncEmployee();
+                updatePreview();
             });
         }
 
