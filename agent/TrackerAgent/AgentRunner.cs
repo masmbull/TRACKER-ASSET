@@ -1202,6 +1202,33 @@ public static class AgentRunner
         }
     }
 
+    /// <summary>
+    /// Starts the SYSTEM daemon task when its marker is stale.
+    /// </summary>
+    /// <remarks>
+    /// Called by the guard, which already runs as SYSTEM every minute. It is
+    /// what makes a killed daemon come back without a reboot - and a dead
+    /// daemon is what forces the user-session tray to handle elevated scripts
+    /// itself, producing a UAC prompt on machines that were sold as managed.
+    /// Best effort: a machine without the task simply logs nothing new.
+    /// </remarks>
+    static void EnsureSystemDaemonRunning()
+    {
+        try
+        {
+            if (IsSystemDaemonAlive())
+            {
+                return;
+            }
+
+            Run("schtasks", $"/Run /TN \"{SystemTaskName}\"", 30);
+        }
+        catch
+        {
+            // Guard work must never throw; the next tick tries again.
+        }
+    }
+
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     private static extern uint WTSGetActiveConsoleSessionId();
 
@@ -2417,6 +2444,13 @@ public static class AgentRunner
             // runs every minute on every laptop.
             if (GuardSeesHealthyAgent(targetDir))
             {
+                // A healthy exe says nothing about the daemon being alive. An
+                // update kills the SYSTEM daemon while swapping, and if nothing
+                // brings it back the tray has to answer elevated scripts itself
+                // - which is the UAC prompt an operator with an installed
+                // service should never see. The guard runs as SYSTEM, so it can
+                // start the task without anybody typing a password.
+                EnsureSystemDaemonRunning();
                 return 0;
             }
 
