@@ -173,8 +173,8 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_updating_one_device_targets_only_that_device(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.7.47');
-        $other = $this->makeToken('MITO-0002', '1.7.47');
+        $target = $this->makeToken('MITO-0001', '1.7.52');
+        $other = $this->makeToken('MITO-0002', '1.7.52');
 
         $this->actingAs($admin)
             ->from(route('agent.fleet'))
@@ -196,13 +196,14 @@ class AgentReleaseTrackingTest extends TestCase
     /**
      * The built-in updater of 1.7.44 resumes a partial download with a Range
      * the new binary cannot satisfy (416); 1.7.45/1.7.46 still cannot swap the
-     * exe because the folder denies Delete. Every build before 1.7.47 must take
-     * the SYSTEM bootstrap path instead of that broken updater.
+     * exe because the folder denies Delete; 1.7.47-1.7.51 could leave a machine
+     * with no tray or no daemon after a swap. Every build before 1.7.52 takes
+     * the SYSTEM bootstrap path instead of that updater.
      */
     public function test_an_old_agent_gets_a_bootstrap_script_instead_of_the_builtin_update(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        AgentRelease::ship('1.7.47');
+        AgentRelease::ship('1.7.52');
         $old = $this->makeToken('MITO-0001', '1.7.44');
 
         $this->actingAs($admin)->postJson(route('agent.updateOne', $old))->assertOk();
@@ -239,12 +240,12 @@ class AgentReleaseTrackingTest extends TestCase
         );
     }
 
-    /** 1.7.47 itself has the fixed updater and takes the normal fast path. */
+    /** 1.7.52 itself has the fixed updater and takes the normal fast path. */
     public function test_a_current_agent_uses_the_builtin_update(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        AgentRelease::ship('1.7.47');
-        $current = $this->makeToken('MITO-0002', '1.7.47');
+        AgentRelease::ship('1.7.52');
+        $current = $this->makeToken('MITO-0002', '1.7.52');
 
         $this->actingAs($admin)->postJson(route('agent.updateOne', $current))->assertOk();
 
@@ -259,7 +260,7 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_a_per_device_update_carries_the_download_url(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.7.47');
+        $target = $this->makeToken('MITO-0001', '1.7.52');
 
         $this->actingAs($admin)->post(route('agent.updateOne', $target));
 
@@ -284,7 +285,7 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_update_actions_return_a_command_id_for_the_progress_modal(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.7.47');
+        $target = $this->makeToken('MITO-0001', '1.7.52');
         // A separate device behind the shipped build: Update All should still
         // queue for it even though the other token is already current.
         $this->makeToken('MITO-0002', '1.7.44');
