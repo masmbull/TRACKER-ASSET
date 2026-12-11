@@ -15,8 +15,15 @@ use Illuminate\Support\Facades\URL;
  */
 class AgentBootstrap
 {
-    /** The oldest build whose own updater can be trusted for future versions. */
-    public const MIN_SELF_UPDATE_VERSION = '1.7.47';
+    /**
+     * The oldest build whose own updater can be trusted for future versions.
+     *
+     * 1.7.52 is the first one that renames the running exe instead of killing
+     * it, and that resets a stuck task with /End before /Run. Everything below
+     * it gets this bootstrap instead: 1.7.44-1.7.46 could not swap at all, and
+     * 1.7.47-1.7.51 could leave a machine with no tray or no daemon.
+     */
+    public const MIN_SELF_UPDATE_VERSION = '1.7.52';
 
     /** Payload for the bootstrap script command. */
     public static function payload(?string $createdBy = null): array
