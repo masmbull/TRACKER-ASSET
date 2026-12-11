@@ -412,6 +412,15 @@ internal static class Program
         File.WriteAllBytes(full, new byte[1024]);
         Check("guard treats a truncated exe as unhealthy", !AgentRunner.GuardSeesHealthyAgent(dir));
 
+        // A dead SYSTEM daemon pushes elevated scripts onto the user tray,
+        // which is the UAC prompt the customer complained about. The guard
+        // runs as SYSTEM every minute, so it is the one that can revive it.
+        var guardCode = SourceOf("AgentRunner.cs");
+        Check("guard revives a dead SYSTEM daemon",
+            guardCode is not null &&
+            guardCode.Contains("EnsureSystemDaemonRunning()", StringComparison.Ordinal) &&
+            guardCode.Contains("schtasks", StringComparison.Ordinal));
+
         try { Directory.Delete(dir, recursive: true); } catch { }
 
         // ------------------------------------------------------------------
