@@ -24,6 +24,7 @@ passwords, API tokens, private keys, or live configuration values.
 | [`audit-workflow.md`](audit-workflow.md) | Server-side audit comparison and review |
 | [`audit-api.md`](audit-api.md) | Agent API, authentication, telemetry, and commands |
 | [`remote-dropdown.md`](remote-dropdown.md) | RustDesk / UltraViewer / MeshCentral selection, detection, and RDP removal |
+| [`self-host-remote-servers.md`](self-host-remote-servers.md) | Docker install for RustDesk Server and MeshCentral, plus app wiring |
 | [`import-workflow.md`](import-workflow.md) | Spreadsheet staging, mapping, validation, and import |
 | [`ike-bast-inspection.md`](ike-bast-inspection.md) | IKE BAST receiving inspection |
 | [`m365-directory.md`](m365-directory.md) | Optional Entra and Microsoft Graph directory integration |
