@@ -29,6 +29,12 @@ And from the deep-inventory `AgentFingerprint.payload['software']` (or the
 `AgentSoftware` rows it produces): any DisplayName containing `RustDesk`,
 `UltraViewer`/`DucFabulous`, or `MeshCentral`/`Mesh Commander`/`Mesh Agent`.
 
+Agent **1.7.56** also reports `remote_tools` and `rustdesk_id` in its heartbeat:
+the first is a comma list of tools found at standard install paths or running as
+processes; the second is read from the device's own `RustDesk2.toml`. The agent
+never launches a client or sends a relay key/password to discover this. Devices
+on older builds still work through the software inventory above.
+
 `app/Support/RemoteTools.php` is the single source of truth for the order, the
 labels, detection and URL building.
 
