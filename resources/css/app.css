@@ -2449,16 +2449,6 @@
     animation: loader-breathe 2.2s ease-in-out infinite;
   }
 
-  /* Button busy state: spinner slot shown by app.js. */
-  .btn-spinner {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 9999px;
-    border: 2px solid currentColor;
-    border-top-color: transparent;
-    animation: spin 0.7s linear infinite;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .animate-fade-up,
     .animate-fade-in,

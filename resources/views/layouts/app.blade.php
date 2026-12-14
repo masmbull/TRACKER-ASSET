@@ -664,7 +664,13 @@
                         icon = `<span class="text-success-500">${uiIcon('success')}</span>`;
                     } else if (step.state === 'active') {
                         tone = 'font-medium text-gray-800 dark:text-gray-100';
-                        icon = '<span class="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent"></span>';
+                        // The branded mark instead of a generic wheel, matching
+                        // the loader at the top of this same dialog.
+                        icon = '<span class="relative flex h-5 w-5 items-center justify-center">'
+                            + '<span class="absolute inset-0 rounded-sm bg-white dark:bg-gray-800"></span>'
+                            + '<img src="{{ asset('images/mito-icon.png') }}" alt="" class="relative h-3 w-3 rounded-sm">'
+                            + '<span class="mito-loader-ring absolute -inset-0.5 rounded-sm" style="--ring-w: 1.5px"></span>'
+                            + '</span>';
                     } else if (step.state === 'failed') {
                         tone = 'font-medium text-error-500';
                         icon = `<span class="text-error-500">${uiIcon('error')}</span>`;

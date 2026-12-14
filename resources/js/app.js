@@ -347,14 +347,11 @@ document.addEventListener('submit', (event) => {
     showProcessModal();
 
     if (submit) {
+        // Busy state without a second spinner: the process modal already shows
+        // the branded loader at the top, and the button wheel next to it read as
+        // two different loading indicators for the same request.
         submit.disabled = true;
         submit.setAttribute('aria-busy', 'true');
-        if (!submit.querySelector('.btn-spinner')) {
-            const spinner = document.createElement('span');
-            spinner.className = 'btn-spinner';
-            spinner.setAttribute('aria-hidden', 'true');
-            submit.prepend(spinner);
-        }
         submit.classList.add('opacity-80');
     }
 });
@@ -478,7 +475,6 @@ window.addEventListener('pageshow', () => {
             button.disabled = false;
             button.removeAttribute('aria-busy');
             button.classList.remove('opacity-80');
-            button.querySelector('.btn-spinner')?.remove();
         });
     });
 });
