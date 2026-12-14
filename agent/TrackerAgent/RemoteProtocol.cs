@@ -19,7 +19,17 @@ internal static class RemoteProtocol
 {
     private const string Scheme = "tracker-remote";
 
-    /// <summary>Register the handler under HKCU, so no elevation is required.</summary>
+    /// <summary>
+    /// Register the handler for the current user, and for every user when the
+    /// caller is elevated (the SYSTEM daemon is).
+    /// </summary>
+    /// <remarks>
+    /// HKCU alone covers only the Windows account that runs the agent. An
+    /// operator who logs in with another account on the same laptop - or a
+    /// freshly created profile - got no handler and had to run the .reg by
+    /// hand. The machine-wide key removes that, and is written only when the
+    /// process already has the rights, so the tray path never prompts.
+    /// </remarks>
     internal static void EnsureRegistered()
     {
         try
@@ -35,24 +45,35 @@ internal static class RemoteProtocol
                 return;
             }
 
-            using var root = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + Scheme);
-            if (root is null)
+            Write(Registry.CurrentUser, exe);
+
+            if (AgentRunner.IsProcessElevated())
             {
-                return;
+                Write(Registry.LocalMachine, exe);
             }
-
-            root.SetValue(string.Empty, "URL:TRACKER Remote");
-            root.SetValue("URL Protocol", string.Empty);
-
-            using var command = root.CreateSubKey(@"shell\open\command");
-            command?.SetValue(string.Empty, $"\"{exe}\" --remote \"%1\"");
         }
         catch (Exception ex)
         {
-            // A locked-down policy may refuse HKCU writes. The web page still
+            // A locked-down policy may refuse the write. The web page still
             // offers the .reg fallback, so this must never stop the tray.
             AgentLog.Write($"Could not register remote protocol: {ex.Message}");
         }
+    }
+
+    private static void Write(RegistryKey hive, string exe)
+    {
+        using var root = hive.CreateSubKey(@"Software\Classes\" + Scheme);
+
+        if (root is null)
+        {
+            return;
+        }
+
+        root.SetValue(string.Empty, "URL:TRACKER Remote");
+        root.SetValue("URL Protocol", string.Empty);
+
+        using var command = root.CreateSubKey(@"shell\open\command");
+        command?.SetValue(string.Empty, $"\"{exe}\" --remote \"%1\"");
     }
 
     /// <summary>Open UltraViewer from a tracker-remote:&lt;payload&gt; URL.</summary>
