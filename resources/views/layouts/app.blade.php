@@ -664,7 +664,13 @@
                         icon = `<span class="text-success-500">${uiIcon('success')}</span>`;
                     } else if (step.state === 'active') {
                         tone = 'font-medium text-gray-800 dark:text-gray-100';
-                        icon = '<span class="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent"></span>';
+                        // The branded mark instead of a generic wheel, matching
+                        // the loader at the top of this same dialog.
+                        icon = '<span class="relative flex h-5 w-5 items-center justify-center">'
+                            + '<span class="absolute inset-0 rounded-sm bg-white dark:bg-gray-800"></span>'
+                            + '<img src="{{ asset('images/mito-icon.png') }}" alt="" class="relative h-3 w-3 rounded-sm">'
+                            + '<span class="mito-loader-ring absolute -inset-0.5 rounded-sm" style="--ring-w: 1.5px"></span>'
+                            + '</span>';
                     } else if (step.state === 'failed') {
                         tone = 'font-medium text-error-500';
                         icon = `<span class="text-error-500">${uiIcon('error')}</span>`;
@@ -785,7 +791,7 @@
                                     + '<a href="/agent/commands/' + commandId + '/launcher" class="inline-flex items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">Download launcher</a>'
                                     + '<a href="/agent/remote/protocol" download class="inline-flex items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800">Setup sekali</a>'
                                     + '</div>'
-                                    + '<p class="mt-3 text-xs text-gray-400">“Buka UltraViewer” membuka jendela koneksi otomatis setelah setup sekali dijalankan. Tanpa setup, unduh launcher lalu jalankan. Kredensial berubah saat UltraViewer restart.</p>'
+                                    + '<p class="mt-3 text-xs text-gray-400">Jendela koneksi UltraViewer dibuka otomatis. Saat browser bertanya sekali, centang “Always allow” agar Remote berikutnya langsung terbuka tanpa dialog. Kalau protokol belum terpasang, jalankan “Setup sekali” atau unduh launcher. Kredensial berubah saat UltraViewer restart.</p>'
                                     + '</div>';
                                 heading = 'UltraViewer credentials ready';
                             } else if (state.is_remote && state.remote_message) {

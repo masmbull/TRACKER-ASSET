@@ -23,7 +23,15 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.52</Version><!-- 1.7.52: the update swap renames the running exe
+          <Version>1.7.54</Version><!-- 1.7.54: the remote protocol is registered machine-wide
+               by the SYSTEM daemon, so any Windows account on the operator
+               laptop can open UltraViewer from the Remote button.
+               1.7.53: the PDF form prints the real
+               "(IT)"/"(USER)" caption per column, falls back to the configured
+               clause instead of a blank statement, and the signature block has
+               its own space, line and date. The swap runner now renames the
+               running exe instead of killing it.
+               1.7.52: the update swap renames the running exe
                instead of deleting it, so no agent process has to be killed to
                make room. A SYSTEM update restarts its task with /End then /Run
                (a task stuck in Running refused /Run, which is how a machine

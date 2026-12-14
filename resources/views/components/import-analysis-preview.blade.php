@@ -1,4 +1,5 @@
-<div class="mb-6 rounded border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+<div class="mb-6 rounded border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900"
+     x-data="{ showAll: false }">
     <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-800">
         <h3 class="text-lg font-semibold text-gray-800 dark:text-white">2. Validation preview — sheet "{{ $analysis['sheet'] }}"</h3>
     </div>
@@ -37,9 +38,32 @@
             </p>
         @endif
 
-        <p class="mb-2 text-theme-sm text-gray-600 dark:text-gray-300">
-            Previewing the first {{ min(count($analysis['rows']), (int) config('asset-import.preview_limit', 50)) }} rows.
-        </p>
+        @php
+            $previewLimit = (int) config('asset-import.preview_limit', 50);
+            $previewRows = array_slice($analysis['rows'], 0, $previewLimit);
+            $remainingRows = array_slice($analysis['rows'], $previewLimit);
+            $errorCount = $analysis['summary']['error'];
+        @endphp
+        <div class="mb-2 flex flex-wrap items-center gap-3 text-theme-sm text-gray-600 dark:text-gray-300">
+            <p>
+                Previewing the first {{ count($previewRows) }} of {{ count($analysis['rows']) }} rows.
+            </p>
+            {{-- The errors are the rows that will NOT be imported, and they can sit
+                 anywhere in the file - hidden past the preview cap they were only
+                 a number in the summary. Open the rest to find them. --}}
+            @if($remainingRows !== [])
+                <button type="button"
+                        @click="showAll = !showAll"
+                        class="rounded border border-gray-300 bg-white px-3 py-1 text-theme-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    <span x-text="showAll ? 'Show first {{ count($previewRows) }} rows' : 'Show all {{ count($analysis['rows']) }} rows'">Show all {{ count($analysis['rows']) }} rows</span>
+                </button>
+            @endif
+            @if($errorCount > 0)
+                <span class="rounded bg-error-100 px-2 py-0.5 text-theme-xs font-medium text-error-700 dark:bg-error-500/10 dark:text-error-300">
+                    {{ $errorCount }} row(s) with errors will be skipped
+                </span>
+            @endif
+        </div>
 
         <div class="overflow-x-auto">
             <div class="w-full overflow-x-auto">
@@ -52,39 +76,17 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach(array_slice($analysis['rows'], 0, (int) config('asset-import.preview_limit', 50)) as $row)
-                            <tr class="border-b border-gray-100 dark:border-gray-800 align-top">
-                                <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $row['row'] }}</td>
-                                <td class="py-2 px-2">
-                                    @php
-                                        $badge = [
-                                            'valid' => 'bg-success-100 text-success-700 dark:bg-success-500/10 dark:text-success-300',
-                                            'warning' => 'bg-warning-100 text-warning-700 dark:bg-warning-500/10 dark:text-warning-300',
-                                            'error' => 'bg-error-100 text-error-700 dark:bg-error-500/10 dark:text-error-300',
-                                            'duplicate' => 'bg-gray-100 text-gray-700 dark:bg-gray-500/10 dark:text-gray-300',
-                                        ][$row['status']] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
-                                    @endphp
-                                    <span class="rounded px-2 py-1 text-theme-xs font-medium {{ $badge }}">{{ $row['status'] }}</span>
-                                </td>
-                                <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $row['data']['asset_id'] ?? '' }}</td>
-                                <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $row['data']['serial_number'] ?? '' }}</td>
-                                <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $row['data']['hostname'] ?? '' }}</td>
-                                <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $row['data']['category_name'] ?? '' }}</td>
-                                <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $row['data']['company_name'] ?? '' }}</td>
-                                <td class="py-2 px-2">
-                                    @if($row['issues'])
-                                        <ul class="ml-4 list-disc text-theme-xs text-gray-700 dark:text-gray-300">
-                                            @foreach($row['issues'] as $issue)
-                                                <li>{{ $issue }}</li>
-                                            @endforeach
-                                        </ul>
-                                    @else
-                                        <span class="text-theme-xs text-success-600">OK</span>
-                                    @endif
-                                </td>
-                            </tr>
+                        @foreach($previewRows as $row)
+                            @include('components.import-preview-row', ['row' => $row])
                         @endforeach
                     </tbody>
+                    @if($remainingRows !== [])
+                        <tbody x-show="showAll" x-cloak>
+                            @foreach($remainingRows as $row)
+                                @include('components.import-preview-row', ['row' => $row])
+                            @endforeach
+                        </tbody>
+                    @endif
                 </table>
             </div>
         </div>
