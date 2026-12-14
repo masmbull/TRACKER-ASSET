@@ -22,16 +22,26 @@
 
     $blank = static fn ($v) => filled($v) ? $v : '-';
 
+    // Which column is IT. The payload decides it from the people themselves, so
+    // a return ("the employee hands it back, IT receives") does not print the
+    // employee under a fixed "(IT)" caption. Defaults keep old payloads working.
+    $senderIsIt = (bool) ($sender['is_it'] ?? true);
+    $receiverIsIt = (bool) ($receiver['is_it'] ?? false);
+    $partyRole = static fn (bool $isIt, string $letter, string $base) => [
+        $letter.'. '.$base.($isIt ? ' (IT)' : ' (USER)'),
+        $isIt ? 'Nama PIC IT' : 'Nama Karyawan',
+    ];
+
     // [heading, name label, party data, asset letter, time letter, statement letter]
     $roles = [
         'fat' => [
-            ['A. INFORMASI PENYERAH (IT)', 'Nama PIC IT', $sender],
-            ['B. INFORMASI PENERIMA', 'Nama Karyawan', $receiver],
+            [...$partyRole($senderIsIt, 'A', 'INFORMASI PENYERAH'), $sender],
+            [...$partyRole($receiverIsIt, 'B', 'INFORMASI PENERIMA'), $receiver],
             'C', 'D', 'E',
         ],
         'bast' => [
-            ['A. INFORMASI PENERIMA ASET', 'Nama Karyawan', $receiver],
-            ['B. INFORMASI PENYERAH ASET (IT)', 'Nama PIC IT', $sender],
+            [...$partyRole($receiverIsIt, 'A', 'INFORMASI PENERIMA ASET'), $receiver],
+            [...$partyRole($senderIsIt, 'B', 'INFORMASI PENYERAH ASET'), $sender],
             'C', 'D', 'E',
         ],
         'assignment' => [
@@ -62,9 +72,19 @@
     // the right column the sender's, but "receiver" means different things per
     // document: on a REPAIR the user hands the device in and IT receives it, so
     // the FAT wording ("User / Penerima") would have both roles backwards.
+    //
+    // FAT and BAST name IT where IT actually stands: the caption used to be
+    // fixed, so on a return the signature block said "IT / Penyerah" above the
+    // employee and "User / Penerima" above the IT person.
     $signRoles = [
-        'fat' => ['User / Penerima Aset', 'IT / Penyerah Aset'],
-        'bast' => ['Penerima Aset (Karyawan)', 'Penyerah Aset (PIC IT)'],
+        'fat' => [
+            $receiverIsIt ? 'IT / Penerima Aset' : 'User / Penerima Aset',
+            $senderIsIt ? 'IT / Penyerah Aset' : 'User / Penyerah Aset',
+        ],
+        'bast' => [
+            $receiverIsIt ? 'IT / Penerima Aset' : 'Penerima Aset (Karyawan)',
+            $senderIsIt ? 'Penyerah Aset (PIC IT)' : 'Penyerah Aset (Karyawan)',
+        ],
         'assignment' => ['Penerima', 'Penyerah'],
         'repair' => ['User / Pemilik Perangkat', 'IT / Penerima Perangkat'],
         'disposal' => ['Verifikator / Penerima', 'Pihak Pengaju'],
@@ -168,9 +188,14 @@
 </table>
 
 {{-- Statement / legal clause --}}
+@php
+    // `??` alone let an empty string through, so the clause section printed
+    // blank - the one part of the sheet that carries legal weight.
+    $statementText = trim((string) ($document['statement'] ?? '')) ?: trim((string) ($copyView['statement'] ?? ''));
+@endphp
 <table class="form">
     <tr><th class="section-head" colspan="2">{{ $statementLetter }}. PERNYATAAN / KLAUSUL</th></tr>
-    <tr><td class="statement" colspan="2">{{ $document['statement'] ?? ($copyView['statement'] ?? '-') }}</td></tr>
+    <tr><td class="statement" colspan="2">{{ $statementText !== '' ? $statementText : '-' }}</td></tr>
 </table>
 
 {{-- Signatures. The two columns follow the same A/B order as the party
@@ -195,6 +220,11 @@
     $signCells = in_array($variant, ['bast', 'repair'], true)
         ? [$receiverCell, $senderCell]
         : [$senderCell, $receiverCell];
+
+    // A box with no date is normal - the operator often leaves it blank - but
+    // printing "-" under a name reads as a broken field. The document's own
+    // date is the honest fallback: it is the date this handover is recorded on.
+    $fallbackSignDate = $document['signature_date'] ?? null;
 @endphp
 <table class="sign-grid">
     <tr>
@@ -204,13 +234,14 @@
         @foreach($signCells as $cell)
             <td>
                 <div class="sign-cell-role">{{ $cell['role'] }}</div>
-                @if(!empty($cell['image']))
-                    <img class="sign-cell-image" src="{{ $cell['image'] }}" alt="">
-                @else
-                    <div class="sign-cell-dashed"></div>
-                @endif
+                <div class="sign-cell-space">
+                    @if(!empty($cell['image']))
+                        <img class="sign-cell-image" src="{{ $cell['image'] }}" alt="">
+                    @endif
+                </div>
+                <div class="sign-cell-line"></div>
                 <div class="sign-cell-name">{{ $blank($cell['name']) }}</div>
-                <div class="sign-cell-date">{{ $blank($cell['date']) }}</div>
+                <div class="sign-cell-date">{{ $cell['date'] ?: $fallbackSignDate }}</div>
             </td>
         @endforeach
     </tr>

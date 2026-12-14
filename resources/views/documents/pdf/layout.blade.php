@@ -88,37 +88,58 @@
         background: #f9fafb;
     }
 
-    /* ---- Tables ---- */
-    table.form { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+    /* ---- Tables ----
+       A form, not a spreadsheet: soft dividers, a quiet label column and one
+       brand accent per section head. Heavy slate borders everywhere made the
+       sheet read as a raw database dump. */
+    table.form {
+        width: 100%; border-collapse: collapse; margin-bottom: 6px;
+        border: 1px solid #E4E7EC;
+    }
     table.form th, table.form td {
-        border: 1px solid #cbd5e1; padding: 2px 6px;
-        text-align: left; vertical-align: top;
+        border: 1px solid #EAECF0; padding: 2.5px 7px;
+        text-align: left; vertical-align: top; color: #101828;
     }
     table.form th.section-head {
-        background: #eef2f7; color: #1e293b;
-        font-size: 8.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-        padding: 3px 6px; border-color: #94a3b8;
+        background: #F9FAFB; color: #101828;
+        font-size: 8.4px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        padding: 3.5px 7px;
+        border-color: #E4E7EC;
+        border-left: 3px solid #DC2626;
     }
-    table.form td.label { width: 33%; color: #475569; background: #f8fafc; font-weight: 600; }
+    table.form td.label {
+        width: 33%; color: #475467; background: #FCFCFD; font-weight: 600;
+        font-size: 7.9px; letter-spacing: .015em;
+    }
     .pass { color: #047857; font-weight: bold; }
     .fail { color: #DC2626; font-weight: bold; }
-    .statement { text-align: justify; line-height: 1.35; font-size: 8px; }
+    .statement { text-align: justify; line-height: 1.45; font-size: 8px; color: #344054; }
     .detail { color: #DC2626; font-size: 7.2px; font-style: italic; }
     .check-cell { width: 14%; text-align: center; font-size: 7.8px; }
 
-    /* ---- Signatures ---- */
-    .sign-grid { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    /* ---- Signatures ----
+       The box is the part people actually sign, so it gets real space: role
+       caption, room for the signature image, a dotted line, the name and the
+       date - in that order, top to bottom. */
+    .sign-grid { width: 100%; border-collapse: collapse; margin-top: 10px; }
     .sign-grid th {
-        border: 1px solid #94a3b8; background: #eef2f7;
+        border: 1px solid #FECACA; background: #FEF2F2;
         font-weight: 800; text-align: center; font-size: 8.5px;
-        text-transform: uppercase; letter-spacing: .04em; color: #1e293b; padding: 4px;
+        text-transform: uppercase; letter-spacing: .08em; color: #B42318; padding: 4px;
     }
-    .sign-grid td { border: 1px solid #94a3b8; width: 50%; height: 110px; vertical-align: top; padding: 8px 10px; }
-    .sign-cell-role { font-size: 8.5px; font-weight: 700; color: #334155; margin-bottom: 4px; }
-    .sign-cell-dashed { border-bottom: 1px dashed #94a3b8; margin: 10px 0 6px; height: 1px; }
-    .sign-cell-name { font-size: 9.5px; font-weight: 700; text-align: center; color: #111827; margin-top: 4px; }
-    .sign-cell-date { font-size: 7.5px; color: #64748b; text-align: center; }
-    .sign-cell-image { display: block; height: 42px; max-width: 100%; margin: 4px auto; }
+    .sign-grid td {
+        border: 1px solid #E4E7EC; width: 50%; height: 108px;
+        vertical-align: top; padding: 8px 12px 7px; background: #FFFFFF;
+    }
+    .sign-cell-role {
+        font-size: 7.6px; font-weight: 700; color: #667085;
+        text-transform: uppercase; letter-spacing: .04em;
+    }
+    .sign-cell-space { height: 38px; }
+    .sign-cell-image { display: block; height: 36px; max-width: 100%; margin: 2px auto 0; }
+    .sign-cell-line { border-bottom: 1px dotted #98A2B3; height: 1px; margin: 3px 0 5px; }
+    .sign-cell-name { font-size: 9.5px; font-weight: 700; text-align: center; color: #101828; }
+    .sign-cell-date { font-size: 7.5px; color: #667085; text-align: center; margin-top: 1px; }
 
     /* Footer stays on the single page. */
     .footer {
@@ -146,22 +167,21 @@
     .document-form table.form th,
     .document-form table.form td { padding: 1px 5px; line-height: 1.2; }
     .document-form table.form th.section-head {
-        padding: 2px 5px; background: #F3F4F6; border-color: #CBD5E1;
-        font-size: 8.5px; line-height: 1.2;
+        padding: 3px 6px; background: #F9FAFB; border-color: #E4E7EC;
+        border-left: 3px solid #DC2626;
+        font-size: 8.4px; line-height: 1.2;
     }
-    .document-form table.form td.label { width: 34%; background: #F9FAFB; }
+    .document-form table.form td.label { width: 34%; background: #FCFCFD; }
     .document-form table.form.completeness-grid td.label { width: 19%; }
     .document-form table.form.completeness-grid td:nth-child(2),
     .document-form table.form.completeness-grid td:nth-child(4) { width: 31%; }
     .document-form table.form.checklist-grid td.check-cell { width: 14%; }
     .document-form .statement { font-size: 8.2px; line-height: 1.25; }
-    .document-form .sign-grid { margin-top: 4px; }
-    .document-form .sign-grid th { padding: 3px; font-size: 8.5px; }
-    .document-form .sign-grid td { height: 70px; padding: 5px 8px; }
-    .document-form .sign-cell-role { font-size: 8px; margin-bottom: 2px; }
-    .document-form .sign-cell-dashed { margin: 5px 0 4px; }
-    .document-form .sign-cell-image { height: 28px; margin: 2px auto; }
-    .document-form .sign-cell-name { font-size: 8.5px; margin-top: 2px; }
+    .document-form .sign-grid { margin-top: 6px; }
+    .document-form .sign-grid th { padding: 3.5px; font-size: 8.5px; }
+    .document-form .sign-grid td { height: 92px; padding: 7px 10px 6px; }
+    .document-form .sign-cell-space { height: 32px; }
+    .document-form .sign-cell-image { height: 30px; }
     .document-form .footer { margin-top: 4px; }
     .document-form .footer-accent {
         width: 48px; height: 2px; border-collapse: collapse; margin: 0 auto 4px;
