@@ -791,7 +791,7 @@
                                     + '<a href="/agent/commands/' + commandId + '/launcher" class="inline-flex items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">Download launcher</a>'
                                     + '<a href="/agent/remote/protocol" download class="inline-flex items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800">Setup sekali</a>'
                                     + '</div>'
-                                    + '<p class="mt-3 text-xs text-gray-400">“Buka UltraViewer” membuka jendela koneksi otomatis setelah setup sekali dijalankan. Tanpa setup, unduh launcher lalu jalankan. Kredensial berubah saat UltraViewer restart.</p>'
+                                    + '<p class="mt-3 text-xs text-gray-400">Jendela koneksi UltraViewer dibuka otomatis. Saat browser bertanya sekali, centang “Always allow” agar Remote berikutnya langsung terbuka tanpa dialog. Kalau protokol belum terpasang, jalankan “Setup sekali” atau unduh launcher. Kredensial berubah saat UltraViewer restart.</p>'
                                     + '</div>';
                                 heading = 'UltraViewer credentials ready';
                             } else if (state.is_remote && state.remote_message) {
