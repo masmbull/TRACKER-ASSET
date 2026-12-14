@@ -272,6 +272,77 @@ html.dark .lp-forgot-admin-note{color:#64748b;}
 @keyframes lp-spin{to{transform:rotate(360deg);}}
 .lp-spin{animation:lp-spin .7s linear infinite;}
 
+/* ── MOTION ──
+   Entrance and feedback animations. Everything is short (≤ .6s) and
+   transform/opacity only, so it cannot shift the layout, and the whole set is
+   switched off below for prefers-reduced-motion. */
+@keyframes lp-card-in{from{opacity:0;transform:translateY(16px) scale(.985);}to{opacity:1;transform:none;}}
+@keyframes lp-rise{from{opacity:0;transform:translateY(9px);}to{opacity:1;transform:none;}}
+@keyframes lp-shake{10%,90%{transform:translateX(-1px);}20%,80%{transform:translateX(2px);}30%,50%,70%{transform:translateX(-3px);}40%,60%{transform:translateX(3px);}}
+@keyframes lp-pop{0%{transform:scale(.4);opacity:0;}70%{transform:scale(1.08);}100%{transform:scale(1);opacity:1;}}
+@keyframes lp-draw{to{stroke-dashoffset:0;}}
+@keyframes lp-float{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+
+.lp-hd{animation:lp-rise .45s ease-out both;}
+.lp-card{animation:lp-card-in .55s cubic-bezier(.2,.8,.2,1) both;}
+.lp-ft{animation:lp-rise .5s ease-out .15s both;}
+.lp-l .lp-svg{animation:lp-float 7s ease-in-out infinite;}
+.lp-tagline{animation:lp-rise .5s ease-out .1s both;}
+.lp-feats li{animation:lp-rise .5s ease-out both;}
+.lp-feats li:nth-child(1){animation-delay:.18s;}
+.lp-feats li:nth-child(2){animation-delay:.24s;}
+.lp-feats li:nth-child(3){animation-delay:.30s;}
+.lp-feats li:nth-child(4){animation-delay:.36s;}
+.lp-r{animation:lp-rise .5s ease-out .08s both;}
+
+/* A rejected sign-in shakes instead of just turning red: the movement is what
+   the eye catches, the colour only confirms it. */
+.lp-err{animation:lp-shake .45s ease-in-out .1s both;}
+.lp-ok{animation:none;}
+.lp-shake{animation:lp-shake .4s ease-in-out;}
+
+/* The success mark draws itself and pops in, so "sent" reads as an event. */
+.lp-forgot-success-icon{animation:lp-pop .45s cubic-bezier(.2,.8,.2,1) both;}
+.lp-forgot-success-icon path,.lp-forgot-success-icon polyline{
+    stroke-dasharray:1;stroke-dashoffset:1;pathLength:1;
+    animation:lp-draw .55s ease-out .2s forwards;
+}
+.lp-forgot-success-text{animation:lp-rise .4s ease-out .25s both;}
+.lp-forgot-success-hint{animation:lp-rise .4s ease-out .32s both;}
+
+/* Primary button: a light sweep on hover, and a press that gives a little. */
+.lp-btn{position:relative;overflow:hidden;}
+.lp-btn::after{
+    content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);
+    transform:skewX(-18deg);transition:left .45s ease;pointer-events:none;
+}
+.lp-btn:hover::after{left:125%;}
+.lp-btn:active{transform:translateY(1px);}
+
+/* Icons react to focus, so the field feels alive before anything is typed. */
+.lp-email-icon,.lp-pw-icon{transition:color .15s,transform .15s;}
+.lp-email-wrap:focus-within .lp-email-icon,
+.lp-pw-wrap:focus-within .lp-pw-icon{transform:scale(1.1);}
+
+/* Caps Lock warning under the password field. */
+.lp-caps{
+    display:none;align-items:center;gap:5px;
+    font-size:11.5px;font-weight:600;color:#b45309;
+    margin:-14px 0 14px;
+}
+.lp-caps.show{display:flex;}
+html.dark .lp-caps{color:#fbbf24;}
+
+/* Respect the operating system's reduced-motion setting. */
+@media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{
+        animation-duration:.001ms !important;
+        animation-iteration-count:1 !important;
+        transition-duration:.001ms !important;
+    }
+}
+
 /* ── DIVIDER ── */
 .lp-div{display:flex;align-items:center;gap:12px;margin:24px 0 18px;}
 .lp-div::before,.lp-div::after{content:"";flex:1;height:1px;background:#e2e6ee;}
@@ -487,6 +558,11 @@ html.dark .lp-dm:hover{border-color:#4276E0;color:#4276E0;}
                             </button>
                         </div>
 
+                        <div class="lp-caps" id="caps-hint">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4 5 11h4v5h6v-5h4L12 4Z"/><path d="M8 20h8"/></svg>
+                            Caps Lock is on
+                        </div>
+
                         <div class="lp-row">
                             <button type="submit" class="lp-btn" id="signin-btn">Sign in</button>
                             <button type="button" class="lp-forgot" @click="toForgot()">Forgot Password?</button>
@@ -582,15 +658,39 @@ function lpRight() {
         forgotLoading: false,
 
         toForgot() {
-            this.view = 'forgot';
-            this.sent = false;
-            this.forgotErr = '';
+            this.animateHeight(() => {
+                this.view = 'forgot';
+                this.sent = false;
+                this.forgotErr = '';
+            });
             this.$nextTick(() => this.$refs.forgotEmail?.focus());
         },
 
         toLogin() {
-            this.view = 'login';
-            this.forgotErr = '';
+            this.animateHeight(() => {
+                this.view = 'login';
+                this.forgotErr = '';
+            });
+        },
+
+        // The panels overlap (the hidden one is absolute), so the container's
+        // height jumps the moment the view changes. Pin the current height,
+        // swap the panels, then animate to the new one and hand the height
+        // back to the layout when it is done.
+        animateHeight(swap) {
+            const box = this.$el.querySelector('.lp-panels');
+            if (!box) { swap(); return; }
+
+            const from = box.offsetHeight;
+            box.style.height = from + 'px';
+            swap();
+
+            this.$nextTick(() => {
+                const selector = this.view === 'forgot' ? '.lp-panel-forgot' : '.lp-panel-login';
+                const panel = box.querySelector(selector);
+                box.style.height = (panel ? panel.offsetHeight : 0) + 'px';
+                window.setTimeout(() => { box.style.height = ''; }, 420);
+            });
         },
 
         async submitForgot() {
@@ -708,16 +808,36 @@ function lpRight() {
         if (localInput.value.trim()) emailErr.classList.remove('show');
     });
 
+    // Re-run the shake every time, even when the class is still on from a
+    // previous attempt: removing it, forcing a reflow and adding it back is
+    // what restarts a CSS animation.
+    function shake(el) {
+        el.classList.remove('lp-shake');
+        void el.offsetWidth;
+        el.classList.add('lp-shake');
+    }
+
     form.addEventListener('submit', function (e) {
         window.syncEmail();
         if (!validateEmail()) {
             e.preventDefault();
+            shake(document.getElementById('email-wrap'));
             return;
         }
         window.syncEmail();
         signinBtn.disabled = true;
         signinBtn.textContent = 'Signing in…';
     });
+
+    // Caps Lock is the classic reason a correct password is rejected, and the
+    // browser tells us about it without reading what was typed.
+    const capsHint = document.getElementById('caps-hint');
+    const showCaps = (e) => {
+        try { capsHint.classList.toggle('show', e.getModifierState('CapsLock')); } catch (ignored) {}
+    };
+    pwInput.addEventListener('keydown', showCaps);
+    pwInput.addEventListener('keyup', showCaps);
+    pwInput.addEventListener('blur', () => capsHint.classList.remove('show'));
 
     // Password show / hide
     pwToggle.addEventListener('click', function () {
