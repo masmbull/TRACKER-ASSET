@@ -6,30 +6,37 @@ use App\Models\ActivityLog;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\Asset;
+use App\Support\RemoteTools;
 use App\Support\ScriptPresets;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
- * On-demand UltraViewer access.
+ * On-demand remote access, one tool at a time.
  *
- * The password shown by UltraViewer changes every time it starts, so it cannot
- * be stored in the register. One click queues a read-only script on the agent
- * that owns the device; the agent reads the current ID/password and returns the
- * text. Nothing is stored beyond the command result itself.
+ * The dropdown offers RustDesk, UltraViewer and MeshCentral in that order.
+ * Availability is read from the device's own telemetry and inventory; nothing
+ * is installed from here. RustDesk and MeshCentral only need a URL handed to the
+ * browser. UltraViewer still needs a read-only script on the agent because its
+ * password changes every time the client starts and cannot be stored.
  *
  * Live Fleet queues by agent token (a device may not be on the asset register
- * yet); the asset page queues by asset. Both paths end in the same script and
- * the same progress dialog.
+ * yet); the asset route queues by asset. Both paths end in the same decision
+ * and the same progress dialog.
  */
 class RemoteController extends Controller
 {
-    public function remote(Asset $asset): JsonResponse
+    public function remote(Asset $asset, Request $request): JsonResponse
     {
         $this->authorize('audit', $asset);
 
+        $tool = $this->validatedTool($request);
+
         $token = AgentApiToken::query()
+            ->with('telemetry', 'fingerprint')
             ->whereHas('telemetry', fn ($q) => $q->where('asset_id', $asset->id))
             ->where('is_active', true)
             ->orderByDesc('last_used_at')
@@ -42,39 +49,127 @@ class RemoteController extends Controller
             ], 422);
         }
 
-        $command = $this->queueCredentialRead($token, $asset);
-
-        ActivityLog::create([
-            'actor_id' => auth()->id(),
-            'action' => 'REMOTE',
-            'entity_type' => 'assets',
-            'entity_id' => $asset->id,
-            'entity_identifier' => $asset->asset_id,
-            'source' => 'Remote',
-        ]);
-
-        return $this->queued($command);
+        return $this->dispatch(
+            $token,
+            $tool,
+            $asset,
+            'assets',
+            $asset->id,
+            $asset->asset_id,
+            'Remote',
+        );
     }
 
     /** Live Fleet row action. The device does not need an asset record. */
-    public function remoteToken(AgentApiToken $token): JsonResponse
+    public function remoteToken(AgentApiToken $token, Request $request): JsonResponse
     {
         Gate::authorize('manage-agents');
 
         abort_unless($token->isUsable(), 422, 'This agent is not active.');
 
-        $command = $this->queueCredentialRead($token, null);
+        $token->loadMissing('telemetry', 'fingerprint');
+
+        return $this->dispatch(
+            $token,
+            $this->validatedTool($request),
+            null,
+            'agent_tokens',
+            $token->id,
+            $token->name,
+            'Live Fleet',
+        );
+    }
+
+    private function validatedTool(Request $request): string
+    {
+        $validated = $request->validate([
+            'tool' => ['sometimes', 'string', Rule::in(RemoteTools::keys())],
+        ]);
+
+        return RemoteTools::normalize($validated['tool'] ?? null);
+    }
+
+    /**
+     * One decision for both entry points: either a URL the browser can open now,
+     * or a queued credential read the dialog will watch until it settles.
+     */
+    private function dispatch(
+        AgentApiToken $token,
+        string $tool,
+        ?Asset $asset,
+        string $entityType,
+        int|string $entityId,
+        string $identifier,
+        string $source,
+    ): JsonResponse {
+        $plan = $this->plan($tool, RemoteTools::availability($token->telemetry, $token->fingerprint));
+
+        if (isset($plan['error'])) {
+            return response()->json(['ok' => false, 'message' => $plan['error']], 422);
+        }
 
         ActivityLog::create([
             'actor_id' => auth()->id(),
             'action' => 'REMOTE',
-            'entity_type' => 'agent_tokens',
-            'entity_id' => $token->id,
-            'entity_identifier' => $token->name,
-            'source' => 'Live Fleet',
+            'entity_type' => $entityType,
+            'entity_id' => $entityId,
+            'entity_identifier' => $identifier,
+            'source' => $source,
         ]);
 
-        return $this->queued($command);
+        if (isset($plan['url'])) {
+            return response()->json([
+                'ok' => true,
+                'remote_tool' => $tool,
+                'remote_url' => $plan['url'],
+                'message' => $plan['message'],
+            ]);
+        }
+
+        return $this->queued($this->queueCredentialRead($token, $asset), $tool, $plan['message']);
+    }
+
+    /** @param array<string, array{state: string, label: string, id: ?string, hint: string}> $availability */
+    private function plan(string $tool, array $availability): array
+    {
+        $label = $availability[$tool]['label'] ?? RemoteTools::DEFINITIONS[$tool]['label'];
+        $state = $availability[$tool]['state'] ?? 'unknown';
+
+        if ($state === 'missing') {
+            return ['error' => "{$label} tidak terdeteksi di perangkat ini. Pasang atau aktifkan {$label} di laptop target, lalu ulangi Remote."];
+        }
+
+        if ($tool === RemoteTools::MESHCENTRAL && blank(config('services.remote.meshcentral_url'))) {
+            return ['error' => 'Server MeshCentral belum dikonfigurasi. Set MESHCENTRAL_URL di aplikasi, lalu ulangi Remote.'];
+        }
+
+        if ($tool === RemoteTools::RUSTDESK) {
+            $id = $availability[$tool]['id'] ?? null;
+
+            if (! $id) {
+                return ['error' => 'RustDesk terdeteksi, tetapi ID belum dilaporkan agent. Tunggu scan terbaru, lalu ulangi Remote.'];
+            }
+
+            return [
+                'url' => RemoteTools::rustDeskUrl($id),
+                'message' => "Membuka RustDesk untuk perangkat {$id}.",
+            ];
+        }
+
+        if ($tool === RemoteTools::MESHCENTRAL) {
+            $url = RemoteTools::meshCentralUrl($availability[$tool]['id'] ?? null);
+
+            if (! $url) {
+                return ['error' => 'URL MeshCentral tidak valid. Periksa MESHCENTRAL_URL di aplikasi.'];
+            }
+
+            return [
+                'url' => $url,
+                'message' => 'Membuka perangkat ini di MeshCentral.',
+            ];
+        }
+
+        return ['message' => 'Meminta kredensial UltraViewer terbaru dari agent.'];
     }
 
     private function queueCredentialRead(AgentApiToken $token, ?Asset $asset): AgentCommand
@@ -94,15 +189,17 @@ class RemoteController extends Controller
                 'created_by' => auth()->user()?->name ?? 'system',
                 'asset_id' => $asset?->id,
                 'purpose' => 'Read the current UltraViewer ID and password for a remote session.',
+                'remote_tool' => RemoteTools::ULTRAVIEWER,
             ],
         ]);
     }
 
-    private function queued(AgentCommand $command): JsonResponse
+    private function queued(AgentCommand $command, string $tool, string $message): JsonResponse
     {
         return response()->json([
             'ok' => true,
-            'message' => 'Asking the agent for the current UltraViewer credentials.',
+            'remote_tool' => $tool,
+            'message' => $message,
             'command_ids' => [$command->id],
         ]);
     }
@@ -111,6 +208,12 @@ class RemoteController extends Controller
     public function launcher(AgentCommand $command): Response
     {
         $this->authorizeLauncher($command);
+
+        abort_unless(
+            ($command->payload['remote_tool'] ?? RemoteTools::ULTRAVIEWER) === RemoteTools::ULTRAVIEWER,
+            404,
+            'This remote tool does not use a launcher file.'
+        );
 
         $credentials = self::credentials($command);
 
@@ -141,8 +244,9 @@ class RemoteController extends Controller
      *
      * A web page cannot start a local .exe by itself. Registering a private
      * URL protocol lets the browser hand a signed, one-use connection URL to a
-     * tiny PowerShell handler, which starts UltraViewer with -i/-p. Without it
-     * the flow still works - the dialog offers the .bat launcher instead.
+     * tiny PowerShell handler, which starts UltraViewer with -i/-p. RustDesk
+     * registers its own `rustdesk://` handler when installed, and MeshCentral
+     * opens in the browser, so neither needs anything from this .reg file.
      */
     public function protocol(): Response
     {
@@ -186,7 +290,7 @@ class RemoteController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
-    /** Signed URL handed to the browser's registered tracker-remote handler. */
+    /** Signed URL handed to the browser's registered UltraViewer handler. */
     public static function urlFor(array $credentials): string
     {
         $encoded = base64_encode(json_encode([

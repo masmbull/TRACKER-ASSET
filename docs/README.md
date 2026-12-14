@@ -23,6 +23,7 @@ passwords, API tokens, private keys, or live configuration values.
 | [`transfer-workflow.md`](transfer-workflow.md) | Assignment/ownership transfer and history |
 | [`audit-workflow.md`](audit-workflow.md) | Server-side audit comparison and review |
 | [`audit-api.md`](audit-api.md) | Agent API, authentication, telemetry, and commands |
+| [`remote-dropdown.md`](remote-dropdown.md) | RustDesk / UltraViewer / MeshCentral selection, detection, and RDP removal |
 | [`import-workflow.md`](import-workflow.md) | Spreadsheet staging, mapping, validation, and import |
 | [`ike-bast-inspection.md`](ike-bast-inspection.md) | IKE BAST receiving inspection |
 | [`m365-directory.md`](m365-directory.md) | Optional Entra and Microsoft Graph directory integration |

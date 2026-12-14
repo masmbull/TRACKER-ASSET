@@ -408,13 +408,10 @@ Route::middleware('auth')->group(function () {
         // be prefetched or crawled should not be able to power a laptop on.
         Route::post('/agent/{token}/wake', [AgentFleetController::class, 'wake'])->name('agent.wake');
         Route::post('/agent/{token}/power', [AgentFleetController::class, 'power'])->name('agent.power');
-        // Reads the live UltraViewer credentials from this laptop and opens the
-        // same progress dialog the asset page used to own.
+        // One POST for every remote tool in the dropdown. The selected tool is
+        // in the form body; RustDesk and MeshCentral answer with a URL to open,
+        // UltraViewer queues a credential read the dialog watches.
         Route::post('/agent/{token}/remote', [RemoteController::class, 'remoteToken'])->name('agent.remote');
-
-        // A .rdp file the browser hands to the operator. It only reads, so it
-        // is a GET - the browser downloads it and Windows opens it.
-        Route::get('/agent/{token}/rdp', [AgentFleetController::class, 'remoteDesktop'])->name('agent.rdp');
 
         // Polled by the progress modal while an action runs. Declared before the
         // token-scoped routes for the same reason as the others: "commands" must

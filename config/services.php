@@ -78,4 +78,12 @@ return [
     'internal' => [
         'script_token' => env('INTERNAL_SCRIPT_TOKEN'),
     ],
+
+    // Remote dropdown. Only MeshCentral needs a server address; RustDesk uses
+    // its own registered protocol handler and UltraViewer reads live credentials
+    // through the agent. Keep this URL non-secret - it is a browser address,
+    // never a token or an encryption key.
+    'remote' => [
+        'meshcentral_url' => env('MESHCENTRAL_URL'),
+    ],
 ];
