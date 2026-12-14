@@ -2662,3 +2662,68 @@
 @media (max-width: 540px) {
   .ec-page-tab { padding: 9px 10px; font-size: 12px; }
 }
+
+/* ============================================================
+   MOTION POLISH
+   ============================================================
+   One shared easing for the small state changes every surface has,
+   so nothing jumps between hover / focus / open. Only properties
+   that never trigger layout are transitioned: colour, background,
+   border, shadow, opacity and transform. Kept at the end of the file
+   so it only fills in what a component did not already define. */
+:root {
+  --ease-out-soft: cubic-bezier(.2, .8, .2, 1);
+  --motion-quick: 140ms;
+  --motion-base: 180ms;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  transition: background-color var(--motion-base) var(--ease-out-soft),
+              color var(--motion-base) var(--ease-out-soft);
+}
+
+/* Every clickable or editable surface eases between its states. */
+a, button, [role="button"], summary,
+input, select, textarea,
+.table-enterprise tbody tr,
+.sidebar-link, .nav-item, .menu-item,
+.toast, .badge {
+  transition-property: color, background-color, border-color, box-shadow,
+                       opacity, transform, filter, fill, stroke;
+  transition-duration: var(--motion-quick);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+/* A press should feel like one: a hair of movement, never a jump. */
+button:active:not(:disabled),
+[role="button"]:active,
+a.btn:active {
+  transform: translateY(1px);
+}
+
+/* Rows answer the cursor instead of changing colour abruptly. */
+.table-enterprise tbody tr { transition-duration: 110ms; }
+
+/* The dialogs already carry animate-scale-in from their markup; this
+   layer must not stack a second entrance animation on them. */
+
+/* Dropdowns and popovers rendered by Alpine/Tailwind get the same
+   feel through their transition classes; this covers the native ones. */
+select, input, textarea {
+  transition-duration: var(--motion-base);
+}
+
+/* Images never pop in half-loaded. */
+img { transition: opacity var(--motion-base) var(--ease-out-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
