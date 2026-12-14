@@ -25,9 +25,10 @@ use Tests\TestCase;
  * machine that is asleep has no agent to ask. That makes the packet bytes the
  * whole contract, and it is asserted directly.
  *
- * The power actions and the RDP file ride the command inbox and the telemetry
- * row, so their tests check what an operator would see rather than the
- * internals of the dispatch.
+ * The power actions ride the command inbox and the telemetry row, so their
+ * tests check what an operator would see rather than the internals of the
+ * dispatch. Remote connections (RustDesk, UltraViewer, MeshCentral) are covered
+ * in RemoteTest; RDP is deliberately not offered by the fleet.
  */
 class FleetActionsTest extends TestCase
 {
@@ -292,26 +293,6 @@ class FleetActionsTest extends TestCase
             ->assertStatus(422);
 
         $this->assertSame(0, AgentCommand::count());
-    }
-
-    // ---- Remote desktop ---------------------------------------------------
-
-    public function test_the_rdp_file_carries_the_device_address(): void
-    {
-        $this->withTelemetry(['ip_address' => '10.20.30.40']);
-
-        $response = $this->actingAs($this->admin())->get(route('agent.rdp', $this->agentToken));
-
-        $response->assertOk();
-        $this->assertStringContainsString('full address:s:10.20.30.40', $response->getContent());
-        $this->assertStringContainsString('.rdp', (string) $response->headers->get('content-disposition'));
-    }
-
-    public function test_an_unreachable_device_has_no_address_to_offer(): void
-    {
-        $this->actingAs($this->admin())
-            ->get(route('agent.rdp', $this->agentToken))
-            ->assertNotFound();
     }
 
     // ---- Printer inventory ------------------------------------------------

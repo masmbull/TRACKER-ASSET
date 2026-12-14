@@ -258,7 +258,7 @@
                                  positioned fixed from the button's own rect, so the
                                  scrolling table cannot clip it. --}}
                             <td class="min-w-[64px] text-right">
-                                <div x-data="{ open: false, top: 0, left: 0, toggle(event) { this.open = ! this.open; if (! this.open) return; const r = event.currentTarget.getBoundingClientRect(); this.top = Math.min(r.bottom + 4, window.innerHeight - 340); this.left = Math.max(8, r.right - 200); } }" @click.outside="open = false" class="inline-block">
+                                <div x-data="{ open: false, top: 0, left: 0, toggle(event) { this.open = ! this.open; if (! this.open) return; const r = event.currentTarget.getBoundingClientRect(); this.top = Math.min(r.bottom + 4, window.innerHeight - 430); this.left = Math.max(8, r.right - 200); } }" @click.outside="open = false" class="inline-block">
                                     <button type="button" title="Actions" aria-label="Device actions"
                                             class="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
                                             @click="toggle($event)"
@@ -318,12 +318,45 @@
                                                 </button>
                                             @endif
 
-                                            <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action>
-                                                @csrf
-                                                <button type="submit" class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                            @php
+                                                $remoteTools = $deviceStates[$device->id]['remote_tools'] ?? [];
+                                            @endphp
+                                            <div x-data="{ remoteOpen: false }">
+                                                <button type="button"
+                                                        class="flex w-full items-center gap-2.5 px-3 py-1.5 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                                                        @click="remoteOpen = ! remoteOpen"
+                                                        :aria-expanded="remoteOpen.toString()">
                                                     <x-icon name="remote" class="h-3.5 w-3.5" /> Remote
+                                                    <span class="ml-auto text-gray-400" aria-hidden="true">›</span>
                                                 </button>
-                                            </form>
+
+                                                <div x-show="remoteOpen" x-cloak x-transition.opacity.duration.100ms class="ml-3 border-l border-gray-200 pl-1 dark:border-gray-600">
+                                                    @foreach($remoteToolDefinitions as $toolKey => $remoteDefinition)
+                                                        @php
+                                                            $remoteInfo = $remoteTools[$toolKey] ?? ['state' => 'unknown', 'hint' => ''];
+                                                            $stateDot = in_array($remoteInfo['state'], ['ready'], true)
+                                                                ? 'bg-success-500'
+                                                                : ($remoteInfo['state'] === 'unknown' ? 'bg-gray-300 dark:bg-gray-600' : 'bg-warning-500');
+                                                            $stateText = [
+                                                                'ready' => 'Ready',
+                                                                'unknown' => 'Unscanned',
+                                                                'missing' => 'Not found',
+                                                                'unconfigured' => 'Setup needed',
+                                                            ][$remoteInfo['state']] ?? 'Unscanned';
+                                                        @endphp
+                                                        <form method="POST" action="{{ route('agent.remote', $device) }}" data-modal-action @submit="remoteOpen = false">
+                                                            @csrf
+                                                            <input type="hidden" name="tool" value="{{ $toolKey }}">
+                                                            <button type="submit" title="{{ $remoteInfo['hint'] }}"
+                                                                    class="flex w-full items-center gap-2 px-2 py-1.5 text-theme-xs text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700">
+                                                                <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $stateDot }}"></span>
+                                                                <span class="flex-1 text-left">{{ $remoteDefinition['label'] }}</span>
+                                                                <span class="shrink-0 text-theme-xs text-gray-400">{{ $stateText }}</span>
+                                                            </button>
+                                                        </form>
+                                                    @endforeach
+                                                </div>
+                                            </div>
 
                                             <hr class="my-1 border-gray-100 dark:border-gray-700">
 

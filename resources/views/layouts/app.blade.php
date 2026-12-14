@@ -589,6 +589,29 @@
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
             }[ch]));
 
+            // A remote URL can be https (MeshCentral) or a private protocol
+            // (rustdesk:, tracker-remote:). A hidden anchor is the one way that
+            // works for both without assuming the browser permits window.open.
+            const openRemoteUrl = (url) => {
+                if (!url) return;
+                try {
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.style.display = 'none';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                } catch (ignored) {
+                    // The explicit link in the result still works.
+                }
+            };
+
+            const remoteToolLabel = (tool) => ({
+                rustdesk: 'RustDesk',
+                meshcentral: 'MeshCentral',
+                ultraviewer: 'UltraViewer',
+            }[tool] || 'Remote');
+
             const renderDeviceList = (states) => {
                 if (!devicesEl) {
                     return;
@@ -764,39 +787,29 @@
                             let heading = state.failed ? 'Action failed' : 'Action complete';
                             let body = state.message || (state.failed ? 'The device reported a failure.' : 'The device finished this action.');
                             if (state.credentials && state.credentials.id && state.credentials.password) {
+                                const tool = remoteToolLabel(state.remote_tool);
                                 // Hand the signed URL to the browser. When the
                                 // operator has run the one-time registry setup,
                                 // this opens UltraViewer with -i/-p immediately.
                                 // The buttons below remain as fallbacks: a browser
                                 // may ask for confirmation, or the setup may not
                                 // have been installed on this machine yet.
-                                if (state.remote_url) {
-                                    try {
-                                        const remoteLink = document.createElement('a');
-                                        remoteLink.href = state.remote_url;
-                                        remoteLink.style.display = 'none';
-                                        document.body.appendChild(remoteLink);
-                                        remoteLink.click();
-                                        remoteLink.remove();
-                                    } catch (ignored) {
-                                        // The explicit button still works.
-                                    }
-                                }
+                                openRemoteUrl(state.remote_url);
 
                                 resultHtml = '<div class="tracker-remote-result">'
-                                    + '<p class="mb-2 text-sm text-gray-600 dark:text-gray-300">UltraViewer reported these credentials for this laptop:</p>'
+                                    + '<p class="mb-2 text-sm text-gray-600 dark:text-gray-300">' + escapeHtml(tool) + ' reported these credentials for this laptop:</p>'
                                     + '<p class="mb-1 text-sm"><strong>ID:</strong> <code class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">' + escapeHtml(state.credentials.id) + '</code></p>'
                                     + '<p class="mb-3 text-sm"><strong>Password:</strong> <code class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">' + escapeHtml(state.credentials.password) + '</code></p>'
                                     + '<div class="flex flex-wrap gap-2">'
                                     + (state.remote_url
-                                        ? '<a href="' + escapeHtml(state.remote_url) + '" class="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Buka UltraViewer</a>'
+                                        ? '<a href="' + escapeHtml(state.remote_url) + '" class="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Buka ' + escapeHtml(tool) + '</a>'
                                         : '')
                                     + '<a href="/agent/commands/' + commandId + '/launcher" class="inline-flex items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">Download launcher</a>'
                                     + '<a href="/agent/remote/protocol" download class="inline-flex items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800">Setup sekali</a>'
                                     + '</div>'
-                                    + '<p class="mt-3 text-xs text-gray-400">Jendela koneksi UltraViewer dibuka otomatis. Saat browser bertanya sekali, centang “Always allow” agar Remote berikutnya langsung terbuka tanpa dialog. Kalau protokol belum terpasang, jalankan “Setup sekali” atau unduh launcher. Kredensial berubah saat UltraViewer restart.</p>'
+                                    + '<p class="mt-3 text-xs text-gray-400">Jendela koneksi ' + escapeHtml(tool) + ' dibuka otomatis. Saat browser bertanya sekali, centang “Always allow” agar Remote berikutnya langsung terbuka tanpa dialog. Kalau protokol belum terpasang, jalankan “Setup sekali” atau unduh launcher. Kredensial dapat berubah saat klien di-restart.</p>'
                                     + '</div>';
-                                heading = 'UltraViewer credentials ready';
+                                heading = tool + ' credentials ready';
                             } else if (state.is_remote && state.remote_message) {
                                 // The script succeeded but found no credentials.
                                 // "Script completed successfully." is technically
@@ -999,6 +1012,22 @@
 
                     if (form.dataset.closeModal) {
                         window.dispatchEvent(new CustomEvent('close-modal', { detail: form.dataset.closeModal }));
+                    }
+
+                    // RustDesk and MeshCentral need no agent command: the server
+                    // answers with a URL and the browser opens it right away.
+                    // Keep the same alert as a watched command so the operator
+                    // gets a clickable fallback if the handler asks first.
+                    const hasQueuedCommand = (Array.isArray(payload.command_ids) && payload.command_ids.length >= 1) || Boolean(payload.command_id);
+                    if (!hasQueuedCommand && payload.remote_url) {
+                        openRemoteUrl(payload.remote_url);
+                        const tool = remoteToolLabel(payload.remote_tool);
+                        const html = '<div class="tracker-remote-result">'
+                            + '<p class="mb-3 text-sm text-gray-600 dark:text-gray-300">' + escapeHtml(payload.message || 'Remote dibuka.') + '</p>'
+                            + '<a href="' + escapeHtml(payload.remote_url) + '" class="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Buka ' + escapeHtml(tool) + '</a>'
+                            + '</div>';
+                        finishWithAlert(tool + ' dibuka', payload.message || 'Remote dibuka.', 'success', html);
+                        return;
                     }
 
                     // A queued command is not a finished action: keep the dialog

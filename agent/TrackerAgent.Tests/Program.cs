@@ -32,6 +32,7 @@ internal static class Program
         FullScanCases();
         ServiceTaskCases();
         UpdateArtifactCases();
+        RemoteToolCases();
 
         Console.WriteLine(_failures == 0
             ? "\n[OK] All agent checks passed."
@@ -709,6 +710,35 @@ internal static class Program
             .ToList();
         Check("the installed exe has no inherited delete deny", denies.Count == 0);
         InstallFolderProtection.Clear(dir.Path, out _);
+    }
+
+    /// <summary>
+    /// The fleet dropdown can only auto-scan availability if the agent reports
+    /// what is actually installed, without launching a client to find out.
+    /// </summary>
+    private static void RemoteToolCases()
+    {
+        Console.WriteLine("[*] remote tool telemetry");
+
+        var all = RemoteToolDetector.Detect([
+            @"C:\Program Files\RustDesk\rustdesk.exe",
+            @"C:\Program Files (x86)\UltraViewer\UltraViewer_Desktop.exe",
+            "meshagent",
+        ]);
+        Check("all three tools are reported in dropdown order",
+            string.Join(',', all) == "rustdesk,ultraviewer,meshcentral");
+
+        Check("unrelated software is ignored",
+            RemoteToolDetector.Detect([@"C:\Program Files\Google\Chrome\chrome.exe"]).Length == 0);
+
+        Check("a running client is evidence even without a file path",
+            string.Join(',', RemoteToolDetector.Detect(["rustdesk", "meshagent64"])) == "rustdesk,meshcentral");
+
+        Check("a RustDesk id is read from its config",
+            RemoteToolDetector.RustDeskId("rendezvous_server = 'x'\nid = \"123456789\"\n") == "123456789");
+
+        Check("an unrelated toml key is not an id",
+            RemoteToolDetector.RustDeskId("password = 'secret'\n") is null);
     }
 
     /// <summary>A source file from the agent project, or null when not found.</summary>

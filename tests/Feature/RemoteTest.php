@@ -11,6 +11,7 @@ use App\Models\AssetStatus;
 use App\Models\Company;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\RemoteTools;
 use App\Support\ScriptPresets;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -37,7 +38,7 @@ class RemoteTest extends TestCase
         $this->asset = Asset::factory()->create(['serial_number' => 'SN-REMOTE-01']);
     }
 
-    private function enrollAgent(): AgentApiToken
+    private function enrollAgent(array $payload = []): AgentApiToken
     {
         $plain = 'tat_'.Str::random(48);
         $token = AgentApiToken::create([
@@ -53,21 +54,22 @@ class RemoteTest extends TestCase
             'asset_id' => $this->asset->id,
             'device_id' => $token->device_id,
             'hostname' => 'HOST-REMOTE-01',
-            'payload' => [],
+            'payload' => $payload,
             'reported_at' => now(),
         ]);
 
         return $token;
     }
 
-    public function test_remote_queues_a_script_that_reads_the_live_ultraviewer_credentials(): void
+    public function test_remote_defaults_to_ultraviewer_and_queues_a_credential_read(): void
     {
         $token = $this->enrollAgent();
 
         $response = $this->actingAs($this->admin)
             ->postJson(route('assets.remote', $this->asset))
             ->assertOk()
-            ->assertJsonPath('ok', true);
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('remote_tool', RemoteTools::ULTRAVIEWER);
 
         $command = AgentCommand::findOrFail($response->json('command_ids.0'));
         $this->assertSame($token->id, $command->agent_token_id);
@@ -75,6 +77,30 @@ class RemoteTest extends TestCase
         $this->assertSame(ScriptPresets::READ_ULTRAVIEWER_CREDENTIALS, $command->payload['script_body']);
         $this->assertSame('current-user', $command->payload['run_as']);
         $this->assertSame($this->asset->id, $command->payload['asset_id']);
+        $this->assertSame(RemoteTools::ULTRAVIEWER, $command->payload['remote_tool']);
+    }
+
+    public function test_an_explicit_ultraviewer_selection_uses_the_same_credential_flow(): void
+    {
+        $this->enrollAgent();
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'ultraviewer'])
+            ->assertOk()
+            ->assertJsonPath('remote_tool', RemoteTools::ULTRAVIEWER);
+
+        $this->assertCount(1, $response->json('command_ids'));
+    }
+
+    public function test_an_unknown_tool_is_rejected(): void
+    {
+        $this->enrollAgent();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'teamviewer'])
+            ->assertStatus(422);
+
+        $this->assertSame(0, AgentCommand::count());
     }
 
     public function test_remote_requires_an_enrolled_agent(): void
@@ -85,6 +111,79 @@ class RemoteTest extends TestCase
             ->assertJsonPath('ok', false);
     }
 
+    public function test_rustdesk_opens_a_protocol_url_without_queueing_a_script(): void
+    {
+        $token = $this->enrollAgent([
+            'software' => [['name' => 'RustDesk 1.4.0']],
+            'rustdesk_id' => '123456789',
+        ]);
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('agent.remote', $token), ['tool' => 'rustdesk'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('remote_tool', RemoteTools::RUSTDESK)
+            ->assertJsonPath('remote_url', 'rustdesk://123456789');
+
+        $this->assertNull($response->json('command_ids'));
+        $this->assertSame(0, AgentCommand::count());
+    }
+
+    public function test_rustdesk_without_a_reported_id_explains_what_is_missing(): void
+    {
+        $this->enrollAgent(['software' => [['name' => 'RustDesk 1.4.0']]]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'rustdesk'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('message', 'RustDesk terdeteksi, tetapi ID belum dilaporkan agent. Tunggu scan terbaru, lalu ulangi Remote.');
+    }
+
+    public function test_a_tool_absent_from_the_inventory_is_refused(): void
+    {
+        $this->enrollAgent(['software' => [['name' => 'Google Chrome']]]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'rustdesk'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonFragment(['message' => 'RustDesk tidak terdeteksi di perangkat ini. Pasang atau aktifkan RustDesk di laptop target, lalu ulangi Remote.']);
+    }
+
+    public function test_meshcentral_opens_the_console_at_the_reported_node(): void
+    {
+        config()->set('services.remote.meshcentral_url', 'https://mesh.example.com/meshcentral');
+        $this->enrollAgent([
+            'software' => [['name' => 'MeshCentral Agent']],
+            'meshcentral_node_id' => 'abcd@mesh$id',
+        ]);
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'meshcentral'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('remote_tool', RemoteTools::MESHCENTRAL);
+
+        $url = $response->json('remote_url');
+        $this->assertStringStartsWith('https://mesh.example.com/meshcentral?', $url);
+        $this->assertStringContainsString('viewmode=11', $url);
+        $this->assertStringContainsString(rawurlencode('abcd@mesh$id'), $url);
+        $this->assertSame(0, AgentCommand::count());
+    }
+
+    public function test_meshcentral_without_a_configured_server_explains_the_setup_step(): void
+    {
+        config()->set('services.remote.meshcentral_url', null);
+        $this->enrollAgent(['software' => [['name' => 'MeshCentral Agent']]]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'meshcentral'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('message', 'Server MeshCentral belum dikonfigurasi. Set MESHCENTRAL_URL di aplikasi, lalu ulangi Remote.');
+    }
+
     public function test_launcher_uses_the_credentials_reported_by_the_agent(): void
     {
         $token = $this->enrollAgent();
@@ -92,7 +191,7 @@ class RemoteTest extends TestCase
             'agent_token_id' => $token->id,
             'command' => 'script',
             'status' => 'done',
-            'payload' => ['asset_id' => $this->asset->id],
+            'payload' => ['asset_id' => $this->asset->id, 'remote_tool' => RemoteTools::ULTRAVIEWER],
             'result' => ['stdout' => "UV_ID=12345678\nUV_PASS=Abc123!\nUV_RAW=WINDOW: UltraViewer"],
         ]);
 
@@ -104,6 +203,22 @@ class RemoteTest extends TestCase
         $response->assertDontSee('!', false); // shell metacharacters are stripped
     }
 
+    public function test_a_non_ultraviewer_command_has_no_launcher(): void
+    {
+        $token = $this->enrollAgent();
+        $command = AgentCommand::create([
+            'agent_token_id' => $token->id,
+            'command' => 'script',
+            'status' => 'done',
+            'payload' => ['asset_id' => $this->asset->id, 'remote_tool' => RemoteTools::RUSTDESK],
+            'result' => ['stdout' => ''],
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('agent.commands.launcher', $command))
+            ->assertNotFound();
+    }
+
     public function test_command_status_exposes_credentials_for_the_dialog(): void
     {
         $token = $this->enrollAgent();
@@ -111,13 +226,14 @@ class RemoteTest extends TestCase
             'agent_token_id' => $token->id,
             'command' => 'script',
             'status' => 'done',
-            'payload' => [],
+            'payload' => ['remote_tool' => RemoteTools::ULTRAVIEWER],
             'result' => ['stdout' => "UV_ID=87654321\nUV_PASS=Pass123\n"],
         ]);
 
         $this->actingAs($this->admin)
             ->getJson(route('agent.commands.status', $command))
             ->assertOk()
+            ->assertJsonPath('remote_tool', RemoteTools::ULTRAVIEWER)
             ->assertJsonPath('credentials.id', '87654321')
             ->assertJsonPath('credentials.password', 'Pass123');
     }
@@ -127,7 +243,7 @@ class RemoteTest extends TestCase
         $token = $this->enrollAgent();
 
         $response = $this->actingAs($this->admin)
-            ->postJson(route('agent.remote', $token))
+            ->postJson(route('agent.remote', $token), ['tool' => 'ultraviewer'])
             ->assertOk()
             ->assertJsonPath('ok', true);
 
@@ -196,7 +312,7 @@ class RemoteTest extends TestCase
             ->assertJsonPath('remote_message', 'UltraViewer tidak sedang berjalan di laptop ini. Buka UltraViewer di laptop target, lalu klik Remote lagi.');
     }
 
-    public function test_fleet_page_offers_remote_on_each_device_row(): void
+    public function test_fleet_page_offers_all_three_remote_tools_and_no_rdp_file(): void
     {
         $token = $this->enrollAgent();
 
@@ -204,6 +320,10 @@ class RemoteTest extends TestCase
             ->get(route('agent.fleet'))
             ->assertOk()
             ->assertSee('action="'.route('agent.remote', $token).'"', false)
-            ->assertSee('data-modal-action', false);
+            ->assertSee('data-modal-action', false)
+            ->assertSee('name="tool" value="rustdesk"', false)
+            ->assertSee('name="tool" value="ultraviewer"', false)
+            ->assertSee('name="tool" value="meshcentral"', false)
+            ->assertDontSee('/agent/'.$token->id.'/rdp', false);
     }
 }
