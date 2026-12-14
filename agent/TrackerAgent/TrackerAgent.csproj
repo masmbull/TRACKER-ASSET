@@ -23,7 +23,11 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.54</Version><!-- 1.7.54: the remote protocol is registered machine-wide
+          <Version>1.7.55</Version><!-- 1.7.55: opening UltraViewer from the Remote button also
+               works when UltraViewer is already running - it only reads
+               -i/-p on a fresh start, so the credentials are copied to the
+               clipboard and the running window is raised with a notice.
+               1.7.54: the remote protocol is registered machine-wide
                by the SYSTEM daemon, so any Windows account on the operator
                laptop can open UltraViewer from the Remote button.
                1.7.53: the PDF form prints the real

@@ -108,6 +108,15 @@ internal static class RemoteProtocol
                 return false;
             }
 
+            // UltraViewer only reads -i/-p when it starts fresh. With an
+            // instance already running, the new process exits and no
+            // connection window appears at all - the observed "Buka
+            // UltraViewer does nothing". The credentials are therefore also
+            // put on the clipboard and the running window is brought forward,
+            // so the operator can paste them instead of wondering.
+            var running = Process.GetProcessesByName("UltraViewer_Desktop");
+            var alreadyRunning = running.Length > 0;
+
             Process.Start(new ProcessStartInfo
             {
                 FileName = exe,
@@ -115,12 +124,71 @@ internal static class RemoteProtocol
                 UseShellExecute = true,
             });
 
+            if (alreadyRunning)
+            {
+                CopyToClipboard($"ID: {id}  Password: {password}");
+                BringToFront(running);
+
+                System.Windows.Forms.MessageBox.Show(
+                    "UltraViewer sudah berjalan, jadi ID dan password tidak bisa diisi otomatis.\n\n"
+                    + $"ID: {id}\nPassword: {password}\n\n"
+                    + "Kredensial sudah disalin ke clipboard - tempel di jendela koneksi UltraViewer.",
+                    "TRACKER Remote",
+                    System.Windows.Forms.MessageBoxButtons.OK,
+                    System.Windows.Forms.MessageBoxIcon.Information);
+            }
+
             return true;
         }
         catch (Exception ex)
         {
             AgentLog.Write($"Could not open UltraViewer from remote URL: {ex.Message}");
             return false;
+        }
+    }
+
+    /// <summary>Clipboard needs an STA thread; the agent's own is not one.</summary>
+    private static void CopyToClipboard(string text)
+    {
+        try
+        {
+            var thread = new Thread(() => System.Windows.Forms.Clipboard.SetText(text));
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join(TimeSpan.FromSeconds(2));
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Write($"Could not copy remote credentials: {ex.Message}");
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
+    /// <summary>
+    /// Raise the UltraViewer window that is already open, so the paste target
+    /// is right there instead of behind the browser.
+    /// </summary>
+    private static void BringToFront(Process[] running)
+    {
+        foreach (var process in running)
+        {
+            try
+            {
+                if (process.MainWindowHandle != IntPtr.Zero && SetForegroundWindow(process.MainWindowHandle))
+                {
+                    return;
+                }
+            }
+            catch
+            {
+                // Another session's process, or it just exited.
+            }
+            finally
+            {
+                process.Dispose();
+            }
         }
     }
 
