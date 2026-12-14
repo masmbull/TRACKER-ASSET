@@ -1,4 +1,4 @@
-@props(['size' => 'md'])
+@props(['size' => 'md', 'ring' => true])
 @php
 $sizes = [
     'sm' => ['box' => 'h-8 w-8', 'logo' => 'h-5 w-5', 'ring' => '-inset-1', 'ringw' => '2px', 'pad' => 'rounded'],
@@ -16,6 +16,10 @@ $s = $sizes[$size] ?? $sizes['md'];
     <span class="absolute inset-0 {{ $s['pad'] }} bg-white shadow-theme-md dark:bg-gray-900" aria-hidden="true"></span>
     <img src="{{ asset('images/mito-icon.png') }}" alt="" aria-hidden="true" class="mito-loader-float {{ $s['logo'] }} relative rounded" draggable="false">
     {{-- The orbit itself: a masked conic sweep. Thickness travels via
-         --ring-w into the CSS rule (see app.css). --}}
-    <span class="mito-loader-ring absolute {{ $s['ring'] }} {{ $s['pad'] }}" style="--ring-w: {{ $s['ringw'] }}" aria-hidden="true"></span>
+         --ring-w into the CSS rule (see app.css). Optional, because the ring
+         is a spinner and some places (the action dialog) show activity with a
+         progress bar already. --}}
+    @if($ring)
+        <span class="mito-loader-ring absolute {{ $s['ring'] }} {{ $s['pad'] }}" style="--ring-w: {{ $s['ringw'] }}" aria-hidden="true"></span>
+    @endif
 </div>

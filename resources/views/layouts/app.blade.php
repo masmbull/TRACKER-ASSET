@@ -364,7 +364,10 @@
                     <x-icon name="activity" class="h-5 w-5" />
                 </div>
                 <div id="ajax-action-spinner" class="mt-0.5 hidden shrink-0" aria-hidden="true">
-                    <x-mito-loader size="md" />
+                    {{-- Logo only: the progress bar and the phase list already
+                         say "working", and a spinning ring on top of them was
+                         the leftover spinner. --}}
+                    <x-mito-loader size="md" :ring="false" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="flex items-start justify-between gap-3">
