@@ -29,6 +29,25 @@ sudo ufw allow 21119/tcp
 Port 80 di host sudah dipakai nginx TRACKER-ASSET, jadi MeshCentral tidak
 mendapat `80:80` — redirect HTTP dimatikan (`REDIR_PORT=0`) dan hanya HTTPS.
 
+### Kalau aplikasi dilayani Cloudflare Tunnel
+
+Di deployment ini TRACKER-ASSET berjalan di belakang `cloudflared` (tunnel
+"TRACKER"), jadi subdomain `mesh` cukup ditambahkan sebagai Public Hostname di
+tunnel yang sama:
+
+- Subdomain `mesh`, domain aplikasi, service **HTTPS** ke
+  `https://<ip-lan-host>:443` (pakai IP LAN host, bukan `localhost`, supaya
+  tetap benar juga kalau connector berjalan di container).
+- Aktifkan **No TLS Verify** karena sertifikat MeshCentral self-signed.
+- Jangan buat record A sendiri untuk `mesh`: route tunnel membuat CNAME-nya.
+
+RustDesk **tidak bisa** lewat tunnel: protokolnya TCP/UDP mentah di
+`21115-21117` (`21116/UDP` wajib). Kalau server di belakang NAT, forward port
+itu di router ke host Docker lalu buat A record **DNS-only** `rustdesk` ke IP
+publik. Kalau ISP memakai CGNAT (WAN IP router berbeda dari IP publik yang
+terlihat dari internet), port forwarding tidak mungkin dan server RustDesk
+harus ditaruh di VPS ber-IP publik.
+
 ## 1. RustDesk Server OSS
 
 ```sh
