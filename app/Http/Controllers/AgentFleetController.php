@@ -14,11 +14,11 @@ use App\Models\AssetAudit;
 use App\Services\ScriptPayload;
 use App\Services\WakeOnLanService;
 use App\Support\AgentBootstrap;
+use App\Support\RemoteTools;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
@@ -212,8 +212,13 @@ class AgentFleetController extends Controller
         $telemetry = $device->telemetry;
         $agentMode = $telemetry?->agentMode() ?? 'unknown';
 
+        // Remote availability travels with the state so the first paint and the
+        // 15 s refresh agree: a tool detected from telemetry is never shown as
+        // missing just because the page has not been reloaded.
+        $remoteTools = RemoteTools::availability($telemetry, $device->fingerprint);
+
         if (! $device->isUsable()) {
-            return ['status' => 'revoked', 'reason' => null, 'agent_mode' => $agentMode];
+            return ['status' => 'revoked', 'reason' => null, 'agent_mode' => $agentMode, 'remote_tools' => $remoteTools];
         }
 
         $hasFreshReport = $telemetry?->isOnline() ?? false;
@@ -247,6 +252,7 @@ class AgentFleetController extends Controller
                 ? null
                 : $this->offlineReason($device, $operation, $lastSettled),
             'agent_mode' => $agentMode,
+            'remote_tools' => $remoteTools,
         ];
     }
 
@@ -571,6 +577,7 @@ class AgentFleetController extends Controller
             'activeOperations' => $activeOperations,
             'findingsByToken' => $findingsByToken,
             'deviceStates' => $deviceStates,
+            'remoteToolDefinitions' => RemoteTools::DEFINITIONS,
         ]);
     }
 
@@ -1427,52 +1434,6 @@ class AgentFleetController extends Controller
     }
 
     /**
-     * A ready-to-use Remote Desktop connection file for a device.
-     *
-     * The browser cannot open an RDP session on its own, but it can hand the
-     * operator a file that Windows Remote Desktop opens with one click, with
-     * the address already filled in. That is the difference between an
-     * operator copying an IP out of a table by hand and actually reaching the
-     * machine.
-     */
-    /**
-     * The legacy RDP file download. Kept for direct links, but the fleet page no
-     * longer offers it: one Remote button that works everywhere beats two that
-     * only work on some machines.
-     */
-    public function remoteDesktop(AgentApiToken $token): Response
-    {
-        $ip = $token->telemetry?->ip_address;
-
-        if (blank($ip)) {
-            return response('This device has never reported an IP address, so there is nothing to connect to.', 404);
-        }
-
-        // The .rdp format is a plain INI file. Only the fields an operator
-        // would want to see in the connection bar are written; anything else is
-        // left to the client's own defaults.
-        $rdp = implode("\r\n", [
-            'screen mode id:i:2',
-            'desktopwidth:i:1280',
-            'desktopheight:i:800',
-            'session bpp:i:32',
-            'prompt for credentials:i:0',
-            'administrative session:i:0',
-            'gatewayhostname:',
-            'full address:s:'.$ip,
-            'audiomode:i:0',
-            'username:s:',
-        ]);
-
-        $filename = preg_replace('/[^A-Za-z0-9._-]/', '-', $token->name ?: $ip).'.rdp';
-
-        return response($rdp, 200, [
-            'Content-Type' => 'application/x-rdp',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-        ]);
-    }
-
-    /**
      * Manual sweep (same logic as the scheduled `audit:sweep`): queue a scan
      * for every active, non-busy agent, skipping recently-swept ones.
      */
@@ -1670,6 +1631,9 @@ class AgentFleetController extends Controller
             'stdout' => $command->result['stdout'] ?? null,
             'credentials' => $credentials,
             'is_remote' => $isRemote,
+            // Tool chosen in the dropdown, not inferred from the script name:
+            // the dialog labels whichever tool the operator actually picked.
+            'remote_tool' => $command->payload['remote_tool'] ?? RemoteTools::ULTRAVIEWER,
             // A successful script with empty UV_ID/UV_PASS is still a failure
             // from the operator's point of view. Say why instead of showing the
             // agent's generic "Script completed successfully."

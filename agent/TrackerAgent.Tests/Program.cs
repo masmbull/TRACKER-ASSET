@@ -32,6 +32,9 @@ internal static class Program
         FullScanCases();
         ServiceTaskCases();
         UpdateArtifactCases();
+        RemoteToolCases();
+        InstallRootCases();
+        PromotionAndNestedCleanupCases();
 
         Console.WriteLine(_failures == 0
             ? "\n[OK] All agent checks passed."
@@ -709,6 +712,108 @@ internal static class Program
             .ToList();
         Check("the installed exe has no inherited delete deny", denies.Count == 0);
         InstallFolderProtection.Clear(dir.Path, out _);
+    }
+
+    /// <summary>
+    /// The fleet dropdown can only auto-scan availability if the agent reports
+    /// what is actually installed, without launching a client to find out.
+    /// </summary>
+    private static void RemoteToolCases()
+    {
+        Console.WriteLine("[*] remote tool telemetry");
+
+        var all = RemoteToolDetector.Detect([
+            @"C:\Program Files\RustDesk\rustdesk.exe",
+            @"C:\Program Files (x86)\UltraViewer\UltraViewer_Desktop.exe",
+            "meshagent",
+        ]);
+        Check("all three tools are reported in dropdown order",
+            string.Join(',', all) == "rustdesk,ultraviewer,meshcentral");
+
+        Check("unrelated software is ignored",
+            RemoteToolDetector.Detect([@"C:\Program Files\Google\Chrome\chrome.exe"]).Length == 0);
+
+        Check("a running client is evidence even without a file path",
+            string.Join(',', RemoteToolDetector.Detect(["rustdesk", "meshagent64"])) == "rustdesk,meshcentral");
+
+        Check("a RustDesk id is read from its config",
+            RemoteToolDetector.RustDeskId("rendezvous_server = 'x'\nid = \"123456789\"\n") == "123456789");
+
+        Check("an unrelated toml key is not an id",
+            RemoteToolDetector.RustDeskId("password = 'secret'\n") is null);
+    }
+
+    /// <summary>
+    /// Canonicalisation of install paths: everything the agent registers must
+    /// point at the one installation root, never at a side-by-side or nested
+    /// copy. That was how a side-by-side update became a second permanent
+    /// installation the guard kept alive.
+    /// </summary>
+    private static void InstallRootCases()
+    {
+        Console.WriteLine("[*] install root canonicalisation");
+
+        var root = InstallCheck.InstallDir.TrimEnd('\\');
+
+        Check("the canonical exe resolves to the install root",
+            string.Equals(AgentRunner.InstallRootFor(System.IO.Path.Combine(root, "TrackerAgent.exe")), root, StringComparison.OrdinalIgnoreCase));
+
+        Check("a nested copy resolves to the install root",
+            string.Equals(AgentRunner.InstallRootFor(System.IO.Path.Combine(root, "TRACKER", "TrackerAgent.exe")), root, StringComparison.OrdinalIgnoreCase));
+
+        Check("a versioned sibling resolves to the install root",
+            string.Equals(AgentRunner.InstallRootFor(System.IO.Path.Combine(root, "TrackerAgent-1.7.56.exe")), root, StringComparison.OrdinalIgnoreCase));
+
+        var portable = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "portable-agent", "TrackerAgent.exe");
+        Check("a copy outside the root keeps its own folder",
+            string.Equals(AgentRunner.InstallRootFor(portable), System.IO.Path.GetDirectoryName(portable), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// A newer copy that landed beside (or below) the canonical exe must be
+    /// folded back onto it, and the duplicate folder removed - not left running
+    /// as its own installation forever.
+    /// </summary>
+    private static void PromotionAndNestedCleanupCases()
+    {
+        Console.WriteLine("[*] promotion and nested cleanup");
+
+        using var dir = new TempDir();
+        var canonical = System.IO.Path.Combine(dir.Path, "TrackerAgent.exe");
+        var nestedDir = System.IO.Path.Combine(dir.Path, "TRACKER");
+        Directory.CreateDirectory(nestedDir);
+        var nested = System.IO.Path.Combine(nestedDir, "TrackerAgent.exe");
+
+        // A real versioned binary stands in for the newer build; the canonical
+        // file is opaque bytes, exactly like a build whose version is unreadable.
+        var build = System.IO.Path.Combine(AppContext.BaseDirectory, "TrackerAgent.Tests.dll");
+        File.WriteAllText(canonical, "old-build");
+        File.Copy(build, nested);
+
+        var nestedHash = FileHash(nested);
+
+        Check("a newer nested copy is found from the canonical exe",
+            AgentRunner.FindNewerSiblingBuild(dir.Path, canonical) == nested);
+
+        Check("promotion replaces the canonical exe", AgentRunner.PromoteBuildToCanonical(dir.Path, nested));
+        Check("the canonical exe now holds the newer bytes", FileHash(canonical) == nestedHash);
+        Check("the previous build is kept as .old", File.Exists(canonical + ".old"));
+        Check("the nested copy is gone", !File.Exists(nested));
+
+        // Recreate the duplicate folder with agent-owned leftovers: cleaning it
+        // must remove the exe and the folder, not just the exe.
+        Directory.CreateDirectory(nestedDir);
+        File.WriteAllText(nested, "leftover");
+        File.WriteAllText(System.IO.Path.Combine(nestedDir, "config.json"), "{}");
+
+        Check("a nested agent copy is cleaned", InstallerService.CleanNestedCopies(dir.Path) == 1);
+        Check("the nested folder is removed", !Directory.Exists(nestedDir));
+    }
+
+    private static string FileHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     }
 
     /// <summary>A source file from the agent project, or null when not found.</summary>

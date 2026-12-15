@@ -23,7 +23,16 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.55</Version><!-- 1.7.55: opening UltraViewer from the Remote button also
+          <Version>1.7.57</Version><!-- 1.7.57: an update can no longer drift into a second installation.
+               The guard always targets the installation root (never a nested or
+               sibling copy), promotes a newer copy back onto the canonical exe
+               instead of running it from its own folder forever, the installer
+               removes nested duplicate installs, and the swap runner ends every
+               agent copy under the root rather than only the current folder's.
+               1.7.56: telemetry reports which remote tools are already present
+               (rustdesk, ultraviewer, meshcentral) plus the RustDesk id from its local
+               config, so the web dropdown auto-scans availability without launching a client.
+               1.7.55: opening UltraViewer from the Remote button also
                works when UltraViewer is already running - it only reads
                -i/-p on a fresh start, so the credentials are copied to the
                clipboard and the running window is raised with a notice.

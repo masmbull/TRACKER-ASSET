@@ -730,6 +730,16 @@ public partial class InstallerWindow : Window
                     AgentLog.Write($"Removed {stale} stale agent build(s) before installing.");
                 }
 
+                // A duplicate install one level deeper is what made an earlier
+                // update permanent: the newer exe lived in TRACKER\TRACKER while
+                // the canonical file stayed old.
+                var nested = InstallerService.CleanNestedCopies(_installDir);
+
+                if (nested > 0)
+                {
+                    AgentLog.Write($"Removed {nested} nested agent copy(ies) before installing.");
+                }
+
                 if (!TryCopyInstalledExe(sourceExe, destExe))
                 {
                     // The clean way out is a side-by-side install: a versioned
@@ -1349,6 +1359,15 @@ public partial class InstallerWindow : Window
             if (removed > 0)
             {
                 AgentLog.Write($"Removed {removed} stale agent build(s) before updating.");
+            }
+
+            // Same reason as the fresh-install path: a nested duplicate is a
+            // second installation the guard would keep alive forever.
+            var nested = InstallerService.CleanNestedCopies(_installDir);
+
+            if (nested > 0)
+            {
+                AgentLog.Write($"Removed {nested} nested agent copy(ies) before updating.");
             }
 
             Report(55, $"Menyalin versi {_newVersion}...");

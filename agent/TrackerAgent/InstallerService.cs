@@ -139,6 +139,88 @@ public static class InstallerService
         return removed;
     }
 
+    /// <summary>
+    /// Removes duplicate agent copies that ended up inside the install folder
+    /// (<c>TRACKER\TRACKER\TrackerAgent.exe</c>) together with their agent-owned
+    /// leftovers, and deletes the folder once it is empty.
+    /// </summary>
+    /// <returns>How many nested executables were removed.</returns>
+    /// <remarks>
+    /// A side-by-side update that could not replace the canonical exe used to
+    /// land one level deeper, and the guard then treated that folder as the
+    /// installation. The copy is probed with an exclusive open first: a running
+    /// copy is exactly the one Windows will not release, and it must survive
+    /// until the update that supersedes it has started.
+    /// </remarks>
+    public static int CleanNestedCopies(string installDir)
+    {
+        var removed = 0;
+
+        try
+        {
+            var root = Path.GetFullPath(installDir).TrimEnd('\\', '/');
+
+            foreach (var dir in Directory.GetDirectories(root, "*", SearchOption.AllDirectories))
+            {
+                var exe = Path.Combine(dir, "TrackerAgent.exe");
+
+                if (!File.Exists(exe))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using (new FileStream(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                    }
+
+                    File.Delete(exe);
+                    removed++;
+                }
+                catch
+                {
+                    // Running or not ours: leave the whole folder alone.
+                    continue;
+                }
+
+                foreach (var file in Directory.GetFiles(dir))
+                {
+                    var name = Path.GetFileName(file);
+                    var owned = name is "config.json" or "agent.log" or "agent.log.1" or ".spawn-budget"
+                        || name.StartsWith("_update_status_", StringComparison.OrdinalIgnoreCase)
+                        || name.StartsWith("_new_TrackerAgent", StringComparison.OrdinalIgnoreCase)
+                        || name.StartsWith("TrackerAgent-", StringComparison.OrdinalIgnoreCase)
+                        || name.Equals("_update_runner.bat", StringComparison.OrdinalIgnoreCase)
+                        || name.EndsWith(".old", StringComparison.OrdinalIgnoreCase);
+
+                    if (owned)
+                    {
+                        try { File.Delete(file); } catch { }
+                    }
+                }
+
+                try
+                {
+                    if (Directory.GetFileSystemEntries(dir).Length == 0)
+                    {
+                        Directory.Delete(dir);
+                    }
+                }
+                catch
+                {
+                    // A log still held open: the exe is gone, which is what matters.
+                }
+            }
+        }
+        catch
+        {
+            // Best effort: an untidy folder is not a reason to fail setup.
+        }
+
+        return removed;
+    }
+
     /// <summary>Remove stale artifacts left by a previous partial update.</summary>
     public static void CleanLeftovers(string installDir)
     {
