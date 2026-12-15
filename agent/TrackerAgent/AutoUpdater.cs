@@ -114,6 +114,11 @@ public static class AutoUpdater
             }
 
             var currentDir = Path.GetDirectoryName(currentExe)!;
+            // End every agent copy that belongs to this installation, not just
+            // the ones in the folder this process runs from. A leftover copy in
+            // a nested or sibling folder keeps its own exe open, and the next
+            // attempt then updates that copy instead of the canonical one.
+            var processRoot = AgentRunner.InstallRootFor(currentExe);
             // One staging name, not a fresh GUID per attempt: a failed swap used
             // to strand a 155 MB file each time, and the next attempt could not
             // resume into a differently named file anyway.
@@ -331,7 +336,7 @@ if ""%IS_SYSTEM%""==""1"" (
     rem so the new build would exit on start. End the user-session copies (a
     rem setup wizard from Downloads keeps the same name and is left alone),
     rem then start the new tray - the icon is gone for a second, not a day.
-    powershell -NoProfile -WindowStyle Hidden -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.Name -eq 'TrackerAgent.exe' -and $_.ExecutablePath -like '{currentDir}\*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}""
+    powershell -NoProfile -WindowStyle Hidden -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.Name -eq 'TrackerAgent.exe' -and $_.ExecutablePath -like '{processRoot}\*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}""
     ping -n 3 127.0.0.1 >nul 2>&1
     if exist ""%TARGET%"" start """" ""%TARGET%""
 )
