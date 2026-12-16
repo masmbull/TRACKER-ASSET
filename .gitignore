@@ -46,6 +46,10 @@ IT Assets.xlsx
 # Legacy Windows audit app (reference only, never distributed via repo)
 ITAuditMITOGroup-NEW.exe
 storage/*.ps1
+# Rust build output. 827 files / ~2 GB were committed by accident in the
+# "Rust Remote engine integration" commit: cargo writes object files, .d deps,
+# incremental caches and the linked binaries here, none of which belong in git.
+rust/target/
 # .NET build output
 agent/TrackerAgent/bin/
 agent/TrackerAgent/obj/
