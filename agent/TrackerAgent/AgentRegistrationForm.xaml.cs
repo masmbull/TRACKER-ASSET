@@ -134,13 +134,15 @@ public sealed partial class AgentRegistrationForm : UserControl
 
             for (var i = 0; i < group.Fields.Length; i++)
             {
-                if (i % 2 == 0)
-                {
-                    EnsureRow(row);
-                }
+                // Fields pair up left/right, so each pair owns one row:
+                // i=0,1 -> row, i=2,3 -> row+1. Placing every field on `row`
+                // stacked the second pair on top of the first, and the labels
+                // drew over each other ("Pilih lokasi" covered "Pilih perusahaan").
+                var fieldRow = row + i / 2;
+                EnsureRow(fieldRow);
 
                 var field = group.Fields[i];
-                AddField(row, (i % 2) * 2, $"{index++} · {field.Label}", field.Icon, field.Build());
+                AddField(fieldRow, (i % 2) * 2, $"{index++} · {field.Label}", field.Icon, field.Build());
             }
 
             row += (group.Fields.Length + 1) / 2;
