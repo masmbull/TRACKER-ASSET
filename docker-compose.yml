@@ -49,8 +49,6 @@ services:
     container_name: tracker-asset-scheduler
     restart: unless-stopped
     working_dir: /var/www/html
-    volumes:
-      - .:/var/www/html
     depends_on:
       - postgres
       - redis
@@ -66,6 +64,30 @@ services:
       - REDIS_PORT=6379
       - SERVICES_PROBE_HEALTH_ENDPOINT_URL=http://nginx
     command: php artisan schedule:work
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tracker-asset-gateway
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    environment:
+      - APP_ENV=local
+      - APP_KEY=${APP_KEY}
+      - REMOTE_GATEWAY_SECRET=${REMOTE_GATEWAY_SECRET}
+      - REMOTE_TURN_URLS=${REMOTE_TURN_URLS}
+      - REMOTE_TURN_SECRET=${REMOTE_TURN_SECRET}
+      - GATEWAY_HEALTH_URL=${GATEWAY_HEALTH_URL}
+    ports:
+      - "9090:9090" # WebSocket signaling port
+    expose:
+      - "9090"
+    depends_on:
+      - postgres
+      - redis
 
   postgres:
     image: postgres:16-alpine
@@ -84,8 +106,6 @@ services:
     image: redis:7-alpine
     container_name: tracker-asset-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
     volumes:
       - redisdata:/data
 

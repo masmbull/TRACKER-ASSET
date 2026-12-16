@@ -1,0 +1,293 @@
+//! Shared protocol types for the TRACKER-ASSET remote desktop engine.
+//!
+//! This crate deliberately contains no networking and no Windows APIs. Both
+//! the Rust gateway and the Windows engine depend on it, and the Laravel app
+//! produces compatible tokens (see `app/Support/RemoteSessionToken.php`).
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use hmac::{digest::KeyInit, Hmac, Mac};
+use serde::{Deserialize, Serialize};
+use sha2::Sha256;
+use uuid::Uuid;
+
+pub const TOKEN_VERSION: u8 = 1;
+pub const DEFAULT_SESSION_TTL_SECONDS: u64 = 120;
+
+pub fn unix_timestamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TokenRole {
+    Viewer,
+    Engine,
+}
+
+impl TokenRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TokenRole::Viewer => "viewer",
+            TokenRole::Engine => "engine",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionToken {
+    /// Protocol version; a future breaking change bumps this.
+    pub v: u8,
+    /// Remote session UUID. Reused by both viewer and engine tokens.
+    pub sid: Uuid,
+    /// Device identity from the existing agent registration (e.g. MITO-0001).
+    pub device: String,
+    /// viewer tokens are single-use in the gateway; engine tokens are per-session.
+    pub role: TokenRole,
+    /// Unix seconds after which the token is refused everywhere.
+    pub exp: u64,
+    /// Random nonce. The gateway tracks used nonces to stop replay.
+    pub jti: String,
+}
+
+impl SessionToken {
+    pub fn new(sid: Uuid, device: impl Into<String>, role: TokenRole, ttl_seconds: u64) -> Self {
+        Self {
+            v: TOKEN_VERSION,
+            sid,
+            device: device.into(),
+            role,
+            exp: unix_timestamp().saturating_add(ttl_seconds),
+            jti: Uuid::new_v4().to_string(),
+        }
+    }
+
+    pub fn is_expired(&self) -> bool {
+        unix_timestamp() >= self.exp
+    }
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum TokenError {
+    #[error("token is malformed")]
+    Malformed,
+    #[error("token signature is invalid")]
+    InvalidSignature,
+    #[error("token has expired")]
+    Expired,
+    #[error("unsupported token version {0}")]
+    UnsupportedVersion(u8),
+    #[error("wrong token role: expected {expected}, got {actual}")]
+    WrongRole { expected: &'static str, actual: String },
+}
+
+fn mac(secret: &[u8], message: &[u8]) -> [u8; 32] {
+    let mut signer = Hmac::<Sha256>::new_from_slice(secret)
+        .expect("HMAC accepts any key length");
+    signer.update(message);
+    signer.finalize().into_bytes().into()
+}
+
+/// Signs a session token as `base64url(json).hex(hmac_sha256)`.
+pub fn sign_token(token: &SessionToken, secret: &[u8]) -> String {
+    let payload = serde_json::to_vec(token).expect("SessionToken is serializable");
+    let encoded = URL_SAFE_NO_PAD.encode(payload);
+    let signature = mac(secret, encoded.as_bytes());
+    format!("{encoded}.{}", hex::encode(signature))
+}
+
+/// Verifies signature, version, expiry and role. Replay protection (jti) is
+/// enforced by the gateway session registry, not here.
+pub fn verify_token(
+    token: &str,
+    secret: &[u8],
+    expected_role: TokenRole,
+) -> Result<SessionToken, TokenError> {
+    let (encoded, signature) = token.split_once('.').ok_or(TokenError::Malformed)?;
+    let supplied = hex::decode(signature).map_err(|_| TokenError::Malformed)?;
+    let expected = mac(secret, encoded.as_bytes());
+
+    // Constant-time verification through the HMAC implementation.
+    let mut verifier = Hmac::<Sha256>::new_from_slice(secret)
+        .expect("HMAC accepts any key length");
+    verifier.update(encoded.as_bytes());
+    if supplied.len() != expected.len() || verifier.verify_slice(&supplied).is_err() {
+        return Err(TokenError::InvalidSignature);
+    }
+
+    let bytes = URL_SAFE_NO_PAD.decode(encoded).map_err(|_| TokenError::Malformed)?;
+    let token: SessionToken = serde_json::from_slice(&bytes).map_err(|_| TokenError::Malformed)?;
+
+    if token.v != TOKEN_VERSION {
+        return Err(TokenError::UnsupportedVersion(token.v));
+    }
+    if token.is_expired() {
+        return Err(TokenError::Expired);
+    }
+    if token.role != expected_role {
+        return Err(TokenError::WrongRole {
+            expected: expected_role.as_str(),
+            actual: token.role.as_str().to_string(),
+        });
+    }
+    if token.sid.is_nil() || token.device.is_empty() || token.jti.is_empty() {
+        return Err(TokenError::Malformed);
+    }
+
+    Ok(token)
+}
+
+/// Signaling messages exchanged over the gateway WebSocket. Media never goes
+/// through the gateway: WebRTC handles DTLS/SRTP directly (or via TURN relay).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SignalingMessage {
+    Hello {
+        role: TokenRole,
+        device: String,
+    },
+    Offer {
+        sdp: String,
+    },
+    Answer {
+        sdp: String,
+    },
+    Candidate {
+        candidate: String,
+        sdp_mid: Option<String>,
+        sdp_mline_index: Option<u32>,
+    },
+    Status {
+        state: String,
+        detail: Option<String>,
+    },
+    Bye {
+        reason: String,
+    },
+    Error {
+        message: String,
+    },
+    /// Wrapped by the gateway so a peer knows who sent the inner message.
+    Relayed {
+        from: TokenRole,
+        message: Box<SignalingMessage>,
+    },
+}
+
+impl SignalingMessage {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("signaling messages are serializable")
+    }
+
+    pub fn from_json(raw: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(raw)
+    }
+}
+
+/// TURN credentials using coturn's `use-auth-secret` REST API. Standard HMAC,
+/// no custom cryptography.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TurnCredentials {
+    pub username: String,
+    pub password: String,
+    pub ttl: u64,
+    pub urls: Vec<String>,
+}
+
+impl TurnCredentials {
+    pub fn generate(secret: &[u8], user_id: &str, ttl_seconds: u64, urls: Vec<String>) -> Self {
+        let exp = unix_timestamp().saturating_add(ttl_seconds);
+        let username = format!("{exp}:{user_id}");
+        let password = URL_SAFE_NO_PAD.encode(mac(secret, username.as_bytes()));
+        Self { username, password, ttl: ttl_seconds, urls }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn secret() -> &'static [u8] {
+        b"local-test-secret-not-a-real-key"
+    }
+
+    #[test]
+    fn a_valid_token_round_trips() {
+        let token = SessionToken::new(Uuid::new_v4(), "MITO-0001", TokenRole::Viewer, 120);
+        let signed = sign_token(&token, secret());
+        let verified = verify_token(&signed, secret(), TokenRole::Viewer).unwrap();
+        assert_eq!(token.sid, verified.sid);
+        assert_eq!(token.device, "MITO-0001");
+    }
+
+    #[test]
+    fn a_tampered_token_is_refused() {
+        let token = SessionToken::new(Uuid::new_v4(), "MITO-0001", TokenRole::Viewer, 120);
+        let mut signed = sign_token(&token, secret());
+        // Flip one hex character in the signature without changing its length.
+        signed.replace_range(..1, if signed.starts_with('a') { "b" } else { "a" });
+        assert_eq!(
+            verify_token(&signed, secret(), TokenRole::Viewer),
+            Err(TokenError::InvalidSignature)
+        );
+    }
+
+    #[test]
+    fn an_expired_token_is_refused() {
+        let mut token = SessionToken::new(Uuid::new_v4(), "MITO-0001", TokenRole::Viewer, 120);
+        token.exp = unix_timestamp() - 1;
+        let signed = sign_token(&token, secret());
+        assert_eq!(
+            verify_token(&signed, secret(), TokenRole::Viewer),
+            Err(TokenError::Expired)
+        );
+    }
+
+    #[test]
+    fn a_wrong_role_is_refused() {
+        let token = SessionToken::new(Uuid::new_v4(), "MITO-0001", TokenRole::Engine, 120);
+        let signed = sign_token(&token, secret());
+        assert!(matches!(
+            verify_token(&signed, secret(), TokenRole::Viewer),
+            Err(TokenError::WrongRole { .. })
+        ));
+    }
+
+    #[test]
+    fn turn_credentials_are_time_bounded() {
+        let creds = TurnCredentials::generate(
+            secret(),
+            "MITO-0001",
+            300,
+            vec!["turn:127.0.0.1:3478".to_string()],
+        );
+        let (exp, user) = creds.username.split_once(':').unwrap();
+        assert!(exp.parse::<u64>().unwrap() > unix_timestamp());
+        assert_eq!(user, "MITO-0001");
+        assert_eq!(creds.urls.len(), 1);
+    }
+
+    #[test]
+    fn signaling_messages_round_trip() {
+        let message = SignalingMessage::Relayed {
+            from: TokenRole::Engine,
+            message: Box::new(SignalingMessage::Answer {
+                sdp: "v=0".to_string(),
+            }),
+        };
+        let json = message.to_json();
+        let decoded = SignalingMessage::from_json(&json).unwrap();
+        assert!(matches!(
+            decoded,
+            SignalingMessage::Relayed {
+                from: TokenRole::Engine,
+                ..
+            }
+        ));
+    }
+}

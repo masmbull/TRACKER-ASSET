@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Asset;
+use App\Models\RemoteSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -56,6 +57,18 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-agents', fn (User $user) => $user->isAdmin());
 
         Gate::define('view-activity-log', fn (User $user) => $user->hasRole('admin', 'support', 'technician'));
+
+        Gate::define('remote-sessions.view-any', fn (User $user) => $user->hasRole('admin', 'support', 'technician', 'viewer'));
+
+        Gate::define('remote-sessions.create', fn (User $user) => $user->hasRole('admin', 'support'));
+
+        Gate::define('remote-sessions.rotate', fn (User $user) => $user->hasRole('admin', 'support'));
+
+        Gate::define('remote-sessions.revoke', fn (User $user) => $user->isAdmin());
+
+        Gate::define('remote-sessions.export-logs', fn (User $user) => $user->hasRole('admin', 'support'));
+
+        Gate::define('remote-sessions.audit', fn (User $user) => $user->hasRole('admin', 'support', 'technician'));
     }
 
     /**
