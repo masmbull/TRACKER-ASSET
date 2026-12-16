@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Models\Asset;
-use App\Models\RemoteSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;

@@ -4,7 +4,6 @@ use App\Http\Controllers\Api\AgentCommandApiController;
 use App\Http\Controllers\Api\AgentFingerprintController;
 use App\Http\Controllers\Api\AgentRegistrationController;
 use App\Http\Controllers\Api\AgentSyncApiController;
-use App\Http\Controllers\Api\InternalScriptCommandController;
 use App\Http\Controllers\RemoteSessionController;
 use App\Http\Middleware\AuthenticateAuditAgent;
 use Illuminate\Support\Facades\Route;

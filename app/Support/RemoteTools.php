@@ -134,6 +134,7 @@ final class RemoteTools
                     'id' => null,
                     'hint' => self::hint('unknown'),
                 ];
+
                 continue;
             }
 

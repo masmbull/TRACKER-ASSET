@@ -2,11 +2,9 @@
 
 namespace App\Models;
 
-use App\Models\Scope\Scope;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Database\Eloquent\Model;
 
 class RemoteSession extends Model
 {

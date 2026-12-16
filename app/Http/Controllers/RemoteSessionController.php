@@ -2,15 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\RemoteSession;
-use App\Models\RemoteSessionEvent;
-use App\Policies\RemoteSessionPolicy;
-use App\Support\RemoteTools;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class RemoteSessionController extends Controller
@@ -21,7 +16,7 @@ class RemoteSessionController extends Controller
      * GET /assets/{asset}/remote-sessions
      * GET /agent-tokens/{token}/remote-sessions
      */
-    public function index(Asset $asset = null, Request $request): JsonResponse
+    public function index(?Asset $asset, Request $request): JsonResponse
     {
         $query = RemoteSession::with(['asset', 'agentApiToken']);
 
