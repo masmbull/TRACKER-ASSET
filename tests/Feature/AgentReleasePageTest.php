@@ -157,7 +157,11 @@ class AgentReleasePageTest extends TestCase
 
         $command = AgentCommand::where('agent_token_id', $behind->id)->where('command', 'update')->firstOrFail();
 
-        $this->assertSame(route('agent.releases.download', $release), $command->payload['url'] ?? null);
+        // The cache-busting marker keeps a proxy from serving an older build.
+        $this->assertSame(
+            route('agent.releases.download', $release).'?v='.rawurlencode($release->version),
+            $command->payload['url'] ?? null
+        );
     }
 
     /** An inactive release cannot be pushed - it is not what the fleet serves. */
