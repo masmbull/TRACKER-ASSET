@@ -378,6 +378,32 @@ class AgentLongPollTest extends TestCase
             ->where('command', 'script')->count());
     }
 
+    /** A version refusal is not a swap failure; re-downloading the same stale build cannot help. */
+    public function test_a_version_refusal_does_not_queue_bootstrap(): void
+    {
+        AgentRelease::ship('1.7.47');
+        $this->agent->update(['agent_version' => '1.7.58']);
+
+        $update = AgentCommand::create([
+            'agent_token_id' => $this->agent->id,
+            'command' => 'update',
+            'status' => 'pending',
+            'payload' => ['url' => 'https://example.test/agent/download'],
+        ]);
+
+        $this->withHeaders($this->headers())
+            ->postJson("/api/agent/commands/{$update->id}/ack", [
+                'status' => 'failed',
+                'result' => ['message' => 'Update failed: Server build 1.7.55 is not newer than installed 1.7.58.'],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('agent_commands', [
+            'agent_token_id' => $this->agent->id,
+            'command' => 'script',
+        ]);
+    }
+
     /** A successful update needs no fallback. */
     public function test_a_successful_update_does_not_queue_bootstrap(): void
     {

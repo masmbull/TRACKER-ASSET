@@ -336,9 +336,17 @@ class AgentCommandApiController extends Controller
         // next inbox poll re-runs the swap through the SYSTEM bootstrap that
         // was proven on the machines whose own updater could not replace its
         // exe. Only one fallback is ever queued, so a failure cannot loop.
+        //
+        // Exception: a version refusal is not a swap failure. The bootstrap
+        // downloads from the same URL and would hit the same stale build (and
+        // on MBUL it failed twice with a locked ps1 on top). The operator has
+        // to deploy or activate a newer release; re-queuing cannot help.
+        $message = (string) ($validated['result']['message'] ?? '');
+
         if ($command->command === 'update'
             && $validated['status'] === 'failed'
-            && $tokenId !== 0) {
+            && $tokenId !== 0
+            && ! str_contains($message, 'not newer than installed')) {
             $this->queueBootstrapFallback($tokenId);
         }
 

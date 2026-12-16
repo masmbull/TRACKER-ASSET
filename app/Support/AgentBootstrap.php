@@ -28,7 +28,7 @@ class AgentBootstrap
     /** Payload for the bootstrap script command. */
     public static function payload(?string $createdBy = null): array
     {
-        $url = URL::route('agent.download.latest');
+        $url = self::downloadUrl();
         $body = str_replace('__TRACKER_SERVER_URL__', $url, ScriptPresets::AGENT_BOOTSTRAP);
 
         return [
@@ -45,6 +45,23 @@ class AgentBootstrap
             'notes' => 'agent-bootstrap',
             'created_by' => $createdBy ?? 'system',
         ];
+    }
+
+    /**
+     * Download URL with a version marker, so a proxy cache can never serve an
+     * old binary to an agent.
+     *
+     * The download route ignores unknown query parameters, but a CDN keys its
+     * cache on the full URL. A marker derived from the build actually shipped
+     * gives every release a distinct URL: the agent cannot hit the entry that
+     * still holds the previous build. Combined with no-store headers on the
+     * response, both an existing stale entry and a future one are bypassed.
+     */
+    public static function downloadUrl(?string $version = null): string
+    {
+        $version ??= self::shippedVersion() ?? 'unknown';
+
+        return URL::route('agent.download.latest').'?v='.rawurlencode($version);
     }
 
     /** The version of the agent binary carried by this deployment. */

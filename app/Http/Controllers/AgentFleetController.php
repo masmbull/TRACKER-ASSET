@@ -1596,7 +1596,7 @@ class AgentFleetController extends Controller
             return $this->enqueue($token->id, 'script', AgentBootstrap::payload(auth()->user()?->name));
         }
 
-        return $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
+        return $this->enqueue($token->id, 'update', ['url' => AgentBootstrap::downloadUrl($shipped)]);
     }
 
     /** The version of the agent binary carried by this deployment. */
