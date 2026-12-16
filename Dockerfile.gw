@@ -1,0 +1,66 @@
+# --- stage 1: build the signaling gateway -------------------------------------
+#
+# The gateway is a Rust binary (crates/tracker-remote-gateway), not part of the
+# PHP image: it answers WebSockets on its own port and never touches php-fpm,
+# Laravel, or the database. Building it in its own file keeps the app image free
+# of a toolchain and this image free of PHP.
+#
+# rust:1-bookworm rather than alpine. The workspace is edition 2024
+# (rust/Cargo.toml), which needs a current stable toolchain, and bookworm's
+# glibc matches the debian:bookworm-slim runtime below - a musl build would be
+# a second libc to reason about for a size saving that does not matter for a
+# process holding a few hundred sessions in memory.
+FROM rust:1-bookworm AS builder
+
+WORKDIR /build
+
+# The whole workspace, not just the gateway crate: rust/Cargo.lock is shared
+# and tracker-remote-gateway depends on tracker-remote-common by path. The
+# usual dependency-only layer trick (copy manifests, build deps, copy sources)
+# buys little here - three small crates, and CI caches the whole stage.
+#
+# rust/target is excluded in .dockerignore, so this COPY cannot ship a
+# developer's gigabytes of intermediate artifacts as build context.
+COPY rust/ ./rust/
+
+# --locked builds exactly what rust/Cargo.lock pins. A manifest edit that
+# forgot to update the lock fails here, instead of resolving different
+# dependency versions in the image than CI tested.
+RUN cargo build --release --locked -p tracker-remote-gateway
+
+# --- stage 2: runtime ----------------------------------------------------------
+FROM debian:bookworm-slim
+
+# curl is what the HEALTHCHECK below runs. ca-certificates because the base
+# image ships no CA bundle - the gateway makes no outbound TLS call today, but
+# the first code that does would fail with a TLS error that looks like a
+# network problem.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /build/target/release/tracker-remote-gateway /usr/local/bin/tracker-remote-gateway
+
+# The gateway reads its environment and holds sessions in memory - no files, no
+# database - so it runs unprivileged. Port 9090 is above the privileged range,
+# so `nobody` can bind it. A REMOTE_GATEWAY_BIND below 1024 would need this
+# line revisited.
+USER nobody
+
+# The default bind matches EXPOSE and the compose port mapping; compose sets it
+# explicitly as well, because that is where the published ports live. See
+# from_env() in tracker-remote-gateway/src/main.rs for the built-in fallback.
+ENV REMOTE_GATEWAY_BIND=0.0.0.0:9090
+
+EXPOSE 9090
+
+# Liveness, answered by the gateway's open /health route. The port is derived
+# from REMOTE_GATEWAY_BIND so the check follows the bind instead of drifting
+# from it; ${VAR##*:} strips everything up to the last colon (host:port).
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${REMOTE_GATEWAY_BIND##*:}/health" || exit 1
+
+# No entrypoint script: the process needs no migrations, no waits, no
+# directory creation. Start it and it serves.
+ENTRYPOINT ["/usr/local/bin/tracker-remote-gateway"]

@@ -111,16 +111,18 @@ jobs:
           # the stack was first started. Running the commands directly, with
           # stdin closed, is the fix - and the guard at the bottom makes a
           # silent no-op deploy fail loudly instead.
-          # Only the application image changes between releases. Pull that from
-          # GHCR; nginx/postgres/redis are pinned third-party tags already on the
-          # server from the first install.
+          # Only the images this stack builds change between releases. Pull
+          # them from GHCR; nginx/postgres/redis are pinned third-party tags
+          # already on the server from the first install. The gateway image is
+          # published by the image job in ci.yml as <repository>-gateway and
+          # referenced by docker-compose.prod.yml with the -gateway suffix.
           #
           # A blanket `pull` also contacts registry-1.docker.io on every deploy.
           # On a host whose DNS returns AAAA records but which has no IPv6 egress,
           # that request dies with "network is unreachable" and the release never
           # ships even though the app image on GHCR is perfectly reachable. Their
           # tags do not move, so refreshing them is best-effort only.
-          docker compose -f docker-compose.prod.yml pull app < /dev/null
+          docker compose -f docker-compose.prod.yml pull app gateway < /dev/null
           docker compose -f docker-compose.prod.yml pull nginx postgres redis --ignore-pull-failures < /dev/null || true
 
           # `up` still needs a local copy of every service image. Fail here with
@@ -192,6 +194,31 @@ jobs:
 
           if [ "$code" != "200" ]; then
             echo "::error::the app answered ${code} after the release, not 200"
+            exit 1
+          fi
+
+          # The gateway is the other half of a release that ships remote
+          # desktop, and nothing above exercises it: /up goes through PHP, not
+          # nginx's /ws/ proxy. A gateway image that failed to start would pass
+          # every check so far and only surface when somebody opens a remote
+          # session. It publishes no port (compose guard: nginx is the only one),
+          # so ask it from inside its own container, and print its logs either
+          # way so a bad start is diagnosable from this run.
+          gcode=000
+          for _ in $(seq 1 10); do
+            if docker compose -f docker-compose.prod.yml exec -T gateway \
+                curl -fsS http://127.0.0.1:9090/health >/dev/null 2>&1; then
+              gcode=200
+              break
+            fi
+            sleep 2
+          done
+          echo "gateway /health -> ${gcode}"
+
+          docker compose -f docker-compose.prod.yml logs --tail=100 gateway || true
+
+          if [ "$gcode" != "200" ]; then
+            echo "::error::the gateway did not answer /health after the release"
             exit 1
           fi
 
