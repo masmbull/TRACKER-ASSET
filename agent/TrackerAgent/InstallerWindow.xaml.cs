@@ -76,6 +76,13 @@ public partial class InstallerWindow : Window
     {
         InitializeComponent();
 
+        // The window sizes itself to its content, and the asset form grows by a
+        // row for every field pair. On a small laptop screen that content can be
+        // taller than the display, which would push the form's footer buttons
+        // off-screen. Capping to the work area lets the form's own scroll viewer
+        // scroll instead, with "Batal" and "Daftarkan perangkat" always reachable.
+        MaxHeight = SystemParameters.WorkArea.Height;
+
         // One setup at a time.
         //
         // Opening the downloaded file twice - easy to do, the download bar makes

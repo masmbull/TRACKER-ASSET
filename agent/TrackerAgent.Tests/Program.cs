@@ -563,6 +563,15 @@ internal static class Program
             System.Text.RegularExpressions.Regex.Matches(
                 registrationXaml, "x:Name=\"FormPanel\"(?s).*?</Grid>").Count == 1);
 
+        // Every field was placed on the group's first row, so the second pair
+        // drew over the first: field 3 covered field 1 ("Pilih lokasi" over
+        // "Pilih perusahaan") and the two labels overlapped into garbage.
+        // Each pair needs its own row.
+        Check("registration fields advance a row per pair",
+            registrationCode is not null &&
+            registrationCode.Contains("var fieldRow = row + i / 2", StringComparison.Ordinal) &&
+            registrationCode.Contains("AddField(fieldRow,", StringComparison.Ordinal));
+
         // Text boxes need an explicit height and centred content, or the year the
         // operator types is clipped by the template's own padding.
         Check("text fields have an explicit height",
