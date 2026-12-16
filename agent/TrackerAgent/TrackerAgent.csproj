@@ -23,7 +23,15 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.57</Version><!-- 1.7.57: an update can no longer drift into a second installation.
+          <Version>1.7.58</Version><!-- 1.7.58: the ten-field asset form stacked both field pairs of a group
+               on one row, so field 3 covered field 1 and the labels overlapped
+               into unreadable text ("Pilih lokasi" over "Pilih perusahaan").
+               Each pair now gets its own row. The form is taller once the rows
+               are real and the installer sizes to content, so its height is
+               capped to the work area and the form's own scroll viewer takes
+               over, keeping Batal / Daftarkan perangkat on screen. An offline
+               check pins the row offset.
+               1.7.57: an update can no longer drift into a second installation.
                The guard always targets the installation root (never a nested or
                sibling copy), promotes a newer copy back onto the canonical exe
                instead of running it from its own folder forever, the installer
