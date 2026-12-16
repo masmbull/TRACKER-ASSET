@@ -59,4 +59,27 @@ class AgentBootstrap
 
         return AgentRelease::normalize(trim($match[1]));
     }
+
+    /**
+     * The version a self-update from this deployment will actually install.
+     *
+     * Mirrors the download route's resolution: the current release's stored
+     * binary wins when it exists, otherwise the build baked into the image is
+     * served. A push guard that compared against only the release row (or only
+     * the csproj) would disagree with what the agent receives - and an update
+     * the agent will refuse is a 160 MB download that ends in an error.
+     *
+     * '0' means unknown; callers must not treat it as a real version.
+     */
+    public static function servedVersion(): string
+    {
+        $current = AgentRelease::current();
+
+        if ($current !== null && $current->hasBinary()) {
+            return AgentRelease::normalize($current->version);
+        }
+
+        return static::shippedVersion()
+            ?? AgentRelease::normalize((string) ($current?->version ?? ''));
+    }
 }

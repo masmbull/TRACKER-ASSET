@@ -1129,9 +1129,12 @@ class AgentFleetController extends Controller
         // progress figure belonging to some other machine. Per-device rows are
         // what the batch watcher can track honestly, one bar over N rows.
         $commandIds = [];
-        $shipped = $this->shippedAgentVersion() ?? AgentRelease::normalize(
-            (string) (AgentRelease::current()?->version ?? '')
-        );
+        // Compare against the build this deployment actually serves, not just
+        // the release row: a lagging registry used to mark a 1.7.44 laptop
+        // "current" and skip it from Update All entirely, which is why the
+        // operator had to click each device by hand. servedVersion() prefers a
+        // release binary only when it really exists, so it cannot repeat that.
+        $shipped = AgentBootstrap::servedVersion();
 
         foreach ($tokens as $token) {
             // Compare against the binary this deployment actually serves, not
@@ -1157,6 +1160,15 @@ class AgentFleetController extends Controller
             ? " {$current} already on the release will be left alone."
             : '';
 
+        // Nothing queued while devices exist means the served build is not
+        // ahead of any of them - usually a release registry left behind by
+        // out-of-band installs. Say that instead of implying an update went
+        // out; the agent would refuse the older build after a 160 MB download.
+        if ($commandIds === [] && $tokens->isNotEmpty() && $shipped !== '0') {
+            return $this->actionResponse($request,
+                "No update was queued: every active device already runs {$shipped} or newer, and the server serves {$shipped}. Deploy or activate a newer agent release first.");
+        }
+
         return $this->actionResponse($request, "Update queued for every agent that is behind{$note} — each replaces its agent in the background. The version shown here changes when the device reports back; 'queued' is not 'installed'.", commandIds: $commandIds);
     }
 
@@ -1169,9 +1181,12 @@ class AgentFleetController extends Controller
      * same inbox as every other command - the agent has no second path for
      * being told what to do.
      *
-     * No version check here on purpose: the fleet page already marks which
-     * devices are behind, and refusing a manual update because the operator
-     * disagrees with the badge would be worse than the badge being wrong.
+     * The one check here is against the build the server actually serves, not
+     * against the "behind" badge: a device can disagree with the badge and still
+     * deserve the update, but it can never install a build that is not newer
+     * than the one it runs - the agent refuses that after the download. Queueing
+     * it anyway spends 160 MB to produce a failure, which is exactly what a
+     * lagging release registry used to cause.
      */
     public function updateOne(Request $request, AgentApiToken $token): JsonResponse|RedirectResponse
     {
@@ -1192,6 +1207,15 @@ class AgentFleetController extends Controller
             return $this->actionResponse($request,
                 "Update already queued/in-progress for {$token->name}. The agent will install the latest build after the current operation completes.",
                 commandId: $existing->id);
+        }
+
+        $served = AgentBootstrap::servedVersion();
+        $device = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+
+        if ($served !== '0' && $device !== '0' && version_compare($device, $served, '>=')) {
+            return $this->actionResponse($request,
+                "Update not sent: {$token->name} already runs {$token->agent_version}, and the server serves {$served} - not a newer build. Deploy or activate a newer agent release first.",
+                false);
         }
 
         $command = $this->queueUpdate($token);

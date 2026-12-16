@@ -31,6 +31,11 @@
                capped to the work area and the form's own scroll viewer takes
                over, keeping Batal / Daftarkan perangkat on screen. An offline
                check pins the row offset.
+               The updater also refuses a served build that is not newer
+               before downloading it: the response advertises X-Agent-Version,
+               and a lagging release registry used to spend the whole 160 MB
+               transfer before the post-download check said no. The server
+               side stops queueing such an update in the first place.
                1.7.57: an update can no longer drift into a second installation.
                The guard always targets the installation root (never a nested or
                sibling copy), promotes a newer copy back onto the canonical exe

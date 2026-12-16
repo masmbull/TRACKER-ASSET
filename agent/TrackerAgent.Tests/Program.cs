@@ -501,6 +501,26 @@ internal static class Program
             !AgentRunner.ShouldKeepInstalled(new Version(1, 7, 23), null));
 
         // ------------------------------------------------------------------
+        // The updater's anti-downgrade rule. A release registry that lagged the
+        // fleet handed a 1.7.57 laptop a 1.7.55 binary: the whole download was
+        // spent before the post-download check refused it. The served version
+        // is now checked from the response header up front, and the final check
+        // stays as the safety net - both share this comparison.
+        // ------------------------------------------------------------------
+        Check("updater accepts a newer build",
+            AutoUpdater.IsNewerBuild("1.7.58", "1.7.57"));
+        Check("updater accepts a newer build with a hash suffix",
+            AutoUpdater.IsNewerBuild("1.7.58+b0404fa", "1.7.57+b8f16a5"));
+        Check("updater refuses the same build",
+            !AutoUpdater.IsNewerBuild("1.7.57+b8f16a5", "1.7.57+b8f16a5"));
+        Check("updater refuses an older build",
+            !AutoUpdater.IsNewerBuild("1.7.55+b0404fa", "1.7.57+b8f16a5"));
+        Check("updater compares 1.10.0 above 1.9.0 as versions, not strings",
+            AutoUpdater.IsNewerBuild("1.10.0", "1.9.0"));
+        Check("updater does not block on an unreadable version",
+            AutoUpdater.IsNewerBuild(null, "1.7.57") && AutoUpdater.IsNewerBuild("1.7.58", null));
+
+        // ------------------------------------------------------------------
         // The registration form must look like the installer that opens it.
         // It used to be built in C# with its own dark palette, which is why it
         // read as a different application. Checking the XAML source keeps that

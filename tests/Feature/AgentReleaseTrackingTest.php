@@ -7,6 +7,7 @@ use App\Models\AgentCommand;
 use App\Models\AgentRelease;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -244,7 +245,9 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_a_current_agent_uses_the_builtin_update(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        AgentRelease::ship('1.7.52');
+        // The device runs 1.7.52 (fixed updater) and the server serves 1.7.53:
+        // behind, but not old enough for the bootstrap.
+        AgentRelease::ship('1.7.53');
         $current = $this->makeToken('MITO-0002', '1.7.52');
 
         $this->actingAs($admin)->postJson(route('agent.updateOne', $current))->assertOk();
@@ -273,6 +276,68 @@ class AgentReleaseTrackingTest extends TestCase
             $command->payload['url'] ?? null,
             'the agent has to be told where to pull the binary from'
         );
+    }
+
+    /**
+     * A lagging release registry must not queue an update the agent will refuse.
+     *
+     * Observed: a laptop updated out-of-band ran 1.7.57 while the server still
+     * served 1.7.55. Clicking Update started a 160 MB download that ended in
+     * "Server build 1.7.55 is not newer than installed 1.7.57". The guard now
+     * compares the device against the served build before queueing anything.
+     */
+    public function test_update_is_not_queued_for_a_device_newer_than_the_served_release(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->shipReleaseWithBinary('1.7.55');
+        $device = $this->makeToken('MITO-0001', '1.7.57');
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('agent.updateOne', $device))
+            ->assertStatus(422);
+
+        $this->assertFalse($response->json('ok'));
+        $this->assertStringContainsString('1.7.55', (string) $response->json('message'));
+        $this->assertDatabaseMissing('agent_commands', [
+            'agent_token_id' => $device->id,
+            'command' => 'update',
+        ]);
+    }
+
+    /** The agent refuses an equal build too, so the server must not send it. */
+    public function test_update_is_not_queued_for_a_device_already_on_the_served_release(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->shipReleaseWithBinary('1.7.52');
+        $device = $this->makeToken('MITO-0001', '1.7.52');
+
+        $this->actingAs($admin)
+            ->postJson(route('agent.updateOne', $device))
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('agent_commands', [
+            'agent_token_id' => $device->id,
+        ]);
+    }
+
+    /** Update All says why nothing was sent instead of implying a rollout. */
+    public function test_update_all_reports_when_every_device_is_ahead_of_the_served_release(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->shipReleaseWithBinary('1.7.55');
+        $this->makeToken('MITO-0001', '1.7.57');
+        $this->makeToken('MITO-0002', '1.7.58');
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('agent.updateAll'))
+            ->assertOk();
+
+        $this->assertSame([], $response->json('command_ids'));
+        $this->assertStringContainsString('No update was queued', (string) $response->json('message'));
+        $this->assertSame(0, AgentCommand::count());
     }
 
     /**
@@ -336,5 +401,26 @@ class AgentReleaseTrackingTest extends TestCase
             'agent_version' => $version,
             'is_active' => true,
         ]);
+    }
+
+    /**
+     * A release with a stored binary, like the production registry has.
+     *
+     * Without a file the download route falls back to the build baked into the
+     * image, so a row-only release would not reproduce a lagging registry.
+     */
+    private function shipReleaseWithBinary(string $version): AgentRelease
+    {
+        $release = AgentRelease::ship($version);
+        $path = "agent/releases/{$version}.exe";
+        $stub = "MZ\x90\x00stub";
+        Storage::disk('local')->put($path, $stub);
+        $release->update([
+            'file_path' => $path,
+            'file_size' => strlen($stub),
+            'sha256' => hash('sha256', $stub),
+        ]);
+
+        return $release;
     }
 }
