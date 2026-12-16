@@ -38,20 +38,36 @@ class AgentSyncReleaseCommand extends Command
             return self::SUCCESS;
         }
 
-        $version = trim($match[1]);
+        $csprojVersion = trim($match[1]);
+
+        // Also check for a built exe in the image (from agent:pull during deploy)
+        // to get the full version including git hash.
+        $exePath = base_path('storage/app/agent/TrackerAgent.exe');
+        $fullVersion = $csprojVersion;
+
+        if (is_file($exePath)) {
+            $output = [];
+            $returnCode = 0;
+            exec("powershell -NoProfile -Command \"(Get-Item -LiteralPath '{$exePath}').VersionInfo.ProductVersion\"", $output, $returnCode);
+            if ($returnCode === 0 && ! empty($output[0])) {
+                $fullVersion = trim($output[0]);
+                $this->info("Full version from exe: {$fullVersion}");
+            }
+        }
+
         $current = AgentRelease::current();
 
         // Idempotent: a restart or a redeploy of the same build must not add a
         // duplicate row (and must not unset the current one).
-        if ($current !== null && AgentRelease::normalize($current->version) === AgentRelease::normalize($version)) {
-            $this->info("Agent release {$version} is already current.");
+        if ($current !== null && AgentRelease::normalize($current->version) === AgentRelease::normalize($fullVersion)) {
+            $this->info("Agent release {$fullVersion} is already current.");
 
             return self::SUCCESS;
         }
 
-        AgentRelease::ship($version, 'Shipped in this deployment.');
+        AgentRelease::ship($fullVersion, 'Shipped in this deployment.');
 
-        $this->info("Registered agent {$version} as the current release.");
+        $this->info("Registered agent {$fullVersion} as the current release.");
 
         return self::SUCCESS;
     }

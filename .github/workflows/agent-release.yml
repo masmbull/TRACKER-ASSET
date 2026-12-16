@@ -50,7 +50,7 @@ jobs:
           if ($csproj -notmatch '<Version>([^<]+)</Version>') { throw 'No <Version> in csproj' }
           $version = $Matches[1].Trim()
           "version=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "Agent version: $version"
+          Write-Host "Agent version (from csproj): $version"
 
       - name: Skip when this version is already released
         id: check
@@ -58,16 +58,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "agent-${{ steps.version.outputs.version }}"
-          # `gh release view` exits non-zero (and writes to stderr) when the
-          # release does not exist yet. PowerShell on Actions uses
-          # $ErrorActionPreference = 'stop', so that stderr kills the step.
-          # `gh release list` always succeeds, even with zero releases.
+          $csprojVersion = '${{ steps.version.outputs.version }}'
+          $tag = "agent-$csprojVersion"
           $json = gh release list --repo ${{ github.repository }} --json tagName
           $releases = $json | ConvertFrom-Json
           if ($releases.tagName -contains $tag) {
             Write-Host "Release $tag already exists - skipping build."
             "skip=true" >> $env:GITHUB_OUTPUT
+            "fullVersion=$csprojVersion" >> $env:GITHUB_OUTPUT
           } else {
             Write-Host "Release $tag not found - building."
             "skip=false" >> $env:GITHUB_OUTPUT
@@ -92,6 +90,17 @@ jobs:
           )
           dotnet publish @publishArgs
 
+      - name: Extract full version from built exe
+        if: steps.check.outputs.skip != 'true'
+        id: fullversion
+        shell: pwsh
+        run: |
+          $file = 'agent/TrackerAgent/bin/Release/net8.0-windows/win-x64/publish/TrackerAgent.exe'
+          if (-not (Test-Path $file)) { throw "Build did not produce $file" }
+          $fullVersion = (Get-Item $file).VersionInfo.ProductVersion
+          Write-Host "Full version from exe: $fullVersion"
+          "fullVersion=$fullVersion" >> $env:GITHUB_OUTPUT
+
       - name: Hash the executable
         if: steps.check.outputs.skip != 'true'
         id: hash
@@ -111,18 +120,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $version = '${{ steps.version.outputs.version }}'
-          $tag = "agent-$version"
+          $fullVersion = '${{ steps.fullversion.outputs.fullVersion }}'
+          $tag = "agent-$fullVersion"
           $sha = '${{ steps.hash.outputs.sha }}'
           $size = '${{ steps.hash.outputs.size }}'
-          $notes = 'Self-contained TrackerAgent.exe (SHA-256 ' + $sha + ', ' + [math]::Round($size / 1MB, 1) + ' MB). Deploy on the server with: php artisan agent:pull ' + $version
+          $notes = 'Self-contained TrackerAgent.exe (SHA-256 ' + $sha + ', ' + [math]::Round($size / 1MB, 1) + ' MB). Deploy on the server with: php artisan agent:pull ' + $fullVersion
           $releaseArgs = @(
             'release'
             'create'
             $tag
             'agent/TrackerAgent/bin/Release/net8.0-windows/win-x64/publish/TrackerAgent.exe#TrackerAgent.exe'
             '--title'
-            "TrackerAgent $version"
+            "TrackerAgent $fullVersion"
             '--notes'
             $notes
           )
@@ -131,13 +140,14 @@ jobs:
       - name: Summary
         shell: pwsh
         run: |
-          $version = '${{ steps.version.outputs.version }}'
+          $fullVersion = '${{ steps.fullversion.outputs.fullVersion }}'
+          $csprojVersion = '${{ steps.version.outputs.version }}'
           $skip = '${{ steps.check.outputs.skip }}'
-          echo "### Agent $version" >> $env:GITHUB_STEP_SUMMARY
+          echo "### Agent $fullVersion" >> $env:GITHUB_STEP_SUMMARY
           if ($skip -eq 'true') {
-            echo "Release agent-$version already exists - build skipped." >> $env:GITHUB_STEP_SUMMARY
+            echo "Release agent-$csprojVersion already exists - build skipped." >> $env:GITHUB_STEP_SUMMARY
           } else {
             echo "SHA-256: ${{ steps.hash.outputs.sha }}" >> $env:GITHUB_STEP_SUMMARY
-            $deploy = 'php artisan agent:pull ' + $version
+            $deploy = 'php artisan agent:pull ' + $fullVersion
             echo "Deploy with: $deploy" >> $env:GITHUB_STEP_SUMMARY
           }
