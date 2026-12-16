@@ -163,7 +163,7 @@ class AgentReleaseController extends Controller
             return $this->respond($request, "Activate {$release->version} first, then push it to the fleet.", false);
         }
 
-        $url = route('agent.releases.download', $release);
+        $url = route('agent.releases.download', $release).'?v='.rawurlencode($release->version);
 
         $targets = AgentApiToken::query()
             ->where('is_active', true)
@@ -232,6 +232,11 @@ class AgentReleaseController extends Controller
             // Same header as the shared download route: the agent refuses a
             // build that is not newer before it downloads all of it.
             'X-Agent-Version' => $release->version,
+            // Same anti-cache rule: a CDN that stored an older release served
+            // it to every agent long after a newer one was current.
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 

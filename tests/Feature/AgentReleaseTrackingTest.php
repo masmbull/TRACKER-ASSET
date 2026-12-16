@@ -6,6 +6,7 @@ use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\AgentRelease;
 use App\Models\User;
+use App\Support\AgentBootstrap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -215,7 +216,7 @@ class AgentReleaseTrackingTest extends TestCase
         $this->assertSame('system', $command->payload['run_as']);
         $this->assertSame(900, $command->payload['timeout_seconds']);
         $this->assertStringContainsString(
-            URL::route('agent.download.latest'),
+            AgentBootstrap::downloadUrl(),
             $command->payload['script_body']
         );
         // The helper has to clear the inherited deny and stop the orphan staging
@@ -254,8 +255,10 @@ class AgentReleaseTrackingTest extends TestCase
 
         $command = AgentCommand::where('agent_token_id', $current->id)->firstOrFail();
         $this->assertSame('update', $command->command);
+        // queueUpdate pins the shipped build in the URL to bypass a proxy
+        // cache; the release row alone is not what the agent will download.
         $this->assertSame(
-            URL::route('agent.download.latest'),
+            AgentBootstrap::downloadUrl(AgentBootstrap::shippedVersion()),
             $command->payload['url'] ?? null
         );
     }
@@ -272,7 +275,7 @@ class AgentReleaseTrackingTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame(
-            URL::route('agent.download.latest'),
+            AgentBootstrap::downloadUrl(AgentBootstrap::shippedVersion()),
             $command->payload['url'] ?? null,
             'the agent has to be told where to pull the binary from'
         );
