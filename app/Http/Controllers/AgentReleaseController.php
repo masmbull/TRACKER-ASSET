@@ -229,6 +229,9 @@ class AgentReleaseController extends Controller
         }, 'TrackerAgent.exe', [
             'Content-Type' => 'application/vnd.microsoft.portable-executable',
             'Content-Length' => $size,
+            // Same header as the shared download route: the agent refuses a
+            // build that is not newer before it downloads all of it.
+            'X-Agent-Version' => $release->version,
         ]);
     }
 

@@ -46,6 +46,21 @@ public static class AutoUpdater
                     return false;
                 }
 
+                // Same guard as PerformUpdate: a served build that is not newer
+                // is not an update, and finding out by downloading all of it is
+                // a 160 MB way to learn nothing.
+                var installedVersion = FileVersionInfo.GetVersionInfo(currentExe).ProductVersion;
+                var offeredVersion = resp.Headers.TryGetValues("X-Agent-Version", out var offered)
+                    ? offered.FirstOrDefault()
+                    : null;
+
+                if (!string.IsNullOrWhiteSpace(offeredVersion) &&
+                    !IsNewerBuild(offeredVersion, installedVersion))
+                {
+                    message = $"No newer build is available (server offers {offeredVersion}, installed {installedVersion ?? "unknown"}).";
+                    return false;
+                }
+
                 using var stream = resp.Content.ReadAsStream();
                 using var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None);
                 stream.CopyTo(fs);
@@ -134,6 +149,8 @@ public static class AutoUpdater
                 : $"{serverUrl.TrimEnd('/')}/agent/download";
             Console.WriteLine($"[*] Downloading latest agent from: {downloadUrl}");
 
+            var installedVersion = FileVersionInfo.GetVersionInfo(currentExe).ProductVersion;
+
             // A 160 MB transfer over a tunnel can end early ("response ended
             // prematurely"). Resume with Range requests instead of throwing the
             // whole download away; the server advertises Accept-Ranges.
@@ -176,6 +193,25 @@ public static class AutoUpdater
                     {
                         LastError = $"Download HTTP {(int) resp.StatusCode} {resp.ReasonPhrase}.";
                         Console.Error.WriteLine($"[X] {LastError}");
+                        return false;
+                    }
+
+                    // The server advertises the build it is sending. Check it
+                    // before pulling ~160 MB: when the release registry lags the
+                    // fleet (a laptop updated out-of-band runs 1.7.57 while the
+                    // server still serves 1.7.55), the post-download check used
+                    // to refuse the swap only after the whole transfer. An
+                    // absent or empty header keeps the old behaviour; the
+                    // post-download check stays as the safety net.
+                    var offeredVersion = resp.Headers.TryGetValues("X-Agent-Version", out var offered)
+                        ? offered.FirstOrDefault()
+                        : null;
+
+                    if (!string.IsNullOrWhiteSpace(offeredVersion) &&
+                        !IsNewerBuild(offeredVersion, installedVersion))
+                    {
+                        LastError = $"Server build {offeredVersion} is not newer than installed {installedVersion ?? "unknown"}.";
+                        Console.Error.WriteLine($"[X] {LastError} Refusing to download.");
                         return false;
                     }
 
@@ -259,7 +295,6 @@ public static class AutoUpdater
             // "done", and the tray still showed the old version. Refuse anything
             // that is not newer than the running exe.
             var downloadedVersion = FileVersionInfo.GetVersionInfo(tempNewExe).ProductVersion;
-            var installedVersion = FileVersionInfo.GetVersionInfo(currentExe).ProductVersion;
             if (! IsNewerBuild(downloadedVersion, installedVersion))
             {
                 LastError = $"Server build {downloadedVersion ?? "unknown"} is not newer than installed {installedVersion ?? "unknown"}.";
@@ -380,7 +415,7 @@ del /f /q ""%~f0"" >nul 2>&1
     /// part. An unreadable version leaves the old behaviour intact rather than
     /// blocking an update on a machine whose exe lacks version metadata.
     /// </summary>
-    private static bool IsNewerBuild(string? candidate, string? installed)
+    internal static bool IsNewerBuild(string? candidate, string? installed)
     {
         static Version? Parse(string? value)
         {
