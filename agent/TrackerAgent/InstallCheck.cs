@@ -133,6 +133,47 @@ public static class InstallCheck
         return string.Equals(leftIdentity.Trim(), rightIdentity.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Should a running tray restart into the build now on disk?
+    /// </summary>
+    /// <remarks>
+    /// A SYSTEM-run update swaps the binary and restarts the SYSTEM task, but
+    /// it cannot restart the tray in the user's session: the tray kept running
+    /// (and showing) the old build until the next logon, even though the swap
+    /// reported success. The tray watches its own file, and this decides
+    /// whether the on-disk build is a replacement worth leaving for.
+    ///
+    /// Strictly newer only. The guard restores a protected copy when the exe is
+    /// missing, so "different" alone can mean an older build; following that
+    /// would undo an update. An unreadable identity on either side also keeps
+    /// the tray where it is - restarting into an unknown binary is worse than
+    /// staying on a known one.
+    /// </remarks>
+    internal static bool ShouldRestartInto(string? runningIdentity, string? installedIdentity)
+    {
+        if (IsSameBuild(runningIdentity, installedIdentity))
+        {
+            return false;
+        }
+
+        var running = ParseIdentityVersion(runningIdentity);
+        var installed = ParseIdentityVersion(installedIdentity);
+
+        return running is not null && installed is not null && installed > running;
+    }
+
+    private static Version? ParseIdentityVersion(string? identity)
+    {
+        if (string.IsNullOrWhiteSpace(identity))
+        {
+            return null;
+        }
+
+        var normalized = identity.Split('+')[0].Trim();
+
+        return Version.TryParse(normalized, out var version) ? version : null;
+    }
+
     /// <summary>True when both paths point at the same file.</summary>
     public static bool IsSameFile(string? left, string? right)
     {

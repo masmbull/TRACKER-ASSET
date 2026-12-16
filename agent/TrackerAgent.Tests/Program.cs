@@ -521,6 +521,23 @@ internal static class Program
             AutoUpdater.IsNewerBuild(null, "1.7.57") && AutoUpdater.IsNewerBuild("1.7.58", null));
 
         // ------------------------------------------------------------------
+        // The tray's self-restart. A SYSTEM-run update swaps the exe and
+        // restarts only the SYSTEM task, so the tray kept running the old build
+        // until logon while the swap had already reported "swapped". The tray
+        // may follow the installed file only when it is strictly newer - never
+        // the guard's restored older copy, never an unreadable one.
+        // ------------------------------------------------------------------
+        Check("tray restarts into a newer installed build",
+            InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", "1.7.58+6b994f6"));
+        Check("tray stays on the same build",
+            !InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", "1.7.57+b8f16a5"));
+        Check("tray never restarts into an older build",
+            !InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", "1.7.55+b0404fa"));
+        Check("tray stays when a build identity is unreadable",
+            !InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", null) &&
+            !InstallCheck.ShouldRestartInto(null, "1.7.58+6b994f6"));
+
+        // ------------------------------------------------------------------
         // The registration form must look like the installer that opens it.
         // It used to be built in C# with its own dark palette, which is why it
         // read as a different application. Checking the XAML source keeps that
