@@ -23,7 +23,17 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.58</Version><!-- 1.7.58: the ten-field asset form stacked both field pairs of a group
+          <Version>1.7.59</Version><!-- 1.7.59: a SYSTEM-run update left the user-session tray running
+               the old build until the next logon. The swap itself succeeded
+               ("swapped", new exe on disk), but the relaunch branch of the
+               runner only restarts the SYSTEM task, and the command is acked
+               before the swap runs - so the fleet looked done while the tray
+               still showed and executed the previous version. The tray now
+               watches the installed exe and restarts into it when it is
+               replaced by a strictly newer build (never an older restored copy,
+               never an unreadable one), which also makes the ack true a minute
+               later regardless of which process claimed the update.
+               1.7.58: the ten-field asset form stacked both field pairs of a group
                on one row, so field 3 covered field 1 and the labels overlapped
                into unreadable text ("Pilih lokasi" over "Pilih perusahaan").
                Each pair now gets its own row. The form is taller once the rows
