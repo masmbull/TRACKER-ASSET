@@ -259,6 +259,20 @@ mod tests {
     }
 
     #[test]
+    fn a_php_minted_token_verifies() {
+        // Golden vector produced by app/Support/RemoteSessionToken.php (the
+        // viewer signing path) with secret(). If this fails, Laravel and the
+        // gateway no longer agree on the wire format and every token the app
+        // issues would be refused at the gateway.
+        const PHP_SIGNED: &str = "eyJ2IjoxLCJzaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJkZXZpY2UiOiJNSVRPLTAwMDEiLCJyb2xlIjoidmlld2VyIiwiZXhwIjo0MTAyNDQ0ODAwLCJqdGkiOiJhYWFhYWFhYS1iYmJiLTRjY2MtOGRkZC1lZWVlZWVlZWVlZWUifQ.8ff3d27c6c462752867fa593a52368c4f5c31c571bad1270b4fc9a2ebad364e4";
+
+        let token = verify_token(PHP_SIGNED, secret(), TokenRole::Viewer).unwrap();
+        assert_eq!(token.sid.to_string(), "11111111-2222-4333-8444-555555555555");
+        assert_eq!(token.device, "MITO-0001");
+        assert_eq!(token.jti, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+    }
+
+    #[test]
     fn turn_credentials_are_time_bounded() {
         let creds = TurnCredentials::generate(
             secret(),

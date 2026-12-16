@@ -85,5 +85,15 @@ return [
     // never a token or an encryption key.
     'remote' => [
         'meshcentral_url' => env('MESHCENTRAL_URL'),
+
+        // Shared HMAC secret between this app, the Rust signaling gateway and
+        // the Windows engine (REMOTE_GATEWAY_SECRET). Tokens are short-lived
+        // and signed with it; the gateway refuses anything else. Never a
+        // browser-visible value.
+        'gateway_secret' => env('REMOTE_GATEWAY_SECRET'),
+
+        // WebSocket base URL the browser viewer connects to. Defaults to the
+        // app's own origin under /ws, which nginx proxies to the gateway.
+        'gateway_ws_url' => env('REMOTE_GATEWAY_WS_URL'),
     ],
 ];

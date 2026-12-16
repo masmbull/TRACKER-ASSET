@@ -5,10 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class RemoteSession extends Model
 {
     protected $fillable = [
+        'uuid',
         'asset_id',
         'agent_api_token_id',
         'session_token',
@@ -23,11 +25,26 @@ class RemoteSession extends Model
     protected function casts(): array
     {
         return [
+            'uuid' => 'string',
             'expires_at' => 'datetime',
             'active' => 'boolean',
             'ip_address' => 'string',
             'user_agent' => 'string',
         ];
+    }
+
+    /**
+     * Every session needs the UUID that signed tokens carry as `sid`; the
+     * gateway keys its sessions by it. Generate one for rows created before
+     * the column existed or by code that forgot to set it.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $session): void {
+            if (blank($session->uuid)) {
+                $session->uuid = (string) Str::uuid();
+            }
+        });
     }
 
     /**
