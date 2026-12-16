@@ -22,6 +22,10 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('DemoSeeder must not run in production.');
+        }
+
         $this->command?->info('Seeding demo data...');
 
         $companies = $this->seedCompanies();
@@ -106,17 +110,19 @@ class DemoSeeder extends Seeder
 
     private function seedUsers(): array
     {
+        // Fictional identities only: these rows land in the database, so a
+        // real staff email or name here would be committed people data.
         $rows = [
-            ['name' => 'Budi Santoso',    'email' => 'budi@mito.co.id',    'role' => 'admin',      'dept' => 'IT',         'title' => 'IT Manager'],
-            ['name' => 'Sari Dewi',       'email' => 'sari@mito.co.id',    'role' => 'support',    'dept' => 'IT',         'title' => 'IT Support'],
-            ['name' => 'Ahmad Fauzi',     'email' => 'ahmad@mito.co.id',   'role' => 'technician', 'dept' => 'IT',         'title' => 'IT Technician'],
-            ['name' => 'Rina Kusuma',     'email' => 'rina@stein.co.id',   'role' => 'viewer',     'dept' => 'Finance',    'title' => 'Finance Manager'],
-            ['name' => 'Doni Pratama',    'email' => 'doni@stein.co.id',   'role' => 'viewer',     'dept' => 'Operations', 'title' => 'Operations Staff'],
-            ['name' => 'Lusi Anggraeni',  'email' => 'lusi@mito.co.id',    'role' => 'viewer',     'dept' => 'HR',         'title' => 'HR Manager'],
-            ['name' => 'Hendra Wijaya',   'email' => 'hendra@mito.co.id',  'role' => 'viewer',     'dept' => 'Marketing',  'title' => 'Marketing Staff'],
-            ['name' => 'Maya Putri',      'email' => 'maya@stein.co.id',   'role' => 'viewer',     'dept' => 'Accounting', 'title' => 'Accountant'],
-            ['name' => 'Rizky Maulana',   'email' => 'rizky@mito.co.id',   'role' => 'viewer',     'dept' => 'Sales',      'title' => 'Sales Manager'],
-            ['name' => 'Fitri Handayani', 'email' => 'fitri@mito.co.id',   'role' => 'support',    'dept' => 'IT',         'title' => 'IT Support'],
+            ['name' => 'Sample User One',  'email' => 'sample.user.one@example.com',  'role' => 'admin',      'dept' => 'IT',         'title' => 'IT Manager'],
+            ['name' => 'Sample User Two',  'email' => 'sample.user.two@example.com',  'role' => 'support',    'dept' => 'IT',         'title' => 'IT Support'],
+            ['name' => 'Sample User Three', 'email' => 'sample.user.three@example.com', 'role' => 'technician', 'dept' => 'IT',         'title' => 'IT Technician'],
+            ['name' => 'Sample User Four', 'email' => 'sample.user.four@example.com', 'role' => 'viewer',     'dept' => 'Finance',    'title' => 'Finance Manager'],
+            ['name' => 'Sample User Five', 'email' => 'sample.user.five@example.com', 'role' => 'viewer',     'dept' => 'Operations', 'title' => 'Operations Staff'],
+            ['name' => 'Sample User Six',  'email' => 'sample.user.six@example.com',  'role' => 'viewer',     'dept' => 'HR',         'title' => 'HR Manager'],
+            ['name' => 'Sample User Seven', 'email' => 'sample.user.seven@example.com', 'role' => 'viewer',    'dept' => 'Marketing',  'title' => 'Marketing Staff'],
+            ['name' => 'Sample User Eight', 'email' => 'sample.user.eight@example.com', 'role' => 'viewer',    'dept' => 'Accounting', 'title' => 'Accountant'],
+            ['name' => 'Sample User Nine', 'email' => 'sample.user.nine@example.com', 'role' => 'viewer',     'dept' => 'Sales',      'title' => 'Sales Manager'],
+            ['name' => 'Sample User Ten',  'email' => 'sample.user.ten@example.com',  'role' => 'support',    'dept' => 'IT',         'title' => 'IT Support'],
         ];
         $result = [];
         foreach ($rows as $r) {
@@ -124,7 +130,7 @@ class DemoSeeder extends Seeder
                 ['email' => $r['email']],
                 [
                     'name' => $r['name'],
-                    'password' => Hash::make('password123'),
+                    'password' => Hash::make($this->demoPassword()),
                     'role' => $r['role'],
                     'department' => $r['dept'],
                     'job_title' => $r['title'],
@@ -135,6 +141,22 @@ class DemoSeeder extends Seeder
         $this->command?->info('  Users: '.count($result));
 
         return $result;
+    }
+
+    /**
+     * The shared demo password is a local convenience, not a committed secret.
+     */
+    private function demoPassword(): string
+    {
+        $password = config('demo.user_password');
+
+        if (! is_string($password) || strlen($password) < 12) {
+            throw new \RuntimeException(
+                'Set SEED_DEMO_USER_PASSWORD (minimum 12 characters) before running DemoSeeder.'
+            );
+        }
+
+        return $password;
     }
 
     // ─── Assets ─────────────────────────────────────────────────────
@@ -498,14 +520,14 @@ class DemoSeeder extends Seeder
         })->take(8)->values();
 
         $deviceDefs = [
-            ['name' => 'LAPTOP-DL-001', 'user' => 'budi.santoso',    'ip' => '192.168.1.101', 'bat' => 85,  'disk' => 72, 'online' => true,  'elevated' => true],
-            ['name' => 'LAPTOP-LN-004', 'user' => 'rina.kusuma',     'ip' => '192.168.1.102', 'bat' => 42,  'disk' => 45, 'online' => true,  'elevated' => false],
-            ['name' => 'LAPTOP-HP-007', 'user' => 'doni.pratama',    'ip' => '192.168.1.103', 'bat' => 15,  'disk' => 88, 'online' => true,  'elevated' => false],
-            ['name' => 'LAPTOP-AP-009', 'user' => 'rizky.maulana',   'ip' => '192.168.1.104', 'bat' => 97,  'disk' => 32, 'online' => true,  'elevated' => true],
-            ['name' => 'LAPTOP-LN-005', 'user' => 'lusi.anggraeni',  'ip' => '192.168.1.105', 'bat' => 63,  'disk' => 55, 'online' => false, 'elevated' => false],
-            ['name' => 'LAPTOP-HP-012', 'user' => 'hendra.wijaya',   'ip' => '192.168.1.106', 'bat' => 78,  'disk' => 20, 'online' => true,  'elevated' => false],
-            ['name' => 'PC-DL-001',     'user' => 'sari.dewi',       'ip' => '192.168.1.111', 'bat' => null, 'disk' => 60, 'online' => true,  'elevated' => true],
-            ['name' => 'PC-HP-002',     'user' => 'ahmad.fauzi',     'ip' => '192.168.1.112', 'bat' => null, 'disk' => 38, 'online' => false, 'elevated' => true],
+            ['name' => 'LAPTOP-DL-001', 'user' => 'sample.user.one',   'ip' => '192.168.1.101', 'bat' => 85,  'disk' => 72, 'online' => true,  'elevated' => true],
+            ['name' => 'LAPTOP-LN-004', 'user' => 'sample.user.four',  'ip' => '192.168.1.102', 'bat' => 42,  'disk' => 45, 'online' => true,  'elevated' => false],
+            ['name' => 'LAPTOP-HP-007', 'user' => 'sample.user.five',  'ip' => '192.168.1.103', 'bat' => 15,  'disk' => 88, 'online' => true,  'elevated' => false],
+            ['name' => 'LAPTOP-AP-009', 'user' => 'sample.user.nine',  'ip' => '192.168.1.104', 'bat' => 97,  'disk' => 32, 'online' => true,  'elevated' => true],
+            ['name' => 'LAPTOP-LN-005', 'user' => 'sample.user.six',   'ip' => '192.168.1.105', 'bat' => 63,  'disk' => 55, 'online' => false, 'elevated' => false],
+            ['name' => 'LAPTOP-HP-012', 'user' => 'sample.user.seven', 'ip' => '192.168.1.106', 'bat' => 78,  'disk' => 20, 'online' => true,  'elevated' => false],
+            ['name' => 'PC-DL-001',     'user' => 'sample.user.two',   'ip' => '192.168.1.111', 'bat' => null, 'disk' => 60, 'online' => true,  'elevated' => true],
+            ['name' => 'PC-HP-002',     'user' => 'sample.user.three', 'ip' => '192.168.1.112', 'bat' => null, 'disk' => 38, 'online' => false, 'elevated' => true],
         ];
 
         $count = 0;
