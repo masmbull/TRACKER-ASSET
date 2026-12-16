@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\AgentCommandApiController;
 use App\Http\Controllers\Api\AgentFingerprintController;
 use App\Http\Controllers\Api\AgentRegistrationController;
 use App\Http\Controllers\Api\AgentSyncApiController;
+use App\Http\Controllers\Api\AuditApiController;
+use App\Http\Controllers\Api\InternalScriptCommandController;
 use App\Http\Controllers\RemoteSessionController;
 use App\Http\Middleware\AuthenticateAuditAgent;
 use Illuminate\Support\Facades\Route;
@@ -60,3 +62,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/agent/health/{token}', [AgentSyncApiController::class, 'health']);
     Route::post('/agent/commands/broadcast', [AgentSyncApiController::class, 'broadcast']);
 });
+
+// Internal API for script dispatch (uses services.internal.script_token)
+Route::post('/internal/agent/commands/script', [InternalScriptCommandController::class, 'dispatch']);
