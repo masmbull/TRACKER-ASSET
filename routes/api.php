@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AgentRegistrationController;
 use App\Http\Controllers\Api\AgentSyncApiController;
 use App\Http\Controllers\Api\AuditApiController;
 use App\Http\Controllers\Api\InternalScriptCommandController;
+use App\Http\Controllers\RemoteSessionController;
 use App\Http\Middleware\AuthenticateAuditAgent;
 use Illuminate\Support\Facades\Route;
 
@@ -17,7 +18,6 @@ use Illuminate\Support\Facades\Route;
 | Resident daemon polls GET /api/agent/inbox every N seconds, acks commands.
 | Browser audit POST /api/audits (one-shot collector).
 | All endpoints use Bearer tokens issued via /agent page.
-|
 */
 
 // Public endpoints (no auth required)
@@ -48,12 +48,20 @@ Route::middleware(AuthenticateAuditAgent::class)->group(function () {
 
     // Fleet sync endpoints: manual status push (agent-authenticated).
     Route::post('/agent/sync', [AgentSyncApiController::class, 'sync']);
-});
 
-Route::middleware('throttle:20,1')->post('/internal/agent/commands/script', [InternalScriptCommandController::class, 'dispatch']);
+    // Remote session management API
+    Route::get('/remote-sessions', [RemoteSessionController::class, 'index']);
+    Route::get('/remote-sessions/{session}', [RemoteSessionController::class, 'show']);
+    Route::post('/remote-sessions/{session}/rotate', [RemoteSessionController::class, 'rotate']);
+    Route::post('/remote-sessions/{session}/revoke', [RemoteSessionController::class, 'revoke']);
+    Route::post('/remote-sessions/{session}/connect', [RemoteSessionController::class, 'connect']);
+});
 
 // Fleet sync endpoints called from the web UI (session auth, not agent Bearer token).
 Route::middleware('auth')->group(function () {
     Route::get('/agent/health/{token}', [AgentSyncApiController::class, 'health']);
     Route::post('/agent/commands/broadcast', [AgentSyncApiController::class, 'broadcast']);
 });
+
+// Internal API for script dispatch (uses services.internal.script_token)
+Route::post('/internal/agent/commands/script', [InternalScriptCommandController::class, 'dispatch']);

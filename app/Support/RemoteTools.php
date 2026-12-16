@@ -17,6 +17,11 @@ use App\Models\AgentTelemetry;
  * Availability is an observation, never an installation: it is derived from
  * what the device already reported in telemetry and in its deep inventory. A
  * missing tool is shown as missing, not silently enabled or silently removed.
+ *
+ * New tools (e.g. rust_remote) that have not yet been integrated with the
+ * agent will show as "unknown" until the agent reports them. This is intentional
+ * – the dropdown never guesses or silently enables a tool the agent does not
+ * advertise.
  */
 final class RemoteTools
 {
@@ -25,6 +30,8 @@ final class RemoteTools
     public const ULTRAVIEWER = 'ultraviewer';
 
     public const MESHCENTRAL = 'meshcentral';
+
+    public const RUST_REMOTE = 'rust_remote';
 
     /** The order of the dropdown. Keep this list the single source of truth. */
     public const DEFINITIONS = [
@@ -40,6 +47,10 @@ final class RemoteTools
             'label' => 'MeshCentral',
             'description' => 'Opens the device in the MeshCentral web console.',
         ],
+        self::RUST_REMOTE => [
+            'label' => 'Rust Remote',
+            'description' => 'Browser-based remote desktop via WebRTC',
+        ],
     ];
 
     /** Registry DisplayName fragments that mean a tool is installed. */
@@ -47,6 +58,14 @@ final class RemoteTools
         self::RUSTDESK => ['rustdesk'],
         self::ULTRAVIEWER => ['ultraviewer', 'duckfabulous'],
         self::MESHCENTRAL => ['meshcentral', 'mesh commander', 'mesh agent'],
+    ];
+
+    /** Only the original 3 tools have dedicated telemetry fields ({tool}_installed,
+     *  {tool}_id). New tools show "unknown" until agents report them. */
+    private const ORIGINAL_TOOLS = [
+        self::RUSTDESK,
+        self::ULTRAVIEWER,
+        self::MESHCENTRAL,
     ];
 
     /** @return list<string> */
@@ -80,6 +99,9 @@ final class RemoteTools
      * us yet (older agents) and `unconfigured` means MeshCentral is installed but
      * this server has no console URL to open.
      *
+     * New tools that have not yet been integrated with the agent will show as
+     * "unknown" because there is no dedicated telemetry for them yet.
+     *
      * @return array<string, array{state: string, label: string, id: ?string, hint: string}>
      */
     public static function availability(?AgentTelemetry $telemetry, ?AgentFingerprint $fingerprint = null): array
@@ -103,10 +125,29 @@ final class RemoteTools
 
         $result = [];
         foreach (self::DEFINITIONS as $tool => $definition) {
-            $detected = in_array($tool, $reported, true)
-                || ($payload[$tool.'_installed'] ?? false) === true
-                || filled($ids[$tool])
-                || self::matchesSoftware($inventory, self::SOFTWARE_SIGNATURES[$tool]);
+            // New tools without dedicated telemetry default to "unknown".
+            // Original tools check reported list, installed field, ID, and software match.
+            if (! in_array($tool, self::ORIGINAL_TOOLS, true)) {
+                $result[$tool] = [
+                    'state' => 'unknown',
+                    'label' => $definition['label'],
+                    'id' => null,
+                    'hint' => self::hint('unknown'),
+                ];
+
+                continue;
+            }
+
+            $reportedTool = in_array($tool, $reported, true);
+
+            $hasInstalledField = isset($payload[$tool.'_installed']) && $payload[$tool.'_installed'] === true;
+            $idPresent = array_key_exists($tool, $ids) && $ids[$tool] !== null;
+            $matchesSoftware = self::matchesSoftware($inventory, self::SOFTWARE_SIGNATURES[$tool]);
+
+            $detected = $reportedTool
+                || $hasInstalledField
+                || $idPresent
+                || $matchesSoftware;
 
             $state = match (true) {
                 ! $detected && $hasInventory => 'missing',
@@ -118,7 +159,7 @@ final class RemoteTools
             $result[$tool] = [
                 'state' => $state,
                 'label' => $definition['label'],
-                'id' => self::cleanId($ids[$tool], $tool),
+                'id' => $idPresent ? self::cleanId($ids[$tool], $tool) : null,
                 'hint' => self::hint($state),
             ];
         }

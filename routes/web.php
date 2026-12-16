@@ -166,6 +166,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/assets/{asset}/agent-scan', [AssetController::class, 'agentScan'])->name('assets.audit.agent.scan');
     Route::post('/assets/{asset}/remote', [RemoteController::class, 'remote'])->name('assets.remote');
 
+    // Remote session management (Rust Remote engine)
+    Route::middleware('can:view-any,App\Models\Asset')->group(function () {
+        Route::get('/assets/{asset}/remote-sessions', [RemoteSessionController::class, 'index'])->name('assets.remote-sessions');
+    });
+
+    Route::middleware('can:manage-agents')->group(function () {
+        Route::post('/agent/{token}/remote-sessions/rotate', [RemoteSessionController::class, 'rotate'])->name('agent.remote-sessions.rotate');
+        Route::post('/agent/{token}/remote-sessions/revoke', [RemoteSessionController::class, 'revoke'])->name('agent.remote-sessions.revoke');
+        Route::post('/agent/{token}/remote-sessions/connect', [RemoteSessionController::class, 'connect'])->name('agent.remote-sessions.connect');
+    });
+
     Route::resource('assets/{asset}/documents', DocumentController::class)->only(['create', 'store', 'destroy']);
 
     Route::get('/assets/{asset}/documents/generate', [DocumentController::class, 'generate'])->name('documents.generate');
@@ -412,6 +423,11 @@ Route::middleware('auth')->group(function () {
         // in the form body; RustDesk and MeshCentral answer with a URL to open,
         // UltraViewer queues a credential read the dialog watches.
         Route::post('/agent/{token}/remote', [RemoteController::class, 'remoteToken'])->name('agent.remote');
+
+        // Remote session management (Rust Remote engine)
+        Route::post('/agent/{token}/remote-sessions/rotate', [RemoteSessionController::class, 'rotate'])->name('agent.remote-sessions.rotate');
+        Route::post('/agent/{token}/remote-sessions/revoke', [RemoteSessionController::class, 'revoke'])->name('agent.remote-sessions.revoke');
+        Route::post('/agent/{token}/remote-sessions/connect', [RemoteSessionController::class, 'connect'])->name('agent.remote-sessions.connect');
 
         // Polled by the progress modal while an action runs. Declared before the
         // token-scoped routes for the same reason as the others: "commands" must

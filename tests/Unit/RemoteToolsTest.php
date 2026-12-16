@@ -21,7 +21,7 @@ class RemoteToolsTest extends TestCase
     public function test_the_dropdown_order_is_rustdesk_ultraviewer_meshcentral(): void
     {
         $this->assertSame(
-            [RemoteTools::RUSTDESK, RemoteTools::ULTRAVIEWER, RemoteTools::MESHCENTRAL],
+            [RemoteTools::RUSTDESK, RemoteTools::ULTRAVIEWER, RemoteTools::MESHCENTRAL, RemoteTools::RUST_REMOTE],
             RemoteTools::keys()
         );
         $this->assertSame(RemoteTools::ULTRAVIEWER, RemoteTools::normalize(null));
@@ -56,6 +56,7 @@ class RemoteToolsTest extends TestCase
         $this->assertSame('ready', $tools[RemoteTools::RUSTDESK]['state']);
         $this->assertSame('ready', $tools[RemoteTools::ULTRAVIEWER]['state']);
         $this->assertSame('missing', $tools[RemoteTools::MESHCENTRAL]['state']);
+        $this->assertSame('unknown', $tools[RemoteTools::RUST_REMOTE]['state']);
     }
 
     public function test_an_inventory_without_the_tool_says_missing_but_no_inventory_says_unknown(): void
@@ -66,6 +67,7 @@ class RemoteToolsTest extends TestCase
         $this->assertSame('missing', $scanned[RemoteTools::ULTRAVIEWER]['state']);
         $this->assertSame('unknown', $unscanned[RemoteTools::ULTRAVIEWER]['state']);
         $this->assertSame('No scan data yet', $unscanned[RemoteTools::ULTRAVIEWER]['hint']);
+        $this->assertSame('unknown', $unscanned[RemoteTools::RUST_REMOTE]['state']);
     }
 
     public function test_a_reported_id_marks_the_tool_ready_and_is_whitelisted(): void
@@ -83,6 +85,7 @@ class RemoteToolsTest extends TestCase
 
         config()->set('services.remote.meshcentral_url', 'https://mesh.example.com/');
         $this->assertSame('ready', $this->tools(['meshcentral_installed' => true])[RemoteTools::MESHCENTRAL]['state']);
+        $this->assertSame('unknown', $this->tools(['meshcentral_installed' => true])[RemoteTools::RUST_REMOTE]['state']);
     }
 
     public function test_connection_urls_are_built_without_credentials(): void
