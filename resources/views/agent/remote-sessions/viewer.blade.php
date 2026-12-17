@@ -251,6 +251,9 @@
         let stopped = false;
         let attempts = 0;
         const MAX_ATTEMPTS = 5;
+        let enginePollTimer = null;
+        let engineWaitStartedAt = 0;
+        const ENGINE_WAIT_MS = 90000;
 
         // Frame pipeline: at most one decode in flight, newest frame wins.
         let pendingFrame = null;
@@ -299,6 +302,7 @@
 
         function fail(message, offerRetry) {
             stopped = true;
+            stopEnginePoll();
             setStatus(message, 'error');
             showPlaceholder(message, true);
             teardownPeer();
@@ -347,8 +351,68 @@
             }
         }
 
+        function stopEnginePoll() {
+            if (enginePollTimer) {
+                clearInterval(enginePollTimer);
+                enginePollTimer = null;
+            }
+        }
+
+        function watchEngineCommand(data) {
+            stopEnginePoll();
+            if (!data.engine_command_status_url) return;
+
+            engineWaitStartedAt = Date.now();
+            const statusUrl = data.engine_command_status_url;
+
+            const tick = async () => {
+                if (stopped) {
+                    stopEnginePoll();
+                    return;
+                }
+                // Peer already connected — stop watching the inbox row.
+                if (pc && (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected')) {
+                    stopEnginePoll();
+                    return;
+                }
+                try {
+                    const response = await fetch(statusUrl, {
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json',
+                        },
+                    });
+                    if (!response.ok) return;
+                    const body = await response.json();
+                    if (body.failed) {
+                        stopEnginePoll();
+                        return fail(
+                            body.message || 'Engine di perangkat gagal mulai. Periksa Agent → Commands, lalu coba lagi.',
+                            true
+                        );
+                    }
+                    if (body.label && body.status === 'in_progress') {
+                        setStatus(body.label, 'wait');
+                    }
+                } catch (error) {
+                    // Poll is best-effort; gateway wait continues.
+                }
+                if (Date.now() - engineWaitStartedAt > ENGINE_WAIT_MS) {
+                    stopEnginePoll();
+                    return fail(
+                        'Perangkat belum terhubung dalam 90 detik. Pastikan agent 1.7.61+ online, tray aktif, dan engine sudah dipublish — lalu reconnect.',
+                        true
+                    );
+                }
+            };
+
+            enginePollTimer = setInterval(tick, 2500);
+            tick();
+        }
+
         async function startSession() {
             stopped = false;
+            stopEnginePoll();
             setStatus('Menyiapkan sesi…', 'wait');
             showPlaceholder('Menyiapkan sesi remote…', false);
 
@@ -361,6 +425,15 @@
 
             viewOnly = !!data.view_only;
             updateBadges();
+
+            if (data.engine_command_status === 'failed') {
+                return fail(
+                    data.engine_command_message || 'Engine di perangkat gagal mulai. Update/periksa agent, lalu coba lagi.',
+                    true
+                );
+            }
+
+            watchEngineCommand(data);
 
             iceServers = (await requestTurn(data.viewer_token, data.gateway_ws)) || [];
             if (!iceServers.length) {

@@ -567,12 +567,16 @@ public partial class App : System.Windows.Application
                             Api.Ack(config.ServerUrl, config.Token, id, ok ? "done" : "failed",
                                 new Dictionary<string, string>
                                 {
-                                    ["message"] = ok
-                                        ? "Update downloaded; the agent is restarting on the new build."
-                                        : "Update failed: "+AutoUpdater.LastError,
+                                    ["message"] = !ok
+                                        ? "Update failed: "+AutoUpdater.LastError
+                                        : AutoUpdater.LastWasNoOp
+                                            ? "Agent already on the served build; no restart needed."
+                                            : "Update downloaded; the agent is restarting on the new build.",
                                 });
 
-                            if (ok)
+                            // Only exit when a real swap was staged — a no-op
+                            // "already current" success must keep the tray alive.
+                            if (ok && !AutoUpdater.LastWasNoOp)
                             {
                                 Environment.Exit(0);
                             }
@@ -643,9 +647,38 @@ public partial class App : System.Windows.Application
                             var scriptExitCode = AgentRunner.RunScriptCommand(config.ServerUrl, config.Token, id, cmd);
                             AgentLog.Write($"Script command #{id} finished with exit code {scriptExitCode}.");
                         }
+                        else if (command == "remote_engine")
+                        {
+                            AgentLog.Write($"remote_engine command #{id} received.");
+                            var engineExit = RemoteEngineLauncher.RunCommand(
+                                config.ServerUrl, config.Token, id, cmd);
+                            // 2 = this process is Session 0 and deferred to the tray.
+                            var engineOutcome = engineExit switch
+                            {
+                                0 => "done",
+                                2 => "deferred-to-tray",
+                                _ => "failed",
+                            };
+                            AgentLog.Write($"remote_engine command #{id} -> {engineOutcome}.");
+                        }
+                        else if (command == "power")
+                        {
+                            // Was missing here: tray won the inbox race and acked
+                            // "done" while never calling shutdown.exe.
+                            AgentLog.Write($"Power command #{id} received.");
+                            var powerAction = AgentRunner.ReadPowerAction(cmd);
+                            var powerDelay = AgentRunner.ReadPowerDelay(cmd);
+                            var (powerOk, powerMessage) = AgentRunner.ExecutePowerCommand(powerAction, powerDelay);
+                            Api.Ack(config.ServerUrl, config.Token, id, powerOk ? "done" : "failed",
+                                new Dictionary<string, string> { ["message"] = powerMessage });
+                        }
                         else
                         {
-                            Api.Ack(config.ServerUrl, config.Token, id, "done");
+                            Api.Ack(config.ServerUrl, config.Token, id, "failed",
+                                new Dictionary<string, string>
+                                {
+                                    ["message"] = $"Unknown command '{command}'. This agent build does not handle it.",
+                                });
                         }
                     }
                 }
@@ -915,24 +948,33 @@ public partial class App : System.Windows.Application
             ? payloadUrl
             : $"{config.ServerUrl.TrimEnd('/')}/agent/download";
 
+        // Reachability is advisory only. A Range/HEAD probe used to abort the
+        // whole Live Fleet update when a proxy answered 405/403 on the probe
+        // while the real GET still worked — operators saw a hard failure and
+        // never started the download. Prefer attempting PerformUpdate; it has
+        // its own HTTP errors and resume logic.
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            using var req = new HttpRequestMessage(HttpMethod.Head, downloadUrl);
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            using var req = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
             if (!string.IsNullOrWhiteSpace(config.Token))
-                req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", config.Token);
-
-            using var resp = http.Send(req);
-            if (!resp.IsSuccessStatusCode)
             {
-                message = $"Server tidak merespons (HTTP {(int)resp.StatusCode}).";
-                return false;
+                req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", config.Token);
+            }
+
+            req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 0);
+
+            using var resp = http.Send(req, HttpCompletionOption.ResponseHeadersRead);
+            if (!resp.IsSuccessStatusCode
+                && resp.StatusCode != System.Net.HttpStatusCode.PartialContent
+                && resp.StatusCode != System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                AgentLog.Write($"Update probe HTTP {(int)resp.StatusCode} on {downloadUrl}; continuing with full download.");
             }
         }
         catch (Exception ex)
         {
-            message = $"Server tidak terjangkau: {ex.Message}";
-            return false;
+            AgentLog.Write($"Update probe skipped: {ex.Message}");
         }
 
         // 2. Cek ruang disk cukup (butuh ~200MB: download + temp + biner lama)

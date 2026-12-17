@@ -129,11 +129,17 @@ public partial class InstallerWindow : Window
             InstallHeadingText.Text = "Memperbarui TrackerAgent";
             DescriptionText.Text = "Proses pembaruan berjalan. Agent akan kembali aktif di system tray setelah selesai.";
             StepLabel1.Text = "Memeriksa agent yang sedang berjalan";
+            StepHint1.Text = "Mendeteksi proses TrackerAgent aktif";
             StepLabel2.Text = "Memeriksa versi agent terpasang";
+            StepHint2.Text = "Membandingkan build lokal dengan yang diunduh";
             StepLabel3.Text = "Menghentikan agent versi lama";
+            StepHint3.Text = "Menutup tray dan daemon dengan aman";
             StepLabel4.Text = "Membersihkan sisa file pembaruan";
+            StepHint4.Text = "Menghapus file staging dari pembaruan sebelumnya";
             StepLabel5.Text = "Memasang versi agent terbaru";
+            StepHint5.Text = "Menyalin binary baru ke folder instalasi";
             StepLabel6.Text = "Menjalankan ulang agent di system tray";
+            StepHint6.Text = "Agent baru aktif dan terhubung ke server";
         }
 
         if (_anotherInstanceRunning)
@@ -203,10 +209,13 @@ public partial class InstallerWindow : Window
             // track it was drawn into, so the install looked stuck at ~85% even
             // when it had finished.
             var track = OverallProgressTrack.ActualWidth;
-            OverallProgressFill.Width = Math.Max(0, Math.Round(track * _displayedProgress / 100.0));
+            var width = Math.Max(0, Math.Round(track * _displayedProgress / 100.0));
+            OverallProgressFill.Width = width;
+            OverallProgressFillHost.Width = width;
             PercentText.Text = $"{_displayedProgress}%";
         };
         _progressTimer.Start();
+        BeginLogoPulse();
     }
 
     private void BeginShimmer()
@@ -226,9 +235,9 @@ public partial class InstallerWindow : Window
 
             var slide = new DoubleAnimation
             {
-                From = -140,
+                From = -160,
                 To = trackWidth + 40,
-                Duration = TimeSpan.FromSeconds(1.4),
+                Duration = TimeSpan.FromSeconds(1.25),
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
             };
@@ -249,10 +258,100 @@ public partial class InstallerWindow : Window
             _shimmerStoryboard?.Stop();
             _shimmerStoryboard = null;
             ShimmerBar.Visibility = Visibility.Collapsed;
+            EndLogoPulse();
+            StopAllStepSpins();
         });
     }
 
     private Storyboard? _shimmerStoryboard;
+    private Storyboard? _logoPulseStoryboard;
+    private readonly Storyboard?[] _stepSpinStoryboards = new Storyboard?[6];
+    private static readonly string[] DefaultStepIcons =
+    {
+        "\uE774", "\uE8B7", "\uE8D4", "\uE77B", "\uE713", "\uE7F4",
+    };
+
+    private void BeginLogoPulse()
+    {
+        var pulse = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 1.06,
+            Duration = TimeSpan.FromMilliseconds(900),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        };
+        var sb = new Storyboard();
+        sb.Children.Add(pulse);
+        Storyboard.SetTarget(pulse, BrandPulseScale);
+        Storyboard.SetTargetProperty(pulse, new PropertyPath(ScaleTransform.ScaleXProperty));
+        var pulseY = pulse.Clone();
+        sb.Children.Add(pulseY);
+        Storyboard.SetTarget(pulseY, BrandPulseScale);
+        Storyboard.SetTargetProperty(pulseY, new PropertyPath(ScaleTransform.ScaleYProperty));
+        _logoPulseStoryboard = sb;
+        sb.Begin();
+    }
+
+    private void EndLogoPulse()
+    {
+        _logoPulseStoryboard?.Stop();
+        _logoPulseStoryboard = null;
+        BrandPulseScale.ScaleX = 1;
+        BrandPulseScale.ScaleY = 1;
+    }
+
+    private void StartStepSpin(int index)
+    {
+        StopAllStepSpins();
+        var spins = new[] { StepSpin1, StepSpin2, StepSpin3, StepSpin4, StepSpin5, StepSpin6 };
+        if (index < 0 || index >= spins.Length) return;
+
+        var rotate = new DoubleAnimation
+        {
+            From = 0,
+            To = 360,
+            Duration = TimeSpan.FromSeconds(0.9),
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        var sb = new Storyboard();
+        sb.Children.Add(rotate);
+        Storyboard.SetTarget(rotate, spins[index]);
+        Storyboard.SetTargetProperty(rotate, new PropertyPath(RotateTransform.AngleProperty));
+        _stepSpinStoryboards[index] = sb;
+        sb.Begin();
+    }
+
+    private void StopAllStepSpins()
+    {
+        for (var i = 0; i < _stepSpinStoryboards.Length; i++)
+        {
+            _stepSpinStoryboards[i]?.Stop();
+            _stepSpinStoryboards[i] = null;
+        }
+
+        StepSpin1.Angle = 0;
+        StepSpin2.Angle = 0;
+        StepSpin3.Angle = 0;
+        StepSpin4.Angle = 0;
+        StepSpin5.Angle = 0;
+        StepSpin6.Angle = 0;
+    }
+
+    private void StepRow_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement el || !int.TryParse(el.Tag?.ToString(), out var index))
+        {
+            return;
+        }
+
+        var labels = new[] { StepLabel1, StepLabel2, StepLabel3, StepLabel4, StepLabel5, StepLabel6 };
+        var hints = new[] { StepHint1, StepHint2, StepHint3, StepHint4, StepHint5, StepHint6 };
+        if (index < 0 || index >= labels.Length) return;
+
+        StatusText.Text = $"{labels[index].Text} — {hints[index].Text}";
+    }
 
     /// <summary>
     /// Updates the status line without moving the progress bar, for a step that
@@ -279,6 +378,8 @@ public partial class InstallerWindow : Window
     {
         var states = new[] { StepState1, StepState2, StepState3, StepState4, StepState5, StepState6 };
         var icons = new[] { StepIcon1, StepIcon2, StepIcon3, StepIcon4, StepIcon5, StepIcon6 };
+        var rows = new[] { StepRow1, StepRow2, StepRow3, StepRow4, StepRow5, StepRow6 };
+        var badges = new[] { StepBadge1, StepBadge2, StepBadge3, StepBadge4, StepBadge5, StepBadge6 };
 
         // A phase is marked complete when the next phase starts, not when its
         // "starting..." message is reported. This keeps the checklist honest during
@@ -298,6 +399,11 @@ public partial class InstallerWindow : Window
             activeIndex = states.Length - 1;
         }
 
+        var successSoft = new SolidColorBrush(SuccessSoftColor);
+        var errorSoft = new SolidColorBrush(ErrorSoftColor);
+        var runningSoft = new SolidColorBrush(RunningSoftColor);
+        var pendingSoft = new SolidColorBrush(PendingSoftColor);
+
         for (var i = 0; i < states.Length; i++)
         {
             if (failed && i == activeIndex)
@@ -306,6 +412,8 @@ public partial class InstallerWindow : Window
                 states[i].Foreground = ErrorBrush;
                 icons[i].Text = "\uE783"; // Error
                 icons[i].Foreground = ErrorBrush;
+                rows[i].Background = errorSoft;
+                badges[i].Background = errorSoft;
             }
             else if (percent >= thresholds[i])
             {
@@ -313,20 +421,37 @@ public partial class InstallerWindow : Window
                 states[i].Foreground = SuccessBrush;
                 icons[i].Text = "\uE73E"; // Accept
                 icons[i].Foreground = SuccessBrush;
+                rows[i].Background = System.Windows.Media.Brushes.Transparent;
+                badges[i].Background = successSoft;
                 complete++;
             }
             else if (i == activeIndex)
             {
                 states[i].Text = "Berjalan";
                 states[i].Foreground = RunningBrush;
+                icons[i].Text = "\uE895"; // Sync / spinner glyph
                 icons[i].Foreground = RunningBrush;
+                rows[i].Background = runningSoft;
+                badges[i].Background = runningSoft;
             }
             else
             {
                 states[i].Text = "Menunggu";
                 states[i].Foreground = PendingBrush;
+                icons[i].Text = DefaultStepIcons[i];
                 icons[i].Foreground = PendingBrush;
+                rows[i].Background = System.Windows.Media.Brushes.Transparent;
+                badges[i].Background = pendingSoft;
             }
+        }
+
+        if (!failed && activeIndex >= 0)
+        {
+            StartStepSpin(activeIndex);
+        }
+        else
+        {
+            StopAllStepSpins();
         }
 
         ProgressCounterText.Text = $"{complete} dari {states.Length} langkah selesai";
@@ -2281,7 +2406,7 @@ public partial class InstallerWindow : Window
             SubtitleText.Text = "Pembaruan selesai";
             InstallHeadingText.Text = "Agent berhasil diperbarui";
             DescriptionText.Text = "Versi terbaru sudah terpasang. Agent kembali berjalan di system tray.";
-            ResultPanel.Visibility = Visibility.Visible;
+            RevealResultPanel();
             CloseButton.Visibility = Visibility.Visible;
 
             SetResult(
@@ -2314,12 +2439,15 @@ public partial class InstallerWindow : Window
             // said it was still running.
             _targetProgress = 100;
             UpdateInstallSteps(100);
-            OverallProgressFill.Width = OverallProgressTrack.ActualWidth > 0
+            var doneWidth = OverallProgressTrack.ActualWidth > 0
                 ? OverallProgressTrack.ActualWidth
                 : 400;
+            OverallProgressFill.Width = doneWidth;
+            OverallProgressFillHost.Width = doneWidth;
             PercentText.Text = "100%";
             StatusText.Text = "Instalasi selesai.";
 
+            RevealResultPanel();
             SetResult(
                 GlyphOk,
                 "TrackerAgent berhasil dipasang",
@@ -2341,7 +2469,7 @@ public partial class InstallerWindow : Window
             SubtitleText.Text = _mode == InstallerMode.Update ? "Pembaruan gagal" : "Instalasi gagal";
             InstallHeadingText.Text = "Proses belum selesai";
             DescriptionText.Text = "Ada langkah yang tidak berhasil. Periksa pesan di bawah, lalu coba lagi.";
-            ResultPanel.Visibility = Visibility.Visible;
+            RevealResultPanel();
             RetryButton.Visibility = Visibility.Visible;
             CloseButton.Visibility = Visibility.Visible;
 
@@ -2357,6 +2485,17 @@ public partial class InstallerWindow : Window
                 message,
                 ErrorBrush);
         });
+    }
+
+    private void RevealResultPanel()
+    {
+        ResultPanel.Opacity = 0;
+        ResultPanel.Visibility = Visibility.Visible;
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+        };
+        ResultPanel.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     private void ShowUpdateAvailable(string message)

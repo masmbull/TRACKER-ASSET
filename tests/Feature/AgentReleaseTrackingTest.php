@@ -298,9 +298,9 @@ class AgentReleaseTrackingTest extends TestCase
 
         $response = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $device))
-            ->assertStatus(422);
+            ->assertOk();
 
-        $this->assertFalse($response->json('ok'));
+        $this->assertTrue($response->json('ok'));
         $this->assertStringContainsString('1.7.55', (string) $response->json('message'));
         $this->assertDatabaseMissing('agent_commands', [
             'agent_token_id' => $device->id,
@@ -308,7 +308,7 @@ class AgentReleaseTrackingTest extends TestCase
         ]);
     }
 
-    /** The agent refuses an equal build too, so the server must not send it. */
+    /** Equal build: inform the operator, do not queue, and do not flash an error. */
     public function test_update_is_not_queued_for_a_device_already_on_the_served_release(): void
     {
         Storage::fake('local');
@@ -316,10 +316,12 @@ class AgentReleaseTrackingTest extends TestCase
         $this->shipReleaseWithBinary('1.7.52');
         $device = $this->makeToken('MITO-0001', '1.7.52');
 
-        $this->actingAs($admin)
+        $response = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $device))
-            ->assertStatus(422);
+            ->assertOk();
 
+        $this->assertTrue($response->json('ok'));
+        $this->assertStringContainsString('already runs', (string) $response->json('message'));
         $this->assertDatabaseMissing('agent_commands', [
             'agent_token_id' => $device->id,
         ]);

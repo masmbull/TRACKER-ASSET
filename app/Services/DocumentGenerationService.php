@@ -201,7 +201,7 @@ class DocumentGenerationService
 
         $payload['checklist'] = $this->checklistFor($type, $input);
         $payload['kelengkapan'] = $this->kelengkapanFor($type, $input);
-        $payload['kelengkapan_detail'] = $this->kelengkapanDetails($input + ['document_type' => $type]);
+        $payload['kelengkapan_detail'] = $this->kelengkapanDetails($type, $input);
 
         // A blank document has no register to fall back to, so its asset block
         // lives entirely in the payload and must be editable there.
@@ -358,7 +358,7 @@ class DocumentGenerationService
             // Completeness answers keyed by the item label, so the document prints
             // "Charger: Ada" and not a bare list of keys.
             'kelengkapan' => $this->kelengkapanFor($type, $input),
-            'kelengkapan_detail' => $this->kelengkapanDetails($input),
+            'kelengkapan_detail' => $this->kelengkapanDetails($type, $input),
             'notes' => $input['notes'] ?? null,
             // An empty textarea must fall back to the configured clause: a legal
             // document printed "E. PERNYATAAN / KLAUSUL" with nothing under it,
@@ -409,14 +409,16 @@ class DocumentGenerationService
      * Stored per label so the PDF can print "Ada — Charger, mouse" without
      * changing the ada/tidak shape the rest of the code relies on.
      */
-    private function kelengkapanDetails(array $input): array
+    private function kelengkapanDetails(string $type, array $input): array
     {
-        $items = (array) config('documents.kelengkapan.'.($input['document_type'] ?? 'FAT'), []);
+        $items = (array) config('documents.kelengkapan.'.$type, []);
         $details = (array) ($input['kelengkapan_detail'] ?? []);
         $result = [];
 
         foreach ($items as $index => $label) {
-            $value = trim((string) ($details[$index] ?? ''));
+            // Accept either the numeric form index or a label key (legacy
+            // preview payloads used 'Accessories' => '…').
+            $value = trim((string) ($details[$index] ?? $details[$label] ?? ''));
 
             if ($value !== '') {
                 $result[$label] = $value;
@@ -568,7 +570,11 @@ class DocumentGenerationService
         );
 
         return Pdf::loadView($this->viewFor($type), [
+            // Top-level `$copy` so `_form` can read type-specific labels
+            // without digging into `$document['copy']`.
+            'copy' => $copy,
             'document' => $payload + [
+                'type' => $type,
                 'number' => $number,
                 'nomor_surat' => $payload['nomor_surat'] ?? $number,
                 'signature_image_data' => $signatureImageData,

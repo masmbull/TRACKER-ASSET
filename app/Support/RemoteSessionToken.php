@@ -31,6 +31,14 @@ final class RemoteSessionToken
     /** Mirrors DEFAULT_SESSION_TTL_SECONDS: short-lived on purpose. */
     public const DEFAULT_TTL_SECONDS = 120;
 
+    /**
+     * Engine tokens outlive the inbox poll and cover the hard 15-minute
+     * session cap in tracker-remote-engine. Viewer tokens stay short because
+     * the gateway treats each jti as single-use and the page reconnects with
+     * a fresh one.
+     */
+    public const ENGINE_TTL_SECONDS = 900;
+
     public const ROLE_VIEWER = 'viewer';
 
     public const ROLE_ENGINE = 'engine';

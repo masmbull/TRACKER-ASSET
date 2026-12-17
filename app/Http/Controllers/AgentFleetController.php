@@ -91,7 +91,7 @@ class AgentFleetController extends Controller
 
         $activeOperations = AgentCommand::query()
             ->whereIn('status', ['pending', 'in_progress'])
-            ->whereIn('command', ['install', 'update'])
+            ->whereIn('command', ['install', 'update', 'scan', 'script', 'elevate', 'uninstall', 'power', 'remote_engine'])
             ->whereIn('agent_token_id', $devices->pluck('id'))
             ->orderByDesc('id')
             // The whole operation is needed, not just its name: progressLabel()
@@ -1212,10 +1212,11 @@ class AgentFleetController extends Controller
         $served = AgentBootstrap::servedVersion();
         $device = AgentRelease::normalize((string) ($token->agent_version ?? ''));
 
+        // Already current / newer is success for the operator, not a 422 error
+        // toast. Nothing is queued; the fleet stays on the build it already has.
         if ($served !== '0' && $device !== '0' && version_compare($device, $served, '>=')) {
             return $this->actionResponse($request,
-                "Update not sent: {$token->name} already runs {$token->agent_version}, and the server serves {$served} - not a newer build. Deploy or activate a newer agent release first.",
-                false);
+                "{$token->name} already runs {$token->agent_version} (server serves {$served}). No download needed — deploy a newer agent release first if you want to push an update.");
         }
 
         $command = $this->queueUpdate($token);

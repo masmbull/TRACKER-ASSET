@@ -59,7 +59,21 @@
                     @endphp
                     <tr class="border-b border-gray-100 transition hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/5 {{ $cmd->status === 'in_progress' ? 'bg-brand-50/40 dark:bg-brand-500/5' : '' }}">
                         <td class="py-2 px-2 font-mono text-theme-xs font-semibold text-gray-500 dark:text-gray-400">#{{ $cmd->id }}</td>
-                        <td class="py-2 px-2"><span class="rounded-lg bg-gray-100 px-2 py-1 text-theme-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">{{ $cmd->command }}</span></td>
+                        <td class="py-2 px-2">
+                            @php
+                                $commandLabels = [
+                                    'scan' => 'Scan',
+                                    'update' => 'Update agent',
+                                    'script' => 'Push script',
+                                    'elevate' => 'Elevate',
+                                    'uninstall' => 'Uninstall',
+                                    'power' => 'Power',
+                                    'remote_engine' => 'Rust Remote',
+                                    'install' => 'Install',
+                                ];
+                            @endphp
+                            <span class="rounded-lg bg-gray-100 px-2 py-1 text-theme-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300" title="{{ $cmd->command }}">{{ $commandLabels[$cmd->command] ?? $cmd->command }}</span>
+                        </td>
                         <td class="py-2 px-2 text-theme-sm text-gray-600 dark:text-gray-400">{{ $cmd->token?->name ?? 'All devices' }}</td>
                         <td class="py-2 px-2">
                             <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-theme-xs font-medium {{ $statusColors[$cmd->status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' }}">

@@ -249,7 +249,27 @@ openssl rand -hex 32
 
 `REMOTE_TURN_URLS` / `REMOTE_TURN_SECRET` are optional: without them peers try
 a direct path only, and sessions that cannot connect directly fail instead of
-relaying.
+relaying. Coturn itself is a later deploy slice. When URLs are set, the browser
+viewer uses those credentials in `RTCPeerConnection`, and the Windows engine
+fetches the same `/turn` response for STUN Binding (server-reflexive ICE). Full
+TURN Allocate / relay on the engine still follows the coturn deploy — until
+then, cone-NAT and LAN sessions work; symmetric NAT may need the relay path.
+
+### Gap 2 — Windows engine (centrally managed)
+
+1. Build on Windows: `cargo build -p tracker-remote-engine --release`
+2. Upload on **Agent → Releases → Upload Engine**, or:
+   `php artisan remote:publish-engine path/to/tracker-remote-engine.exe --version=0.1.0`
+3. Starting Rust Remote queues `remote_engine`. Agent **1.7.61+** (recommend
+   **1.7.62**) downloads the current engine into `%LocalAppData%\TRACKER\`
+   (SHA-256 verified), then launches it in the interactive user session.
+4. Older agents are refused with 422 (“update agent first”) so the viewer never
+   opens against a device that cannot download the sidecar.
+
+Without a published engine, Remote refuses with a clear 422. The laptop never
+holds `REMOTE_GATEWAY_SECRET` — only the short-lived engine token. The viewer
+polls the queued `remote_engine` command and fails visibly if download/launch
+errors or the device never joins within 90 seconds.
 
 Verify the gateway is answering:
 
