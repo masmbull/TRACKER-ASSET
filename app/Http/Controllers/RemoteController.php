@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
+use App\Models\AgentRelease;
 use App\Models\Asset;
+use App\Models\RemoteEngineRelease;
 use App\Models\RemoteSession;
 use App\Support\RemoteSessionToken;
 use App\Support\RemoteTools;
@@ -248,13 +250,25 @@ class RemoteController extends Controller
 
         // Centrally managed sidecar: agents download this when missing/outdated.
         // Without a published engine the viewer would wait forever — refuse now.
-        $engine = \App\Models\RemoteEngineRelease::current();
+        $engine = RemoteEngineRelease::current();
         if ($engine === null || ! $engine->hasBinary()) {
             $session->update(['active' => false]);
 
             return response()->json([
                 'ok' => false,
                 'message' => 'Rust Remote engine belum dipublish di server. Upload tracker-remote-engine.exe di Agent → Releases, lalu ulangi Remote.',
+            ], 422);
+        }
+
+        // Agents before 1.7.61 cannot download/verify the central engine — the
+        // viewer would open and wait forever. Refuse with a clear update path.
+        $agentVersion = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+        if ($agentVersion !== '0' && version_compare($agentVersion, '1.7.61', '<')) {
+            $session->update(['active' => false]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => "Agent di perangkat masih {$token->agent_version}. Rust Remote butuh 1.7.61+ (disarankan 1.7.62). Update agent dari Live Fleet, lalu ulangi Remote.",
             ], 422);
         }
 
@@ -279,9 +293,9 @@ class RemoteController extends Controller
             ],
         ]);
 
-        // Audit trail is the agent_commands row above (command=remote_engine).
-        // remote_session_events.event_type is a fixed enum and does not yet
-        // include an engine-queued value — expanding it is a later migration.
+        // The viewer polls this command via connect() → engine_command_id so a
+        // failed download/launch surfaces instead of "Menunggu perangkat…" forever.
+        // command_ids stay omitted so the fleet dialog still opens the viewer.
 
         return response()->json([
             'ok' => true,

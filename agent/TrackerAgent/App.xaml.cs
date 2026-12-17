@@ -652,7 +652,14 @@ public partial class App : System.Windows.Application
                             AgentLog.Write($"remote_engine command #{id} received.");
                             var engineExit = RemoteEngineLauncher.RunCommand(
                                 config.ServerUrl, config.Token, id, cmd);
-                            AgentLog.Write($"remote_engine command #{id} -> {(engineExit == 0 ? "done" : "failed")}.");
+                            // 2 = this process is Session 0 and deferred to the tray.
+                            var engineOutcome = engineExit switch
+                            {
+                                0 => "done",
+                                2 => "deferred-to-tray",
+                                _ => "failed",
+                            };
+                            AgentLog.Write($"remote_engine command #{id} -> {engineOutcome}.");
                         }
                         else if (command == "power")
                         {

@@ -175,10 +175,11 @@ pub async fn run(
     let socket = UdpSocket::bind("0.0.0.0:0").await?;
     let local_addr = socket.local_addr()?;
 
-    // Best-effort STUN mapped address from the gateway's TURN/STUN hosts.
-    // Full TURN Allocate + ChannelData encapsulation ships with the coturn
-    // slice; srflx already helps across cone NAT without a relay path.
+    // Best-effort STUN mapped + TURN relayed addresses from the gateway's
+    // /turn hosts. ChannelData refresh is still ops/coturn territory; Allocate
+    // alone lets us advertise a relay candidate for symmetric NAT.
     let srflx = crate::turn::discover_srflx(&socket, &ice_servers).await;
+    let relay = crate::turn::discover_relay(&socket, &ice_servers).await;
 
     let mut rtc: Option<Rtc> = None;
     let mut channel_id: Option<ChannelId> = None;
@@ -213,6 +214,19 @@ pub async fn run(
                                 }
                             }
                             Err(error) => warn!(%error, "could not build srflx candidate"),
+                        }
+                    }
+
+                    if let Some((relayed, local)) = relay {
+                        match Candidate::relayed(relayed, local, "udp") {
+                            Ok(candidate) => {
+                                if new_rtc.add_local_candidate(candidate).is_none() {
+                                    warn!(%relayed, "relay ICE candidate was rejected");
+                                } else {
+                                    info!(%relayed, "added TURN relayed ICE candidate");
+                                }
+                            }
+                            Err(error) => warn!(%error, "could not build relay candidate"),
                         }
                     }
 

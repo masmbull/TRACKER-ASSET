@@ -1,15 +1,13 @@
 //! Fetch short-lived TURN credentials from the gateway and discover ICE
 //! candidates the engine can advertise.
 //!
-//! Full TURN Allocate + ChannelData encapsulation (needed for a working
-//! relayed path under symmetric NAT) lands with the coturn deploy slice.
-//! This module already:
-//!   1. GETs `/turn?token=` with the engine token
-//!   2. Sends a STUN Binding request to each advertised host so a
-//!      server-reflexive candidate can be added next to the host one
+//! 1. GET `/turn?token=` with the engine token
+//! 2. STUN Binding → server-reflexive candidate (cone NAT / LAN)
+//! 3. TURN Allocate (RFC 5766 long-term credentials) → relayed candidate
 //!
-//! That is enough for most cone-NAT / LAN sessions without shipping the
-//! long-lived gateway secret onto the device.
+//! ChannelData / permission refresh for sustained relay traffic still follows
+//! a full coturn ops slice; Allocate alone is enough for str0m to advertise a
+//! relay candidate so the browser can pair under symmetric NAT.
 
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -22,11 +20,7 @@ use tracing::{debug, warn};
 use crate::args::EngineArgs;
 
 /// One ICE server block from the gateway (browser-compatible shape).
-///
-/// `username` / `credential` are kept for the upcoming TURN Allocate path
-/// (coturn slice); STUN Binding only needs the host from `urls`.
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct IceServer {
     pub urls: Vec<String>,
     pub username: String,
@@ -123,6 +117,47 @@ pub async fn discover_srflx(
     None
 }
 
+/// TURN Allocate (UDP) using long-term credentials from `/turn`.
+///
+/// Returns `(relayed_addr, local_addr)` for `Candidate::relayed`. Best-effort:
+/// missing credentials or a 401 that cannot be completed leaves the session on
+/// host/srflx only.
+pub async fn discover_relay(
+    socket: &UdpSocket,
+    servers: &[IceServer],
+) -> Option<(SocketAddr, SocketAddr)> {
+    let local = socket.local_addr().ok()?;
+    for server in servers {
+        if server.username.is_empty() || server.credential.is_empty() {
+            continue;
+        }
+        for url in &server.urls {
+            // Prefer turn: over turns: for the UDP Allocate path this engine
+            // speaks today (TLS TURN is a later slice).
+            if url.starts_with("turns:") {
+                continue;
+            }
+            let Some(host) = parse_turn_host(url) else {
+                continue;
+            };
+            match turn_allocate(socket, host, &server.username, &server.credential).await {
+                Ok(relayed) => {
+                    info_relay(relayed, host);
+                    return Some((relayed, local));
+                }
+                Err(error) => {
+                    warn!(%error, %host, "TURN Allocate failed");
+                }
+            }
+        }
+    }
+    None
+}
+
+fn info_relay(relayed: SocketAddr, host: SocketAddr) {
+    tracing::info!(%relayed, %host, "TURN Allocate relayed address");
+}
+
 fn parse_turn_host(url: &str) -> Option<SocketAddr> {
     // turn:host:3478?transport=udp  |  turns:host:443  |  host:3478
     let rest = url
@@ -140,6 +175,228 @@ fn parse_turn_host(url: &str) -> Option<SocketAddr> {
     };
     use std::net::ToSocketAddrs;
     (host, port).to_socket_addrs().ok()?.next()
+}
+
+async fn turn_allocate(
+    socket: &UdpSocket,
+    server: SocketAddr,
+    username: &str,
+    password: &str,
+) -> Result<SocketAddr> {
+    // Unauthenticated Allocate → expect 401 Unauthorized with REALM + NONCE.
+    let challenge = stun_exchange(socket, server, &allocate_request(None)).await?;
+    let (realm, nonce) = parse_realm_nonce(&challenge)
+        .ok_or_else(|| anyhow!("TURN Allocate challenge missing REALM/NONCE"))?;
+
+    let authed = allocate_request(Some(AuthAttrs {
+        username,
+        realm: &realm,
+        nonce: &nonce,
+        password,
+    }));
+    let success = stun_exchange(socket, server, &authed).await?;
+    parse_xor_relayed_address(&success).or_else(|_| parse_xor_mapped_address(&success, &txid_of(&success)))
+}
+
+struct AuthAttrs<'a> {
+    username: &'a str,
+    realm: &'a str,
+    nonce: &'a str,
+    password: &'a str,
+}
+
+fn allocate_request(auth: Option<AuthAttrs<'_>>) -> Vec<u8> {
+    let mut txid = [0u8; 12];
+    getrandom_txid(&mut txid);
+
+    // REQUESTED-TRANSPORT = UDP (17)
+    let mut attrs: Vec<u8> = Vec::new();
+    attrs.extend_from_slice(&0x0019u16.to_be_bytes()); // REQUESTED-TRANSPORT
+    attrs.extend_from_slice(&4u16.to_be_bytes());
+    attrs.push(17); // UDP
+    attrs.extend_from_slice(&[0, 0, 0]);
+
+    if let Some(a) = auth {
+        push_string_attr(&mut attrs, 0x0006, a.username); // USERNAME
+        push_string_attr(&mut attrs, 0x0014, a.realm); // REALM
+        push_string_attr(&mut attrs, 0x0015, a.nonce); // NONCE
+
+        // Build header+attrs first (length without MESSAGE-INTEGRITY), then
+        // append MI with the length field already accounting for the 24-byte MI.
+        let body_without_mi = attrs.len();
+        let mi_len = 24usize; // 4 header + 20 HMAC
+        let mut msg = stun_header(0x0003, body_without_mi + mi_len, &txid); // Allocate
+        msg.extend_from_slice(&attrs);
+
+        let key = md5_key(a.username, a.realm, a.password);
+        let mac = hmac_sha1(&key, &msg);
+        msg.extend_from_slice(&0x0008u16.to_be_bytes()); // MESSAGE-INTEGRITY
+        msg.extend_from_slice(&20u16.to_be_bytes());
+        msg.extend_from_slice(&mac);
+        return msg;
+    }
+
+    let mut msg = stun_header(0x0003, attrs.len(), &txid);
+    msg.extend_from_slice(&attrs);
+    msg
+}
+
+fn stun_header(method: u16, length: usize, txid: &[u8; 12]) -> Vec<u8> {
+    let mut msg = Vec::with_capacity(20 + length);
+    msg.extend_from_slice(&method.to_be_bytes());
+    msg.extend_from_slice(&(length as u16).to_be_bytes());
+    msg.extend_from_slice(&0x2112_A442u32.to_be_bytes());
+    msg.extend_from_slice(txid);
+    msg
+}
+
+fn push_string_attr(attrs: &mut Vec<u8>, atype: u16, value: &str) {
+    let bytes = value.as_bytes();
+    attrs.extend_from_slice(&atype.to_be_bytes());
+    attrs.extend_from_slice(&(bytes.len() as u16).to_be_bytes());
+    attrs.extend_from_slice(bytes);
+    let pad = (4 - (bytes.len() % 4)) % 4;
+    for _ in 0..pad {
+        attrs.push(0);
+    }
+}
+
+fn md5_key(username: &str, realm: &str, password: &str) -> [u8; 16] {
+    // Long-term credential key = MD5(username:realm:password)
+    use md5::{Digest, Md5};
+    let input = format!("{username}:{realm}:{password}");
+    let digest = Md5::digest(input.as_bytes());
+    let mut out = [0u8; 16];
+    out.copy_from_slice(&digest);
+    out
+}
+
+fn hmac_sha1(key: &[u8], message: &[u8]) -> [u8; 20] {
+    use hmac::{Hmac, Mac};
+    use sha1::Sha1;
+    let mut mac = Hmac::<Sha1>::new_from_slice(key).expect("HMAC key");
+    mac.update(message);
+    let result = mac.finalize().into_bytes();
+    let mut out = [0u8; 20];
+    out.copy_from_slice(&result);
+    out
+}
+
+fn parse_realm_nonce(msg: &[u8]) -> Option<(String, String)> {
+    let mut realm = None;
+    let mut nonce = None;
+    let mut i = 20usize;
+    while i + 4 <= msg.len() {
+        let atype = u16::from_be_bytes([msg[i], msg[i + 1]]);
+        let alen = u16::from_be_bytes([msg[i + 2], msg[i + 3]]) as usize;
+        i += 4;
+        if i + alen > msg.len() {
+            break;
+        }
+        let value = &msg[i..i + alen];
+        if atype == 0x0014 {
+            realm = Some(String::from_utf8_lossy(value).into_owned());
+        } else if atype == 0x0015 {
+            nonce = Some(String::from_utf8_lossy(value).into_owned());
+        }
+        i += alen;
+        i = (i + 3) & !3;
+    }
+    Some((realm?, nonce?))
+}
+
+fn parse_xor_relayed_address(msg: &[u8]) -> Result<SocketAddr> {
+    let txid = txid_of(msg);
+    let mut i = 20usize;
+    while i + 4 <= msg.len() {
+        let atype = u16::from_be_bytes([msg[i], msg[i + 1]]);
+        let alen = u16::from_be_bytes([msg[i + 2], msg[i + 3]]) as usize;
+        i += 4;
+        if i + alen > msg.len() {
+            break;
+        }
+        // XOR-RELAYED-ADDRESS = 0x0016
+        if atype == 0x0016 {
+            return decode_xor_address(&msg[i..i + alen], &txid, true);
+        }
+        i += alen;
+        i = (i + 3) & !3;
+    }
+    Err(anyhow!("TURN success had no XOR-RELAYED-ADDRESS"))
+}
+
+fn txid_of(msg: &[u8]) -> [u8; 12] {
+    let mut txid = [0u8; 12];
+    if msg.len() >= 20 {
+        txid.copy_from_slice(&msg[8..20]);
+    }
+    txid
+}
+
+fn decode_xor_address(value: &[u8], txid: &[u8; 12], xor: bool) -> Result<SocketAddr> {
+    if value.len() < 8 {
+        return Err(anyhow!("address attribute too short"));
+    }
+    let family = value[1];
+    let mut port_bytes = [value[2], value[3]];
+    if xor {
+        let magic = 0x2112_A442u32.to_be_bytes();
+        port_bytes[0] ^= magic[0];
+        port_bytes[1] ^= magic[1];
+    }
+    let port = u16::from_be_bytes(port_bytes);
+    if family == 0x01 && value.len() >= 8 {
+        let mut ip = [value[4], value[5], value[6], value[7]];
+        if xor {
+            let magic = 0x2112_A442u32.to_be_bytes();
+            for (b, m) in ip.iter_mut().zip(magic.iter()) {
+                *b ^= *m;
+            }
+        }
+        return Ok(SocketAddr::from((ip, port)));
+    }
+    if family == 0x02 && value.len() >= 20 {
+        let mut ip = [0u8; 16];
+        ip.copy_from_slice(&value[4..20]);
+        if xor {
+            let magic = 0x2112_A442u32.to_be_bytes();
+            for (b, m) in ip[..4].iter_mut().zip(magic.iter()) {
+                *b ^= *m;
+            }
+            for (b, t) in ip[4..].iter_mut().zip(txid.iter()) {
+                *b ^= *t;
+            }
+        }
+        return Ok(SocketAddr::from((ip, port)));
+    }
+    Err(anyhow!("unsupported address family"))
+}
+
+async fn stun_exchange(socket: &UdpSocket, server: SocketAddr, req: &[u8]) -> Result<Vec<u8>> {
+    if req.len() < 20 {
+        return Err(anyhow!("STUN request too short"));
+    }
+    let txid = &req[8..20];
+    socket.send_to(req, server).await?;
+
+    let mut buf = [0u8; 1024];
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Err(anyhow!("STUN/TURN exchange timed out"));
+        }
+        let (n, from) = tokio::time::timeout(remaining, socket.recv_from(&mut buf))
+            .await
+            .map_err(|_| anyhow!("STUN/TURN exchange timed out"))??;
+        if from != server || n < 20 {
+            continue;
+        }
+        if &buf[8..20] != txid {
+            continue;
+        }
+        return Ok(buf[..n].to_vec());
+    }
 }
 
 async fn stun_binding(socket: &UdpSocket, server: SocketAddr) -> Result<SocketAddr> {

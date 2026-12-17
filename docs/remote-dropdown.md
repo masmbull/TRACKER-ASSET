@@ -52,11 +52,16 @@ labels, detection and URL building.
   supported since MeshCentral v0.6.20. Without a node id the console opens and
   the operator picks the device.
 - **Rust Remote** — creates a `RemoteSession`, opens the browser WebRTC viewer,
-  and queues a `remote_engine` inbox command. The agent (1.7.60+) starts
-  `tracker-remote-engine.exe` in the interactive user session with a short-lived
-  engine token; the long-lived `REMOTE_GATEWAY_SECRET` never leaves the server.
+  and queues a `remote_engine` inbox command. Requires a published engine on
+  **Agent → Releases → Upload Engine** (or `php artisan remote:publish-engine`).
+  Agent **1.7.61+** (recommend **1.7.62**) downloads that build (SHA-256 verified)
+  into `%LocalAppData%\TRACKER\` and starts it in the interactive user session
+  with a short-lived engine token; the long-lived `REMOTE_GATEWAY_SECRET` never
+  leaves the server. Without a published engine, or on agents older than 1.7.61,
+  Remote answers `422` instead of opening a viewer that waits forever.
   Availability is `ready` when telemetry lists `rust_remote` (sidecar present),
-  otherwise `unknown` so an older agent can still be asked to try.
+  otherwise `unknown`. The viewer polls the `remote_engine` command so a failed
+  download/launch surfaces instead of stalling on “Menunggu perangkat…”.
 
 ## Setup
 

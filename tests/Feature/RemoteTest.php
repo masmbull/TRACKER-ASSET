@@ -410,6 +410,18 @@ class RemoteTest extends TestCase
         $this->assertStringContainsString('/agent/engine/', $command->payload['engine_url']);
         $claims = RemoteSessionToken::verify($command->payload['token'], RemoteSessionToken::ROLE_ENGINE);
         $this->assertSame($session->uuid, $claims['sid']);
+
+        // connect() exposes the engine command so the viewer can poll failures.
+        $connect = $this->actingAs($this->admin)
+            ->postJson(route('remote-sessions.connect', $session))
+            ->assertOk()
+            ->json('data');
+        $this->assertSame($command->id, $connect['engine_command_id']);
+        $this->assertSame('pending', $connect['engine_command_status']);
+        $this->assertSame(
+            route('agent.commands.status', $command),
+            $connect['engine_command_status_url']
+        );
     }
 
     public function test_rust_remote_refuses_without_a_published_engine(): void
@@ -421,6 +433,22 @@ class RemoteTest extends TestCase
             ->postJson(route('assets.remote', $this->asset), ['tool' => 'rust_remote'])
             ->assertStatus(422)
             ->assertJsonPath('ok', false);
+
+        $this->assertSame(0, AgentCommand::query()->where('command', 'remote_engine')->count());
+    }
+
+    public function test_rust_remote_refuses_agents_older_than_1_7_61(): void
+    {
+        $this->configureGateway();
+        $this->publishEngine();
+        $token = $this->enrollAgent();
+        $token->update(['agent_version' => '1.7.55']);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'rust_remote'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonFragment(['message' => 'Agent di perangkat masih 1.7.55. Rust Remote butuh 1.7.61+ (disarankan 1.7.62). Update agent dari Live Fleet, lalu ulangi Remote.']);
 
         $this->assertSame(0, AgentCommand::query()->where('command', 'remote_engine')->count());
     }
@@ -488,6 +516,11 @@ class RemoteTest extends TestCase
         $this->assertArrayNotHasKey('session_token', $data);
         $this->assertNotSame($session->session_token, $data['viewer_token']);
         $this->assertStringEndsWith('/ws/viewer', $data['gateway_ws']);
+
+        // Sessions created outside Live Fleet have no engine command; the keys
+        // are still present so the viewer can poll when Gap 2 queued one.
+        $this->assertArrayHasKey('engine_command_id', $data);
+        $this->assertArrayHasKey('engine_command_status_url', $data);
 
         // The token the gateway will verify: signature, role and sid all check
         // out against this session's row.

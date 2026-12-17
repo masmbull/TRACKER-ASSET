@@ -66,9 +66,14 @@ internal static class RemoteEngineLauncher
             var engineToken = ReadString(payload, "token");
             var gateway = ReadString(payload, "gateway");
             var device = ReadString(payload, "device");
-            var viewOnly = payload.TryGetProperty("view_only", out var vo)
-                && vo.ValueKind is JsonValueKind.True or JsonValueKind.False
-                && vo.GetBoolean();
+            // Default true (view-only) when the key is missing — control must
+            // be an explicit ask, never an accidental omission.
+            var viewOnly = true;
+            if (payload.TryGetProperty("view_only", out var vo)
+                && vo.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                viewOnly = vo.GetBoolean();
+            }
 
             if (string.IsNullOrWhiteSpace(session)
                 || string.IsNullOrWhiteSpace(engineToken)

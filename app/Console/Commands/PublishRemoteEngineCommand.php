@@ -56,7 +56,7 @@ class PublishRemoteEngineCommand extends Command
         Storage::disk('local')->put($dest, fopen($path, 'rb'));
         RemoteEngineRelease::ship($version, $dest, $size, $sha, $this->option('notes'));
 
-        $this->info("Published engine {$version} (".number_format($size / 1024 / 1024, 1)." MB, sha256=".substr($sha, 0, 12)."…).");
+        $this->info("Published engine {$version} (".number_format($size / 1024 / 1024, 1).' MB, sha256='.substr($sha, 0, 12).'…).');
         $this->line('Download: '.route('agent.engine.download.latest'));
 
         return self::SUCCESS;
