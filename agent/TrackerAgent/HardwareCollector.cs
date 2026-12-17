@@ -185,9 +185,18 @@ public static class HardwareCollector
             string[] processes =
             [
                 "rustdesk", "rustdesk_desktop", "UltraViewer_Desktop", "meshagent", "meshagent64",
+                "tracker-remote-engine",
             ];
 
             var evidence = paths.Where(File.Exists).ToList();
+            // Gap 2 sidecar: advertise rust_remote when the engine sits next to
+            // the agent, even if it is not running right now.
+            var engine = RemoteEngineLauncher.FindEngineExe();
+            if (engine is not null)
+            {
+                evidence.Add(engine);
+            }
+
             foreach (var name in processes)
             {
                 foreach (var process in Process.GetProcessesByName(name))

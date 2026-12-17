@@ -201,9 +201,13 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Width="44" Height="44" CornerRadius="8"
-                            Background="{StaticResource BrandBrush}">
-                        <Image Source="mito-logo-white.png" Width="32" MaxHeight="24" Stretch="Uniform"
+                    <Border x:Name="BrandBadge" Grid.Column="0" Width="48" Height="48" CornerRadius="10"
+                            Background="{StaticResource BrandBrush}"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="BrandPulseScale" ScaleX="1" ScaleY="1"/>
+                        </Border.RenderTransform>
+                        <Image Source="mito-logo-white.png" Width="34" MaxHeight="26" Stretch="Uniform"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
 
@@ -233,54 +237,151 @@
                                Margin="0,6,0,0"/>
                 </StackPanel>
 
-                <!-- Checklist -->
+                <!-- Checklist: each row highlights while active; icon spins. -->
                 <Border Grid.Row="2"
                         Background="{StaticResource CardBrush}"
                         BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="16,6">
+                        CornerRadius="8"
+                        Padding="10,8">
                     <StackPanel x:Name="InstallStepsPanel">
-                        <Grid Margin="0,4,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StepIcon1" Grid.Column="0" Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource PendingBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepLabel1" Grid.Column="1" Margin="8,0,16,0" Text="Memeriksa koneksi server" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepState1" Grid.Column="2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource CardBorderBrush}"/>
-                        <Grid Margin="0,4,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StepIcon2" Grid.Column="0" Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource PendingBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepLabel2" Grid.Column="1" Margin="8,0,16,0" Text="Menyiapkan folder dan menyalin agent" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepState2" Grid.Column="2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource CardBorderBrush}"/>
-                        <Grid Margin="0,4,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StepIcon3" Grid.Column="0" Text="&#xE8D4;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource PendingBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepLabel3" Grid.Column="1" Margin="8,0,16,0" Text="Membuat identitas perangkat" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepState3" Grid.Column="2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource CardBorderBrush}"/>
-                        <Grid Margin="0,4,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StepIcon4" Grid.Column="0" Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource PendingBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepLabel4" Grid.Column="1" Margin="8,0,16,0" Text="Mendaftarkan perangkat ke server" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepState4" Grid.Column="2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource CardBorderBrush}"/>
-                        <Grid Margin="0,4,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StepIcon5" Grid.Column="0" Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource PendingBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepLabel5" Grid.Column="1" Margin="8,0,16,0" Text="Mengatur agent berjalan saat login" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepState5" Grid.Column="2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Height="1" Background="{StaticResource CardBorderBrush}"/>
-                        <Grid Margin="0,4,0,4">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="StepIcon6" Grid.Column="0" Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource PendingBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepLabel6" Grid.Column="1" Margin="8,0,16,0" Text="Menjalankan agent di system tray" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StepState6" Grid.Column="2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </Grid>
+                        <Border x:Name="StepRow1" Background="Transparent" CornerRadius="6" Padding="8,8" Margin="0,2"
+                                Cursor="Hand" MouseLeftButtonUp="StepRow_Click" Tag="0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="{StaticResource PendingSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepIcon1" Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{StaticResource PendingBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform>
+                                            <RotateTransform x:Name="StepSpin1" Angle="0"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepLabel1" Text="Memeriksa koneksi server" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StepHint1" Text="Menemukan server TRACKER-ASSET di jaringan" Foreground="{StaticResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border x:Name="StepBadge1" Grid.Column="2" Background="{StaticResource PendingSoftBrush}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepState1" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="StepRow2" Background="Transparent" CornerRadius="6" Padding="8,8" Margin="0,2"
+                                Cursor="Hand" MouseLeftButtonUp="StepRow_Click" Tag="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="{StaticResource PendingSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepIcon2" Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{StaticResource PendingBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform>
+                                            <RotateTransform x:Name="StepSpin2" Angle="0"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepLabel2" Text="Menyiapkan folder dan menyalin agent" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StepHint2" Text="Menyalin TrackerAgent ke folder instalasi" Foreground="{StaticResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border x:Name="StepBadge2" Grid.Column="2" Background="{StaticResource PendingSoftBrush}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepState2" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="StepRow3" Background="Transparent" CornerRadius="6" Padding="8,8" Margin="0,2"
+                                Cursor="Hand" MouseLeftButtonUp="StepRow_Click" Tag="2">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="{StaticResource PendingSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepIcon3" Text="&#xE8D4;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{StaticResource PendingBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform>
+                                            <RotateTransform x:Name="StepSpin3" Angle="0"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepLabel3" Text="Membuat identitas perangkat" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StepHint3" Text="ID perangkat unik untuk Live Fleet" Foreground="{StaticResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border x:Name="StepBadge3" Grid.Column="2" Background="{StaticResource PendingSoftBrush}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepState3" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="StepRow4" Background="Transparent" CornerRadius="6" Padding="8,8" Margin="0,2"
+                                Cursor="Hand" MouseLeftButtonUp="StepRow_Click" Tag="3">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="{StaticResource PendingSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepIcon4" Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{StaticResource PendingBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform>
+                                            <RotateTransform x:Name="StepSpin4" Angle="0"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepLabel4" Text="Mendaftarkan perangkat ke server" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StepHint4" Text="Token agent dan data aset" Foreground="{StaticResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border x:Name="StepBadge4" Grid.Column="2" Background="{StaticResource PendingSoftBrush}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepState4" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="StepRow5" Background="Transparent" CornerRadius="6" Padding="8,8" Margin="0,2"
+                                Cursor="Hand" MouseLeftButtonUp="StepRow_Click" Tag="4">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="{StaticResource PendingSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepIcon5" Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{StaticResource PendingBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform>
+                                            <RotateTransform x:Name="StepSpin5" Angle="0"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepLabel5" Text="Mengatur agent berjalan saat login" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StepHint5" Text="Autostart Windows agar agent selalu online" Foreground="{StaticResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border x:Name="StepBadge5" Grid.Column="2" Background="{StaticResource PendingSoftBrush}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepState5" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="StepRow6" Background="Transparent" CornerRadius="6" Padding="8,8" Margin="0,2"
+                                Cursor="Hand" MouseLeftButtonUp="StepRow_Click" Tag="5">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="{StaticResource PendingSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepIcon6" Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{StaticResource PendingBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform>
+                                            <RotateTransform x:Name="StepSpin6" Angle="0"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepLabel6" Text="Menjalankan agent di system tray" Foreground="{StaticResource SecondaryTextBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StepHint6" Text="Ikon tray siap melapor ke Live Fleet" Foreground="{StaticResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border x:Name="StepBadge6" Grid.Column="2" Background="{StaticResource PendingSoftBrush}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="StepState6" Text="Menunggu" Foreground="{StaticResource MutedTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Border>
 
@@ -289,20 +390,32 @@
                         Content="Install Now" Style="{StaticResource PrimaryButtonStyle}"
                         HorizontalAlignment="Right" Margin="0,16,0,0"/>
 
-                <!-- Progress bar -->
+                <!-- Progress bar: taller track, gradient fill, sliding shimmer -->
                 <Border x:Name="OverallProgressTrack" Grid.Row="4"
                         Background="{StaticResource TrackBrush}"
-                        Height="6"
-                        CornerRadius="3"
+                        Height="10"
+                        CornerRadius="5"
                         Margin="0,20,0,0"
                         Visibility="Visible">
                     <Grid ClipToBounds="True">
-                        <Rectangle x:Name="OverallProgressFill" Fill="{StaticResource FillBrush}"
-                                   Width="0" HorizontalAlignment="Left" RadiusX="3" RadiusY="3"/>
-                        <Border x:Name="ShimmerBar" Width="100" HorizontalAlignment="Left"
-                                Background="#33FFFFFF" Visibility="Collapsed" IsHitTestVisible="False">
+                        <Border x:Name="OverallProgressFillHost"
+                                Width="0" HorizontalAlignment="Left" CornerRadius="5">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#F87171" Offset="0"/>
+                                    <GradientStop Color="#DC2626" Offset="0.55"/>
+                                    <GradientStop Color="#991B1B" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <!-- Alias kept so older progress sizing still compiles -->
+                        <Rectangle x:Name="OverallProgressFill" Fill="Transparent"
+                                   Width="0" HorizontalAlignment="Left" Height="1" Opacity="0"/>
+                        <Border x:Name="ShimmerBar" Width="120" HorizontalAlignment="Left"
+                                Background="#55FFFFFF" Visibility="Collapsed" IsHitTestVisible="False"
+                                CornerRadius="5">
                             <Border.RenderTransform>
-                                <TranslateTransform x:Name="ShimmerTransform" X="-140"/>
+                                <TranslateTransform x:Name="ShimmerTransform" X="-160"/>
                             </Border.RenderTransform>
                         </Border>
                     </Grid>
@@ -357,7 +470,8 @@
                         CornerRadius="6"
                         Padding="20,16"
                         Margin="0,18,0,0"
-                        Visibility="Collapsed">
+                        Visibility="Collapsed"
+                        Opacity="0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>

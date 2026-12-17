@@ -85,19 +85,40 @@
             </div>
         </x-card>
 
+        @php
+            $editCopy = array_merge(
+                (array) config('documents.copy.FAT', []),
+                (array) config('documents.copy.'.$formType, []),
+            );
+        @endphp
         <x-card title="D. Waktu & Pernyataan">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <x-input type="date" name="handover_date" label="Tanggal penyerahan" :value="old('handover_date', $handover['date'] ?? '')" />
-                <x-input type="date" name="received_date" label="Tanggal diterima" :value="old('received_date', $handover['received_date'] ?? '')" />
+                <x-input type="date" name="handover_date" :label="$editCopy['handover_date'] ?? 'Tanggal penyerahan'" :value="old('handover_date', $handover['date'] ?? '')" />
+                <x-input type="date" name="received_date" :label="$editCopy['received_date'] ?? 'Tanggal diterima'" :value="old('received_date', $handover['received_date'] ?? '')" />
                 <x-input name="purpose" label="Keperluan" :value="old('purpose', $handover['purpose'] ?? '')" class="md:col-span-2" />
+                @if($formType === 'JUALBELI')
+                    <x-input name="sale_value" label="Nilai Jual" :value="old('sale_value', $payload['sale_value'] ?? '')" />
+                    <x-input name="receiver_location" label="Lokasi" :value="old('receiver_location', $payload['location'] ?? '')" />
+                @endif
                 <x-textarea name="statement" label="Pernyataan" rows="3" :value="old('statement', $payload['statement'] ?? '')" class="md:col-span-2" />
                 <x-textarea name="notes" label="Catatan" rows="2" :value="old('notes', $payload['notes'] ?? '')" class="md:col-span-2" />
             </div>
         </x-card>
 
-        <x-card title="E. Karyawan (User)">
+        <x-card title="E. Tanda Tangan">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <x-input name="user_name" label="Nama Karyawan (User)" :value="old('user_name', $payload['user_name'] ?? $receiver['name'] ?? '')" />
+                <div></div>
+                <x-input type="date" name="signatory_menyerahkan_date" label="Tanggal tanda tangan penyerah" :value="old('signatory_menyerahkan_date')" />
+                <x-input type="date" name="signatory_menerima_date" label="Tanggal tanda tangan penerima" :value="old('signatory_menerima_date')" />
+                <div>
+                    <label class="mb-1.5 block text-theme-xs font-medium text-gray-700 dark:text-gray-300">Gambar tanda tangan penyerah (opsional)</label>
+                    <input type="file" name="signatory_image" accept="image/png,image/jpeg" class="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-theme-xs file:font-semibold file:text-brand-700">
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-theme-xs font-medium text-gray-700 dark:text-gray-300">Gambar tanda tangan penerima (opsional)</label>
+                    <input type="file" name="signatory_receiver_image" accept="image/png,image/jpeg" class="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-theme-xs file:font-semibold file:text-brand-700">
+                </div>
             </div>
             <p class="mt-2 text-theme-xs text-gray-500">Tanda tangan hanya dua kolom: Penyerah memakai nama di kolom A, Penerima memakai nama di kolom B. Tidak ada kolom Mengetahui.</p>
         </x-card>

@@ -3,12 +3,18 @@
 @section('title', 'Agent Releases')
 
 @section('content')
-<x-page-header title="Agent Releases" subtitle="Ship a TrackerAgent build, make it the version every download and update serves, and roll the fleet onto it.">
+<x-page-header title="Agent Releases" subtitle="Ship TrackerAgent and the Rust Remote engine centrally — agents download both; no manual copy onto each laptop.">
     <x-slot:actions>
-        <x-button type="button" variant="primary" @click="$dispatch('open-modal', 'upload-release-modal')">
-            <x-icon name="plus" class="h-4 w-4" />
-            Upload Build
-        </x-button>
+        <div class="flex flex-wrap gap-2">
+            <x-button type="button" variant="secondary" @click="$dispatch('open-modal', 'upload-engine-modal')">
+                <x-icon name="monitor" class="h-4 w-4" />
+                Upload Engine
+            </x-button>
+            <x-button type="button" variant="primary" @click="$dispatch('open-modal', 'upload-release-modal')">
+                <x-icon name="plus" class="h-4 w-4" />
+                Upload Agent
+            </x-button>
+        </div>
     </x-slot:actions>
 </x-page-header>
 
@@ -30,8 +36,8 @@
         @endif
     @endforeach
 
-<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-    <x-card title="Current Build" class="border-brand-200 dark:border-brand-800">
+<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <x-card title="Current Agent" class="border-brand-200 dark:border-brand-800">
         <p class="text-2xl font-semibold text-gray-900 dark:text-white">
             {{ $current?->version ?? 'none' }}
         </p>
@@ -45,6 +51,19 @@
         @endif
     </x-card>
 
+    <x-card title="Rust Remote Engine" class="{{ ($engineCurrent?->hasBinary() ?? false) ? 'border-success-200 dark:border-success-800' : 'border-warning-200 dark:border-warning-800' }}">
+        <p class="text-2xl font-semibold text-gray-900 dark:text-white">
+            {{ $engineCurrent?->version ?? 'none' }}
+        </p>
+        <p class="mt-1 text-theme-xs text-gray-500">
+            @if($engineCurrent?->hasBinary())
+                Agents download this when a remote session starts
+            @else
+                Upload tracker-remote-engine.exe to enable Rust Remote
+            @endif
+        </p>
+    </x-card>
+
     <x-card title="Devices Behind">
         <p class="text-2xl font-semibold {{ $outdated > 0 ? 'text-warning-600' : 'text-success-600' }}">
             {{ $outdated }}
@@ -52,7 +71,7 @@
         <p class="mt-1 text-theme-xs text-gray-500">{{ $unknown }} reporting no version</p>
     </x-card>
 
-    <x-card title="Releases On Record">
+    <x-card title="Agent Releases">
         <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ $releases->count() }}</p>
         <p class="mt-1 text-theme-xs text-gray-500">{{ $releases->filter(fn ($r) => $r->hasBinary())->count() }} with a stored binary</p>
     </x-card>
@@ -230,6 +249,58 @@
         });
     </script>
 </x-modal>
+
+<x-modal id="upload-engine-modal" title="Upload Rust Remote engine" maxWidth="lg">
+    <form method="POST" action="{{ route('agent.engine.store') }}" enctype="multipart/form-data" class="space-y-4" id="upload-engine-form">
+        @csrf
+        <p class="text-theme-sm text-gray-600 dark:text-gray-300">
+            Build <code class="rounded bg-gray-100 px-1 dark:bg-gray-800">tracker-remote-engine.exe</code> on Windows
+            (<code class="rounded bg-gray-100 px-1 text-theme-xs dark:bg-gray-800">cargo build -p tracker-remote-engine --release</code>),
+            then upload it here. Agents pull it automatically when an operator starts Rust Remote — no manual copy onto each laptop.
+        </p>
+        <div>
+            <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Version</label>
+            <input type="text" name="version" required pattern="\d+(?:\.\d+)*" placeholder="0.1.0"
+                   class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-theme-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+        </div>
+        <div>
+            <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Binary</label>
+            <input type="file" name="binary" required accept=".exe,application/octet-stream"
+                   class="w-full text-theme-sm text-gray-600 dark:text-gray-300">
+        </div>
+        <div>
+            <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Notes (optional)</label>
+            <input type="text" name="notes" maxlength="500"
+                   class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-theme-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+            <x-button type="button" variant="secondary" @click="$dispatch('close-modal', 'upload-engine-modal')">Cancel</x-button>
+            <x-button type="submit" variant="primary">Upload &amp; Make Current</x-button>
+        </div>
+    </form>
+</x-modal>
+
+@if(($engineReleases ?? collect())->isNotEmpty())
+    <x-card class="mt-6" title="Rust Remote Engine History" padding="p-0">
+        <x-table :headers="['Version', 'State', 'Size', 'SHA-256', 'Released']">
+            @foreach($engineReleases as $engine)
+                <tr class="border-b border-gray-100 dark:border-gray-800">
+                    <td class="py-3 px-4 font-semibold text-gray-900 dark:text-white">{{ $engine->version }}</td>
+                    <td class="py-3 px-4">
+                        @if($engine->is_current)
+                            <x-badge variant="success" dot>Current</x-badge>
+                        @else
+                            <x-badge variant="gray">Stored</x-badge>
+                        @endif
+                    </td>
+                    <td class="py-3 px-4 text-theme-sm text-gray-600 dark:text-gray-400">{{ number_format($engine->file_size / 1024 / 1024, 1) }} MB</td>
+                    <td class="py-3 px-4 font-mono text-theme-xs text-gray-500">{{ substr($engine->sha256, 0, 12) }}…</td>
+                    <td class="py-3 px-4 text-theme-sm text-gray-600 dark:text-gray-400">{{ $engine->released_at?->diffForHumans() }}</td>
+                </tr>
+            @endforeach
+        </x-table>
+    </x-card>
+@endif
 
 {{-- Confirmation dialogs, replacing window.confirm(): the native box is
      unbranded, cannot be styled for dark mode, and blocks the whole tab. These

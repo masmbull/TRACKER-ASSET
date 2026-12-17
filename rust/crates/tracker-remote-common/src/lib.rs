@@ -102,25 +102,11 @@ pub fn sign_token(token: &SessionToken, secret: &[u8]) -> String {
     format!("{encoded}.{}", hex::encode(signature))
 }
 
-/// Verifies signature, version, expiry and role. Replay protection (jti) is
-/// enforced by the gateway session registry, not here.
-pub fn verify_token(
-    token: &str,
-    secret: &[u8],
-    expected_role: TokenRole,
-) -> Result<SessionToken, TokenError> {
-    let (encoded, signature) = token.split_once('.').ok_or(TokenError::Malformed)?;
-    let supplied = hex::decode(signature).map_err(|_| TokenError::Malformed)?;
-    let expected = mac(secret, encoded.as_bytes());
-
-    // Constant-time verification through the HMAC implementation.
-    let mut verifier = Hmac::<Sha256>::new_from_slice(secret)
-        .expect("HMAC accepts any key length");
-    verifier.update(encoded.as_bytes());
-    if supplied.len() != expected.len() || verifier.verify_slice(&supplied).is_err() {
-        return Err(TokenError::InvalidSignature);
-    }
-
+/// Decode the payload without checking the HMAC. Used by the Windows engine
+/// so laptops never need `REMOTE_GATEWAY_SECRET` — the gateway still rejects
+/// a forged token at the WebSocket handshake.
+pub fn decode_token(token: &str, expected_role: TokenRole) -> Result<SessionToken, TokenError> {
+    let (encoded, _signature) = token.split_once('.').ok_or(TokenError::Malformed)?;
     let bytes = URL_SAFE_NO_PAD.decode(encoded).map_err(|_| TokenError::Malformed)?;
     let token: SessionToken = serde_json::from_slice(&bytes).map_err(|_| TokenError::Malformed)?;
 
@@ -141,6 +127,30 @@ pub fn verify_token(
     }
 
     Ok(token)
+}
+
+/// Verifies signature, version, expiry and role. Replay protection (jti) is
+/// enforced by the gateway session registry, not here.
+pub fn verify_token(
+    token: &str,
+    secret: &[u8],
+    expected_role: TokenRole,
+) -> Result<SessionToken, TokenError> {
+    let (encoded, signature) = token.split_once('.').ok_or(TokenError::Malformed)?;
+    let supplied = hex::decode(signature).map_err(|_| TokenError::Malformed)?;
+    let expected = mac(secret, encoded.as_bytes());
+
+    // Constant-time verification through the HMAC implementation.
+    let mut verifier = Hmac::<Sha256>::new_from_slice(secret)
+        .expect("HMAC accepts any key length");
+    verifier.update(encoded.as_bytes());
+    if supplied.len() != expected.len() || verifier.verify_slice(&supplied).is_err() {
+        return Err(TokenError::InvalidSignature);
+    }
+
+    // Signature checked; reuse the structural/expiry/role checks.
+    let _ = expected;
+    decode_token(token, expected_role)
 }
 
 /// Signaling messages exchanged over the gateway WebSocket. Media never goes
@@ -272,6 +282,22 @@ mod tests {
             verify_token(&signed, secret(), TokenRole::Viewer),
             Err(TokenError::WrongRole { .. })
         ));
+    }
+
+    #[test]
+    fn decode_token_skips_the_hmac_so_the_engine_needs_no_secret() {
+        let token = SessionToken::new(Uuid::new_v4(), "MITO-0001", TokenRole::Engine, 900);
+        let signed = sign_token(&token, secret());
+        // Tamper the signature: decode_token still accepts the payload, while
+        // verify_token (gateway) refuses it.
+        let (encoded, _) = signed.split_once('.').unwrap();
+        let forged = format!("{encoded}.{}", "00".repeat(32));
+        let decoded = decode_token(&forged, TokenRole::Engine).unwrap();
+        assert_eq!(decoded.sid, token.sid);
+        assert_eq!(
+            verify_token(&forged, secret(), TokenRole::Engine),
+            Err(TokenError::InvalidSignature)
+        );
     }
 
     #[test]

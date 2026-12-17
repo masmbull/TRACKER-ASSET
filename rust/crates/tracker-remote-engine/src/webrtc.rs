@@ -18,7 +18,9 @@ use tokio::net::UdpSocket;
 use tracker_remote_common::SignalingMessage;
 use tracing::{debug, info, warn};
 
-use crate::{args::EngineArgs, capture::FramePacket, input, signaling::Signaling};
+use crate::{
+    args::EngineArgs, capture::FramePacket, input, signaling::Signaling, turn::IceServer,
+};
 
 /// Frame wire format. A frame that fits in one DataChannel message:
 /// `0x00 | width u16 LE | height u16 LE | len u32 LE | jpeg`.
@@ -168,9 +170,15 @@ pub async fn run(
     signaling: Signaling,
     mut frames: tokio::sync::mpsc::Receiver<FramePacket>,
     view_only: bool,
+    ice_servers: Vec<IceServer>,
 ) -> Result<()> {
     let socket = UdpSocket::bind("0.0.0.0:0").await?;
     let local_addr = socket.local_addr()?;
+
+    // Best-effort STUN mapped address from the gateway's TURN/STUN hosts.
+    // Full TURN Allocate + ChannelData encapsulation ships with the coturn
+    // slice; srflx already helps across cone NAT without a relay path.
+    let srflx = crate::turn::discover_srflx(&socket, &ice_servers).await;
 
     let mut rtc: Option<Rtc> = None;
     let mut channel_id: Option<ChannelId> = None;
@@ -194,6 +202,19 @@ pub async fn run(
                     new_rtc
                         .add_local_candidate(Candidate::host(local_addr, "udp")?)
                         .ok_or_else(|| anyhow!("local ICE candidate was rejected"))?;
+
+                    if let Some((mapped, base)) = srflx {
+                        match Candidate::server_reflexive(mapped, base, "udp") {
+                            Ok(candidate) => {
+                                if new_rtc.add_local_candidate(candidate).is_none() {
+                                    warn!(%mapped, "srflx ICE candidate was rejected");
+                                } else {
+                                    info!(%mapped, "added server-reflexive ICE candidate");
+                                }
+                            }
+                            Err(error) => warn!(%error, "could not build srflx candidate"),
+                        }
+                    }
 
                     let offer = SdpOffer::from_sdp_string(&sdp)
                         .map_err(|error| anyhow!("invalid SDP offer: {error}"))?;

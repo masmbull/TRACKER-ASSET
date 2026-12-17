@@ -17,6 +17,7 @@ use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\MicrosoftDirectoryController;
 use App\Http\Controllers\QrController;
 use App\Http\Controllers\RemoteController;
+use App\Http\Controllers\RemoteEngineReleaseController;
 use App\Http\Controllers\RemoteSessionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceMonitorController;
@@ -63,6 +64,12 @@ Route::get('/agent/{token}/download', [AgentTokenController::class, 'download'])
 Route::get('/agent/releases/{release}/download', [AgentReleaseController::class, 'download'])
     ->name('agent.releases.download');
 
+// Centrally managed Rust Remote engine (agents download on session start).
+Route::get('/agent/engine/download', [RemoteEngineReleaseController::class, 'downloadCurrent'])
+    ->name('agent.engine.download.latest');
+Route::get('/agent/engine/{engine}/download', [RemoteEngineReleaseController::class, 'download'])
+    ->name('agent.engine.download');
+
 // Public template preview download (for PDF.js viewer) - outside auth middleware
 // These are sample previews with fake data, no sensitive information exposed.
 Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
@@ -77,8 +84,11 @@ Route::get('/templates/{template}/preview/download', function (Template $templat
         'purpose' => 'Peminjaman untuk keperluan proyek IT',
         'signatory_menyerahkan' => 'Ahmad IT',
         'signatory_menerima' => 'Budi Santoso',
+        'signatory_menyerahkan_date' => now()->toDateString(),
+        'signatory_menerima_date' => now()->toDateString(),
         'user_name' => 'Budi Santoso',
-        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+        'sale_value' => 'Rp 5.000.000',
+        'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada', 'ada'],
         'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
         'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
     ], null);
@@ -216,9 +226,12 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
+            'signatory_menyerahkan_date' => now()->toDateString(),
+            'signatory_menerima_date' => now()->toDateString(),
             'user_name' => 'Budi Santoso',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
-            'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
+            'sale_value' => $type === 'JUALBELI' ? 'Rp 5.000.000' : null,
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada', 'ada'],
+            'kelengkapan_detail' => [4 => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
 
@@ -244,11 +257,16 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
+            'signatory_menyerahkan_date' => now()->toDateString(),
+            'signatory_menerima_date' => now()->toDateString(),
             'user_name' => 'Budi Santoso',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'sale_value' => 'Rp 5.000.000',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
+
+        $pdf = $service->renderPdf($type, $payload, 'PREVIEW-'.$type.'-001', null);
 
         // Store PDF temporarily and create a preview document-like object
         $path = 'documents/previews/preview-'.$type.'-'.time().'.pdf';
@@ -295,8 +313,11 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
+            'signatory_menyerahkan_date' => now()->toDateString(),
+            'signatory_menerima_date' => now()->toDateString(),
             'user_name' => 'Budi Santoso',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'sale_value' => 'Rp 5.000.000',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -347,8 +368,11 @@ Route::middleware('auth')->group(function () {
             'purpose' => 'Peminjaman untuk keperluan proyek IT',
             'signatory_menyerahkan' => 'Ahmad IT',
             'signatory_menerima' => 'Budi Santoso',
+            'signatory_menyerahkan_date' => now()->toDateString(),
+            'signatory_menerima_date' => now()->toDateString(),
             'user_name' => 'Budi Santoso',
-            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada'],
+            'sale_value' => 'Rp 5.000.000',
+            'kelengkapan' => ['ada', 'ada', 'ada', 'ada', 'ada', 'ada'],
             'kelengkapan_detail' => ['Accessories' => 'Charger, Mouse, Tas'],
             'checklist' => ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'pass'],
         ], null);
@@ -400,6 +424,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/agent/releases/{release}/activate', [AgentReleaseController::class, 'activate'])->name('agent.releases.activate');
         Route::post('/agent/releases/{release}/push', [AgentReleaseController::class, 'push'])->name('agent.releases.push');
         Route::delete('/agent/releases/{release}', [AgentReleaseController::class, 'destroy'])->name('agent.releases.destroy');
+        Route::post('/agent/engine/releases', [RemoteEngineReleaseController::class, 'store'])->name('agent.engine.store');
 
         // One-time browser setup for remote: a .reg that registers the signed
         // tracker-remote: protocol. Declared before token-scoped GETs so the

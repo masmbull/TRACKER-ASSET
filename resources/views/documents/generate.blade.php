@@ -53,7 +53,7 @@
                                 data-statement="{{ $typeCopy['statement'] ?? '' }}"
                                 data-statement-sender="{{ $typeCopy['statement_sender'] ?? ($typeCopy['statement'] ?? '') }}"
                                 data-statement-receiver="{{ $typeCopy['statement_receiver'] ?? ($typeCopy['statement'] ?? '') }}"
-                                {{ $formType === $type ? 'selected' : '' }}>{{ $type }}</option>
+                                {{ $formType === $type ? 'selected' : '' }}>{{ $type }} — {{ config('documents.labels.'.$type, $type) }}</option>
                     @endforeach
                 </x-select>
 
@@ -234,11 +234,15 @@
                 @endforeach
             </x-card>
 
-            <x-card title="D. Waktu Penyerahan" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
+            <x-card title="D. Waktu" class="rounded-[4px] border border-gray-200 dark:border-gray-800" id="timing-card">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <x-input type="date" name="handover_date" :label="$formCopy['handover_date']" id="handover-date-label" :value="old('handover_date', now()->toDateString())" />
                     <x-input type="date" name="received_date" :label="$formCopy['received_date']" id="received-date-label" :value="old('received_date')" />
                     <x-input name="purpose" label="Keperluan" :value="old('purpose')" placeholder="Alat Kerja Karyawan Baru" />
+                </div>
+                <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2" data-jualbeli-only @if($formType !== 'JUALBELI') hidden @endif>
+                    <x-input name="sale_value" label="Nilai Jual *" :value="old('sale_value')" placeholder="Rp 5.000.000" />
+                    <x-input name="receiver_location" label="Lokasi Serah Aset" :value="old('receiver_location', $asset?->location?->name ?? '')" placeholder="Head Office" />
                 </div>
             </x-card>
 
@@ -246,17 +250,26 @@
                 <x-textarea name="statement" label="Pernyataan" rows="4" data-default-statement="{{ $formCopy['statement'] }}" :value="old('statement', $formCopy['statement'])" />
             </x-card>
 
-            <x-card title="F. Persetujuan" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
+            <x-card title="F. Tanda Tangan" class="rounded-[4px] border border-gray-200 dark:border-gray-800">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                         <x-input name="user_name" label="Nama Karyawan (User)" :value="old('user_name', $asset?->currentUser?->name ?? '')" placeholder="Nama karyawan pemegang aset" />
                         <p class="mt-1 text-theme-xs text-gray-500">Dipakai otomatis untuk kolom tanda tangan yang tidak Anda pilih di atas.</p>
                     </div>
                     <div>
-                        <p class="mt-1 text-theme-xs text-gray-500">Hanya dua kolom: Penyerah dan Penerima. Nama diambil dari kolom A dan B, mengikuti peran Anda — tidak ada kolom Mengetahui.</p>
+                        <p class="mt-1 text-theme-xs text-gray-500">Hanya dua kolom: Penyerah dan Penerima. Nama diambil dari kolom A dan B — tidak ada kolom Mengetahui.</p>
+                    </div>
+                    <x-input type="date" name="signatory_menyerahkan_date" label="Tanggal tanda tangan penyerah" :value="old('signatory_menyerahkan_date', now()->toDateString())" />
+                    <x-input type="date" name="signatory_menerima_date" label="Tanggal tanda tangan penerima" :value="old('signatory_menerima_date')" />
+                    <div>
+                        <label class="mb-1.5 block text-theme-xs font-medium text-gray-700 dark:text-gray-300">Gambar tanda tangan penyerah (opsional)</label>
+                        <input type="file" name="signatory_image" accept="image/png,image/jpeg" class="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-theme-xs file:font-semibold file:text-brand-700 dark:text-gray-300 dark:file:bg-brand-500/10 dark:file:text-brand-300">
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-theme-xs font-medium text-gray-700 dark:text-gray-300">Gambar tanda tangan penerima (opsional)</label>
+                        <input type="file" name="signatory_receiver_image" accept="image/png,image/jpeg" class="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-theme-xs file:font-semibold file:text-brand-700 dark:text-gray-300 dark:file:bg-brand-500/10 dark:file:text-brand-300">
                     </div>
                 </div>
-
             </x-card>
 
             @foreach($types as $checklistType)
@@ -331,6 +344,13 @@
                 group.hidden = !active;
                 group.querySelectorAll('input').forEach((input) => {
                     input.disabled = !active;
+                });
+            });
+
+            document.querySelectorAll('[data-jualbeli-only]').forEach((group) => {
+                group.hidden = selectedType !== 'JUALBELI';
+                group.querySelectorAll('input').forEach((input) => {
+                    input.disabled = selectedType !== 'JUALBELI';
                 });
             });
 

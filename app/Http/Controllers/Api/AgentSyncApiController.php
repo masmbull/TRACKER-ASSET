@@ -51,7 +51,7 @@ class AgentSyncApiController extends Controller
         $operation = AgentCommand::query()
             ->where('agent_token_id', $tokenId)
             ->whereIn('status', ['pending', 'in_progress'])
-            ->whereIn('command', ['scan', 'update', 'elevate', 'uninstall', 'script', 'power'])
+            ->whereIn('command', ['scan', 'update', 'elevate', 'uninstall', 'script', 'power', 'remote_engine'])
             ->orderByDesc('id')
             ->first();
 
@@ -145,7 +145,7 @@ class AgentSyncApiController extends Controller
     public function broadcast(Request $request)
     {
         $validated = $request->validate([
-            'command' => ['required', 'string', 'in:scan,update,elevate,uninstall,script,power'],
+            'command' => ['required', 'string', 'in:scan,update,elevate,uninstall,script,power,remote_engine'],
             'targets' => ['required', 'array', 'min:1'],
             'targets.*' => ['required', 'string'],
             'payload' => ['nullable', 'array'],

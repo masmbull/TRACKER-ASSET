@@ -3,7 +3,7 @@
 @section('title', 'Document Templates')
 
 @section('content')
-<x-page-header title="Document Templates" subtitle="Manage FAT, BAST, and other document templates.">
+<x-page-header title="Document Templates" subtitle="Skema field untuk FAT, BAST, perbaikan, penghapusan, dan jual beli — pratinjau PDF memakai layout resmi yang sama saat generate.">
     <x-slot:actions>
         <x-button variant="primary" size="sm" :href="route('templates.create')">+ New Template</x-button>
     </x-slot:actions>

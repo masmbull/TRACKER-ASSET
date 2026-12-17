@@ -921,6 +921,15 @@ public static class AgentRunner
                 return RunScriptElevated(scriptPath, scriptType, safeDirectory, commandId, timeoutSeconds, url, token);
             }
 
+            // Mirror of the elevation deferral: a current-user script (HKCU,
+            // UltraViewer credentials, desktop paths) must not run as SYSTEM.
+            // Leave it pending for the interactive tray.
+            if (IsElevated() && RemoteEngineLauncher.IsInteractiveTrayAlive())
+            {
+                Console.WriteLine($"[..] Command #{commandId} is current-user; leaving it to the interactive tray.");
+                return 2;
+            }
+
             using var launched = Process.Start(startInfo);
             if (launched is null)
             {
@@ -1768,12 +1777,20 @@ public static class AgentRunner
                             {
                                 Api.Ack(url, token, id, "done", new Dictionary<string, string>
                                 {
-                                    ["message"] = "New version downloaded; restarting into it.",
+                                    ["message"] = AutoUpdater.LastWasNoOp
+                                        ? "Agent already on the served build; no restart needed."
+                                        : "New version downloaded; restarting into it.",
                                 });
 
                                 // The batch runner swaps the binary and starts the
                                 // new one; this process has to be gone before it can.
-                                Environment.Exit(0);
+                                // A no-op "already current" must not kill the daemon.
+                                if (!AutoUpdater.LastWasNoOp)
+                                {
+                                    Environment.Exit(0);
+                                }
+
+                                continue;
                             }
 
                             Api.Ack(url, token, id, "failed", new Dictionary<string, string>
@@ -1816,6 +1833,28 @@ public static class AgentRunner
                             var scriptExitCode = RunScriptCommand(url, token, id, cmd);
                             Console.WriteLine($"[OK] Command #{id} script -> {(scriptExitCode == 0 ? "done" : "failed")}");
                         }
+                        else if (command == "remote_engine")
+                        {
+                            Console.WriteLine($"[*] Command #{id} remote_engine received. Starting engine...");
+                            var engineExit = RemoteEngineLauncher.RunCommand(url, token, id, cmd);
+                            // 2 = deferred to the interactive tray (no ack).
+                            if (engineExit != 2)
+                            {
+                                Console.WriteLine($"[OK] Command #{id} remote_engine -> {(engineExit == 0 ? "done" : "failed")}");
+                            }
+                        }
+                        else if (command == "elevate")
+                        {
+                            // Daemon is already SYSTEM — there is nothing to
+                            // promote. Ack honestly instead of a bare "done".
+                            Api.Ack(url, token, id, "done", new Dictionary<string, string>
+                            {
+                                ["message"] = IsElevated()
+                                    ? "This device already runs as SYSTEM; no elevation needed."
+                                    : "Elevation was requested on the daemon path; the process is not elevated.",
+                            });
+                            Console.WriteLine($"[OK] Command #{id} elevate -> done");
+                        }
                         else if (command == "power")
                         {
                             Console.WriteLine($"[*] Command #{id} power received. Executing...");
@@ -1853,8 +1892,11 @@ public static class AgentRunner
                         }
                         else
                         {
-                            Api.Ack(url, token, id, "done");
-                            Console.WriteLine($"[OK] Command #{id} {command} -> done (ack)");
+                            Api.Ack(url, token, id, "failed", new Dictionary<string, string>
+                            {
+                                ["message"] = $"Unknown command '{command}'. This agent build does not handle it.",
+                            });
+                            Console.WriteLine($"[!] Command #{id} {command} -> failed (unknown)");
                         }
                     }
                 }

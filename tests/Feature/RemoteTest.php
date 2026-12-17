@@ -10,12 +10,14 @@ use App\Models\AssetCategory;
 use App\Models\AssetStatus;
 use App\Models\Company;
 use App\Models\Location;
+use App\Models\RemoteEngineRelease;
 use App\Models\RemoteSession;
 use App\Models\User;
 use App\Support\RemoteSessionToken;
 use App\Support\RemoteTools;
 use App\Support\ScriptPresets;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -343,6 +345,23 @@ class RemoteTest extends TestCase
         config(['services.remote.gateway_secret' => 'test-gateway-secret']);
     }
 
+    /** Publish a fake PE so Gap 2 can queue remote_engine against a central build. */
+    private function publishEngine(string $version = '0.1.0'): RemoteEngineRelease
+    {
+        Storage::disk('local')->makeDirectory('agent/engine');
+        $path = 'agent/engine/'.$version.'-testhash12.exe';
+        // Minimal MZ header so hasBinary() is enough for session start.
+        Storage::disk('local')->put($path, "MZ\0\0fake-engine-for-tests");
+
+        return RemoteEngineRelease::ship(
+            $version,
+            $path,
+            (int) Storage::disk('local')->size($path),
+            hash('sha256', Storage::disk('local')->get($path)),
+            'test engine'
+        );
+    }
+
     private function startRustSession(array $attributes = []): RemoteSession
     {
         return RemoteSession::create(array_merge([
@@ -358,6 +377,7 @@ class RemoteTest extends TestCase
     public function test_rust_remote_dispatch_creates_a_session_and_returns_the_viewer_url(): void
     {
         $this->configureGateway();
+        $engine = $this->publishEngine();
         $token = $this->enrollAgent();
 
         $response = $this->actingAs($this->admin)
@@ -375,13 +395,40 @@ class RemoteTest extends TestCase
         $this->assertTrue($session->active);
         $this->assertTrue($session->expires_at->greaterThan(now()->addHours(23)));
 
-        // Rust Remote needs no agent script: the browser does the WebRTC work.
-        $this->assertSame(0, AgentCommand::count());
+        // Gap 2: queue remote_engine so the agent starts the Windows sidecar,
+        // but omit command_ids from the JSON so the fleet dialog opens the
+        // viewer immediately instead of watching the inbox row.
+        $this->assertNull($response->json('command_ids'));
+        $command = AgentCommand::query()->where('command', 'remote_engine')->firstOrFail();
+        $this->assertSame($token->id, $command->agent_token_id);
+        $this->assertSame('pending', $command->status);
+        $this->assertSame($session->uuid, $command->payload['session']);
+        $this->assertSame($token->device_id, $command->payload['device']);
+        $this->assertTrue($command->payload['view_only']);
+        $this->assertStringContainsString('/ws/engine', $command->payload['gateway']);
+        $this->assertSame($engine->sha256, $command->payload['engine_sha256']);
+        $this->assertStringContainsString('/agent/engine/', $command->payload['engine_url']);
+        $claims = RemoteSessionToken::verify($command->payload['token'], RemoteSessionToken::ROLE_ENGINE);
+        $this->assertSame($session->uuid, $claims['sid']);
+    }
+
+    public function test_rust_remote_refuses_without_a_published_engine(): void
+    {
+        $this->configureGateway();
+        $this->enrollAgent();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'rust_remote'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
+
+        $this->assertSame(0, AgentCommand::query()->where('command', 'remote_engine')->count());
     }
 
     public function test_rust_remote_starts_read_only_unless_control_is_asked_for(): void
     {
         $this->configureGateway();
+        $this->publishEngine();
         $this->enrollAgent();
 
         $this->actingAs($this->admin)

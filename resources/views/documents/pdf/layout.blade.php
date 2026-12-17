@@ -16,9 +16,9 @@
     * { box-sizing: border-box; }
     body {
         font-family: DejaVu Sans, sans-serif;
-        font-size: 8.5px;
+        font-size: 9px;
         color: #1f2937;
-        line-height: 1.3;
+        line-height: 1.35;
         margin: 0;
     }
 
@@ -53,9 +53,13 @@
        small) made the first name look like it mattered more than the others,
        which is not true of the group. */
     .entities .entity-name {
-        font-size: 10px; line-height: 1.5;
+        font-size: 9px; line-height: 1.45;
         text-transform: uppercase; letter-spacing: .04em;
-        font-weight: 600; color: #4B5563;
+        font-weight: 600; color: #6B7280;
+    }
+    .entities .entity-name.company-name {
+        font-size: 11px; line-height: 1.35;
+        font-weight: 800; color: #111827; margin-bottom: 2px;
     }
     .entities .legal-group { margin: 0; }
     .footer-tagline {
@@ -97,7 +101,7 @@
         border: 1px solid #E4E7EC;
     }
     table.form th, table.form td {
-        border: 1px solid #EAECF0; padding: 2.5px 7px;
+        border: 1px solid #EAECF0; padding: 3.5px 8px;
         text-align: left; vertical-align: top; color: #101828;
     }
     table.form th.section-head {
@@ -165,7 +169,7 @@
     .document-form .intro { font-size: 8.6px; padding-top: 4px; padding-bottom: 4px; margin-bottom: 6px; }
     .document-form table.form { table-layout: fixed; margin-bottom: 5px; }
     .document-form table.form th,
-    .document-form table.form td { padding: 1px 5px; line-height: 1.2; }
+    .document-form table.form td { padding: 3px 7px; line-height: 1.3; }
     .document-form table.form th.section-head {
         padding: 3px 6px; background: #F9FAFB; border-color: #E4E7EC;
         border-left: 3px solid #DC2626;

@@ -23,7 +23,24 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.59</Version><!-- 1.7.59: a SYSTEM-run update left the user-session tray running
+          <Version>1.7.62</Version><!-- 1.7.62: first-run installer UI (step icons,
+               spinning active step, gradient progress + shimmer, logo pulse,
+               clickable step hints); Live Fleet update no longer false-fails on
+               HEAD/Range probes or "already current" (ack done / no Exit).
+               1.7.61: /agent Command Center seamlessness —
+               tray handles power (was silently acking done), daemon handles
+               elevate honestly, unknown commands fail instead of fake-success,
+               current-user scripts defer from SYSTEM to the tray, remote_engine
+               downloads the centrally published engine (SHA-verified) into
+               InstallDir before launch, daemon defers engine start to the tray.
+               1.7.60: Gap 2 Rust Remote — inbox command
+               remote_engine starts tracker-remote-engine.exe in the interactive
+               user session (CreateProcessAsUser from the SYSTEM daemon, direct
+               Process.Start from the tray). Telemetry reports rust_remote when
+               the sidecar is present next to TrackerAgent.exe. The long-lived
+               gateway secret never lands on the device; only a short-lived
+               engine token is forwarded.
+               1.7.59: a SYSTEM-run update left the user-session tray running
                the old build until the next logon. The swap itself succeeded
                ("swapped", new exe on disk), but the relaunch branch of the
                runner only restarts the SYSTEM task, and the command is acked

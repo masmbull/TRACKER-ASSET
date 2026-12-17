@@ -249,7 +249,21 @@ openssl rand -hex 32
 
 `REMOTE_TURN_URLS` / `REMOTE_TURN_SECRET` are optional: without them peers try
 a direct path only, and sessions that cannot connect directly fail instead of
-relaying.
+relaying. Coturn itself is a later deploy slice; when URLs are set the browser
+viewer and the Windows engine both fetch short-lived credentials from
+`GET /turn`.
+
+### Gap 2 — Windows engine (centrally managed)
+
+1. Build on Windows: `cargo build -p tracker-remote-engine --release`
+2. Upload on **Agent → Releases → Upload Engine**, or:
+   `php artisan remote:publish-engine path/to/tracker-remote-engine.exe --version=0.1.0`
+3. Starting Rust Remote queues `remote_engine`. Agent **1.7.61+** downloads the
+   current engine into `%LocalAppData%\TRACKER\` (SHA-256 verified), then launches
+   it in the interactive user session.
+
+Without a published engine, Remote refuses with a clear 422. The laptop never
+holds `REMOTE_GATEWAY_SECRET` — only the short-lived engine token.
 
 Verify the gateway is answering:
 

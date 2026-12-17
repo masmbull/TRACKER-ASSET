@@ -276,7 +276,11 @@ class RemoteSessionController extends Controller
      * the gateway; REMOTE_GATEWAY_WS_URL overrides it when the gateway runs on
      * another host.
      */
-    private static function gatewayWsUrl(string $role): string
+    /**
+     * Public so Gap 2 can mint the engine WebSocket URL into the agent
+     * command without duplicating the nginx-vs-override logic.
+     */
+    public static function gatewayWsUrl(string $role): string
     {
         $base = rtrim((string) config('services.remote.gateway_ws_url'), '/');
 

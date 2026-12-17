@@ -1,7 +1,7 @@
-# Remote dropdown (RustDesk → UltraViewer → MeshCentral)
+# Remote dropdown (RustDesk → UltraViewer → MeshCentral → Rust Remote)
 
 The **Remote** action in Live Fleet is a dropdown, not a single button. The order is
-fixed: RustDesk, UltraViewer, MeshCentral. RDP is no longer offered as a remote
+fixed: RustDesk, UltraViewer, MeshCentral, Rust Remote. RDP is no longer offered as a remote
 connection path — there is no `.rdp` download route, and the fleet UI has no RDP
 entry. The `rdp_enabled` fingerprint finding and the explicit Enable/Disable
 Remote Desktop *scripts* remain: those are security-posture tools, not ways to
@@ -51,6 +51,12 @@ labels, detection and URL building.
   `gotonode=<node id>` when the device reported one. The node-id form has been
   supported since MeshCentral v0.6.20. Without a node id the console opens and
   the operator picks the device.
+- **Rust Remote** — creates a `RemoteSession`, opens the browser WebRTC viewer,
+  and queues a `remote_engine` inbox command. The agent (1.7.60+) starts
+  `tracker-remote-engine.exe` in the interactive user session with a short-lived
+  engine token; the long-lived `REMOTE_GATEWAY_SECRET` never leaves the server.
+  Availability is `ready` when telemetry lists `rust_remote` (sidecar present),
+  otherwise `unknown` so an older agent can still be asked to try.
 
 ## Setup
 

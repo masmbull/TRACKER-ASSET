@@ -18,7 +18,11 @@
     $sign = $document['signatories'] ?? [];
     $kelengkapan = (array) ($document['kelengkapan'] ?? []);
     $kelengkapanDetail = (array) ($document['kelengkapan_detail'] ?? []);
-    $copyView = (array) ($copy ?? []);
+    // Prefer the top-level `$copy` view var; fall back to the nested payload
+    // copy DocumentGenerationService embeds. Without this, type-specific date
+    // labels (REPAIR "Tanggal Penyerahan ke IT", etc.) silently fell back to
+    // generic FAT wording on every generated PDF.
+    $copyView = (array) ($copy ?? $document['copy'] ?? []);
 
     $blank = static fn ($v) => filled($v) ? $v : '-';
 
@@ -91,6 +95,23 @@
         'jualbeli' => ['PT Pembeli (PIC)', 'PT Penjual (PIC)'],
     ];
     [$receiverSignRole, $senderSignRole] = $signRoles[$variant] ?? $signRoles['fat'];
+
+    $timeHeadings = [
+        'fat' => 'WAKTU SERAH TERIMA',
+        'bast' => 'WAKTU SERAH TERIMA',
+        'repair' => 'WAKTU PERBAIKAN',
+        'disposal' => 'WAKTU PENGHAPUSAN',
+        'jualbeli' => 'WAKTU JUAL BELI',
+        'assignment' => 'WAKTU SERAH TERIMA',
+    ];
+    $timeHeading = $timeHeadings[$variant] ?? 'WAKTU SERAH TERIMA';
+    $checklistHeading = match ($variant) {
+        'repair' => 'CHECKLIST PERBAIKAN',
+        'disposal' => 'CHECKLIST PENGHAPUSAN',
+        'bast' => 'CHECKLIST BAST',
+        'jualbeli' => 'CHECKLIST JUAL BELI',
+        default => 'CHECKLIST FAT',
+    };
 @endphp
 
 @foreach([$firstRole, $secondRole] as [$heading, $nameLabel, $party])
@@ -149,7 +170,7 @@
 {{-- Acceptance / setup / condition checklist, two per row --}}
 @if(!empty($document['checklist']))
 <table class="form checklist-grid">
-    <tr><th class="section-head" colspan="4">CHECKLIST {{ strtoupper($variant) }}</th></tr>
+    <tr><th class="section-head" colspan="4">{{ $checklistHeading ?? 'CHECKLIST' }}</th></tr>
     @foreach(collect($document['checklist'])->chunk(2) as $chunk)
         <tr>
             @foreach($chunk as $check)
@@ -171,7 +192,7 @@
 
 {{-- Timing --}}
 <table class="form">
-    <tr><th class="section-head" colspan="2">{{ $timeLetter }}. {{ $variant === 'jualbeli' ? 'WAKTU JUAL BELI' : 'WAKTU SERAH TERIMA' }}</th></tr>
+    <tr><th class="section-head" colspan="2">{{ $timeLetter }}. {{ $timeHeading }}</th></tr>
     <tr><td class="label">{{ $copyView['handover_date'] ?? 'Tanggal Penyerahan' }}</td><td>{{ $blank($handover['date_long'] ?? ($handover['date'] ?? null)) }}</td></tr>
     <tr><td class="label">{{ $copyView['received_date'] ?? 'Tanggal Diterima' }}</td><td>{{ $blank($handover['received_long'] ?? ($handover['received_date'] ?? null)) }}</td></tr>
     {{-- The form asks for a "Keperluan" on every document; without this row the
@@ -179,8 +200,8 @@
     @if(filled($handover['purpose'] ?? null))
         <tr><td class="label">Keperluan</td><td>{{ $handover['purpose'] }}</td></tr>
     @endif
-    @if($variant === 'jualbeli' && filled($document['sale_value'] ?? null))
-        <tr><td class="label">Nilai Jual</td><td>{{ $document['sale_value'] }}</td></tr>
+    @if($variant === 'jualbeli')
+        <tr><td class="label">Nilai Jual</td><td>{{ $blank($document['sale_value'] ?? null) }}</td></tr>
     @endif
     @if(filled($document['location'] ?? null))
         <tr><td class="label">Lokasi</td><td>{{ $document['location'] }}</td></tr>
