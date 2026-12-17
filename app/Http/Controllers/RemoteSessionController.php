@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Asset;
 use App\Models\RemoteSession;
+use App\Support\RemoteSessionToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -183,14 +184,40 @@ class RemoteSessionController extends Controller
             ],
         ]);
 
+        // The browser opens the gateway WebSocket with this signed token; the
+        // gateway verifies it against REMOTE_GATEWAY_SECRET and never sees the
+        // long-lived session_token below.
         return response()->json([
             'ok' => true,
             'data' => [
                 'session_token' => $session->session_token,
+                'viewer_token' => RemoteSessionToken::viewer($session),
+                'sid' => $session->uuid,
+                'gateway_ws' => self::gatewayWsUrl('viewer'),
                 'role' => $session->role,
+                'view_only' => $session->view_only,
                 'expires_at' => $session->expires_at,
             ],
             'message' => 'Session ready for connection',
         ]);
+    }
+
+    /**
+     * Gateway WebSocket URL for one role, e.g. wss://host/ws/viewer?token=...
+     *
+     * Defaults to this app's own origin because nginx proxies /ws/ straight to
+     * the gateway; REMOTE_GATEWAY_WS_URL overrides it when the gateway runs on
+     * another host.
+     */
+    private static function gatewayWsUrl(string $role): string
+    {
+        $base = rtrim((string) config('services.remote.gateway_ws_url'), '/');
+
+        if ($base === '') {
+            $scheme = request()->secure() ? 'wss' : 'ws';
+            $base = $scheme.'://'.request()->getHost().'/ws';
+        }
+
+        return $base.'/'.$role;
     }
 }

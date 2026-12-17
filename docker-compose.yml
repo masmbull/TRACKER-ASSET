@@ -65,29 +65,33 @@ services:
       - SERVICES_PROBE_HEALTH_ENDPOINT_URL=http://nginx
     command: php artisan schedule:work
 
+  # Rust signaling gateway (Dockerfile.gw), not the PHP image: it is a
+  # standalone binary that verifies signed session tokens and relays ICE/
+  # TURN signaling between the browser and the Windows engine. Media never
+  # passes through it. nginx reaches it over the compose network (/ws/ and
+  # /turn in docker/nginx.conf); the published port is for local debugging.
   gateway:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.gw
     container_name: tracker-asset-gateway
     restart: unless-stopped
-    working_dir: /var/www/html
-    volumes:
-      - .:/var/www/html
     environment:
-      - APP_ENV=local
-      - APP_KEY=${APP_KEY}
+      # HMAC secret shared with Laravel (services.remote.gateway_secret); the
+      # gateway refuses any token not signed with it. Empty in a fresh clone -
+      # set it in .env or every remote session fails verification.
       - REMOTE_GATEWAY_SECRET=${REMOTE_GATEWAY_SECRET}
+      # Must match the published port below. Also the image default; set here
+      # because the ports live here.
+      - REMOTE_GATEWAY_BIND=0.0.0.0:9090
       - REMOTE_TURN_URLS=${REMOTE_TURN_URLS}
       - REMOTE_TURN_SECRET=${REMOTE_TURN_SECRET}
-      - GATEWAY_HEALTH_URL=${GATEWAY_HEALTH_URL}
+      # Gateway-side log level (tracing EnvFilter). debug prints signaling.
+      - RUST_LOG=${RUST_LOG:-info}
     ports:
       - "9090:9090" # WebSocket signaling port
     expose:
       - "9090"
-    depends_on:
-      - postgres
-      - redis
 
   postgres:
     image: postgres:16-alpine
@@ -138,6 +142,7 @@ services:
       - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
     depends_on:
       - app
+      - gateway
 
 volumes:
   pgdata:

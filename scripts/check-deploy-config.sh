@@ -133,6 +133,10 @@ must_contain "$deploy" 'run --rm --no-deps assets' \
     're-copies the compiled assets on every release'
 must_contain "$deploy" 'up -d --remove-orphans' \
     'recreates the stack'
+must_contain "$deploy" 'pull app gateway' \
+    'the deploy pulls the gateway image too'
+must_contain "$deploy" 'exec -T gateway' \
+    'the deploy proves the gateway answered /health'
 
 must_contain "$deploy" '! -w "\$DEPLOY_PATH"' \
     'fails loudly when the deploy path is not writable'
@@ -143,6 +147,8 @@ printf '\nci.yml\n'
 
 must_contain_fixed "$ci" 'scripts/check-deploy-config.sh' \
     'CI runs these checks'
+must_contain_fixed "$ci" 'Dockerfile.gw' \
+    'CI builds the gateway image (the deploy path has no source to build from)'
 
 printf '\ndocker-compose.prod.yml\n'
 
@@ -150,6 +156,10 @@ must_appear_times "$compose" 'image: ${IMAGE_REPOSITORY:-ghcr.io/masmbull/tracke
     'app, scheduler and assets all run the image CI published'
 must_not_contain "$compose" '^[[:space:]]*build:' \
     'never builds on the server'
+must_contain_fixed "$compose" '-gateway:${IMAGE_TAG:-latest}' \
+    'the gateway runs the image CI published, under the -gateway suffix'
+must_contain_fixed "$compose" '${REMOTE_GATEWAY_SECRET:?' \
+    'a missing gateway secret fails the deploy instead of starting empty'
 
 must_appear_times "$compose" 'RUN_MIGRATIONS=true' 1 \
     'exactly one service runs migrations'
@@ -178,6 +188,8 @@ must_contain_fixed "$nginx" 'fastcgi_pass $tracker_app;' \
     'the FastCGI upstream is that variable'
 must_not_contain "$nginx" '^[[:space:]]*fastcgi_pass app:9000;' \
     'no hardcoded upstream line'
+must_contain_fixed "$nginx" 'set $tracker_gateway gateway:9090;' \
+    'the gateway upstream is a variable, not a cached container IP'
 
 must_precede "$nginx" 'include fastcgi_params;' 'fastcgi_param HTTPS $tracker_https;' \
     'fastcgi_params is included before the scheme overrides'

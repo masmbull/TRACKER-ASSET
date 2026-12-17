@@ -9,3 +9,23 @@ paths = [
   '''gitleaks\.toml''',
   '''\.env\.example''',
 ]
+# Golden-vector tokens in the cross-language tests (tests/Unit/
+# RemoteSessionTokenTest.php and tracker-remote-common/src/lib.rs). They are
+# signed with the public fixture secret `local-test-secret-not-a-real-key`
+# over the deliberately fake UUID 11111111-2222-4333-8444-555555555555 -
+# this regex is that UUID inside the base64 payload - and expire in 2100.
+# They authenticate nothing: their whole job is to fail a test if the PHP
+# and Rust wire formats ever drift apart. Scoped to the fixture payload
+# rather than to the test files, so a real credential added there later is
+# still reported.
+# The second value is the TURN golden vector (turn_password_matches_coturn
+# in tracker-remote-common/src/lib.rs): base64(HMAC-SHA1) of
+# "1700000000:MITO-0001" under the same public fixture secret, reproduced
+# independently by PHP hash_hmac(). generic-api-key fires on the literal
+# `password, "..."` test assertion; allowlisting the exact derived value
+# keeps that assertion readable instead of obfuscating a constant that is
+# a pure function of committed inputs.
+regexes = [
+  '''eyJ2IjoxLCJzaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUi''',
+  '''bdvp4fgUjk6Knze1xTJi9Cm5LcE=''',
+]

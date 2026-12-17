@@ -112,6 +112,27 @@ services:
       - storage:/var/www/html/storage
     restart: "no"
 
+  # The Rust signaling gateway. Same repository as the app image with a
+  # `-gateway` suffix: CI builds Dockerfile.gw and publishes it next to the
+  # app image (see the image job in ci.yml), so this service pulls rather than
+  # builds - the deploy path has no source tree, and `build:` here would fail
+  # check-deploy-config.sh. nginx proxies /ws/ and /turn to it over the
+  # compose network; no published port, same rule as every other service.
+  #
+  # The secret is `:?`-guarded: an unset value would let the container start
+  # with an empty HMAC key and refuse every token the app signs, which fails
+  # later and further away than failing the deploy here.
+  gateway:
+    image: ${IMAGE_REPOSITORY:-ghcr.io/masmbull/tracker-asset}-gateway:${IMAGE_TAG:-latest}
+    container_name: tracker-asset-gateway
+    restart: unless-stopped
+    environment:
+      - REMOTE_GATEWAY_SECRET=${REMOTE_GATEWAY_SECRET:?set REMOTE_GATEWAY_SECRET in .env}
+      - REMOTE_GATEWAY_BIND=0.0.0.0:9090
+      - REMOTE_TURN_URLS=${REMOTE_TURN_URLS:-}
+      - REMOTE_TURN_SECRET=${REMOTE_TURN_SECRET:-}
+      - RUST_LOG=${RUST_LOG:-info}
+
   # The HTTP front end. Turns an HTTP request into a FastCGI request for `app`,
   # and serves the compiled CSS/JS out of the assets volume.
   nginx:
@@ -132,6 +153,7 @@ services:
       - storage:/var/www/html/storage:ro
     depends_on:
       - app
+      - gateway
 
   postgres:
     image: postgres:16-alpine
