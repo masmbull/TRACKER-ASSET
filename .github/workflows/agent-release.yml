@@ -59,15 +59,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $csprojVersion = '${{ steps.version.outputs.version }}'
-          $tag = "agent-$csprojVersion"
-          $json = gh release list --repo ${{ github.repository }} --json tagName
+          # Releases are tagged agent-<ProductVersion>. The .NET SDK appends
+          # +<SourceRevisionId>, so the real tag is often agent-1.7.62+abc… —
+          # matching only agent-1.7.62 made a second run (path push + CI
+          # workflow_run) rebuild and fail with "tag already exists".
+          $json = gh release list --repo ${{ github.repository }} --json tagName --limit 100
           $releases = $json | ConvertFrom-Json
-          if ($releases.tagName -contains $tag) {
-            Write-Host "Release $tag already exists - skipping build."
+          $existing = @($releases.tagName) | Where-Object {
+            $_ -eq "agent-$csprojVersion" -or $_.StartsWith("agent-$csprojVersion+")
+          } | Select-Object -First 1
+          if ($existing) {
+            Write-Host "Release $existing already covers csproj $csprojVersion - skipping build."
             "skip=true" >> $env:GITHUB_OUTPUT
-            "fullVersion=$csprojVersion" >> $env:GITHUB_OUTPUT
+            "fullVersion=$($existing.Substring('agent-'.Length))" >> $env:GITHUB_OUTPUT
           } else {
-            Write-Host "Release $tag not found - building."
+            Write-Host "No release for agent-$csprojVersion (+hash) - building."
             "skip=false" >> $env:GITHUB_OUTPUT
           }
 
@@ -124,18 +130,18 @@ jobs:
           $tag = "agent-$fullVersion"
           $sha = '${{ steps.hash.outputs.sha }}'
           $size = '${{ steps.hash.outputs.size }}'
+          $asset = 'agent/TrackerAgent/bin/Release/net8.0-windows/win-x64/publish/TrackerAgent.exe#TrackerAgent.exe'
           $notes = 'Self-contained TrackerAgent.exe (SHA-256 ' + $sha + ', ' + [math]::Round($size / 1MB, 1) + ' MB). Deploy on the server with: php artisan agent:pull ' + $fullVersion
-          $releaseArgs = @(
-            'release'
-            'create'
-            $tag
-            'agent/TrackerAgent/bin/Release/net8.0-windows/win-x64/publish/TrackerAgent.exe#TrackerAgent.exe'
-            '--title'
-            "TrackerAgent $fullVersion"
-            '--notes'
-            $notes
-          )
-          gh @releaseArgs
+
+          # Idempotent: a parallel path-filter + workflow_run pair can both
+          # build the same ProductVersion; the second must not fail CI.
+          $view = gh release view $tag --repo ${{ github.repository }} 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists - leaving it in place."
+            exit 0
+          }
+
+          gh release create $tag $asset --title "TrackerAgent $fullVersion" --notes $notes
 
       - name: Summary
         shell: pwsh
