@@ -17,6 +17,7 @@ use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\MicrosoftDirectoryController;
 use App\Http\Controllers\QrController;
 use App\Http\Controllers\RemoteController;
+use App\Http\Controllers\RemoteSessionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceMonitorController;
 use App\Http\Controllers\TemplateController;

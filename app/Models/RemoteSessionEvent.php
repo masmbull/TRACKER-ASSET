@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RemoteSessionEvent extends Model
 {
+    /**
+     * The table only records when an event happened (`created_at`); events are
+     * append-only, so there is nothing an `updated_at` could ever describe.
+     */
+    public const UPDATED_AT = null;
+
     protected $fillable = [
         'remote_session_id',
         'event_type',

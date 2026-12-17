@@ -31,6 +31,8 @@ class RemoteTest extends TestCase
     {
         parent::setUp();
 
+        config(['services.remote.gateway_secret' => 'test-gateway-secret']);
+
         Company::create(['name' => 'Test Co', 'code' => 'TC', 'address' => '']);
         AssetCategory::create(['name' => 'Laptop']);
         Location::create(['name' => 'Jakarta', 'status' => 'active']);

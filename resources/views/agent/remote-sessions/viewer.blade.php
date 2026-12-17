@@ -215,7 +215,7 @@
         'use strict';
 
         const PAGE = {
-            connect: @json(route('remote-sessions.connect', $session)),
+            connect: @json(route('remote-sessions.connect', $session), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG),
             sid: @json((string) $session->uuid),
             device: @json((string) ($asset?->hostname ?? $asset?->asset_id ?? 'perangkat')),
             viewOnly: @json((bool) $session->view_only),
