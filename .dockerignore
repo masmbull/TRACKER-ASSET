@@ -53,7 +53,7 @@ storage/app/agent/*.exe
 
 # Rust build output for the gateway image (Dockerfile.gw). gitignored since the
 # rust/target untrack commit - but still on disk after any local `cargo build`,
-# holding gigabytes of intermediate artifacts. `COPY rust/ ./rust/` would ship
+# holding gigabytes of intermediate artifacts. `COPY rust/ ./` would ship
 # all of it as build context on every gateway build, so it is excluded here
 # where COPY can see it; .gitignore alone does not reach the Docker daemon.
 rust/target/

@@ -15,13 +15,19 @@ FROM rust:1-bookworm AS builder
 WORKDIR /build
 
 # The whole workspace, not just the gateway crate: rust/Cargo.lock is shared
-# and tracker-remote-gateway depends on tracker-remote-common by path. The
-# usual dependency-only layer trick (copy manifests, build deps, copy sources)
-# buys little here - three small crates, and CI caches the whole stage.
+# and tracker-remote-common is a path dependency. The usual dependency-only
+# layer trick (copy manifests, build deps, copy sources) buys little here -
+# three small crates, and CI caches the whole stage.
+#
+# `COPY rust/ ./` copies the *contents* of rust/, so Cargo.toml lands in
+# WORKDIR /build itself. `COPY rust/ ./rust/` would nest it at
+# /build/rust/Cargo.toml and the cargo build below would fail with
+# "could not find Cargo.toml in /build" - which is exactly how this line
+# was written the first time.
 #
 # rust/target is excluded in .dockerignore, so this COPY cannot ship a
 # developer's gigabytes of intermediate artifacts as build context.
-COPY rust/ ./rust/
+COPY rust/ ./
 
 # --locked builds exactly what rust/Cargo.lock pins. A manifest edit that
 # forgot to update the lock fails here, instead of resolving different
