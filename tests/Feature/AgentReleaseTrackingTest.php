@@ -282,26 +282,26 @@ class AgentReleaseTrackingTest extends TestCase
     }
 
     /**
-     * A lagging release registry must not queue an update the agent will refuse.
+     * A device ahead of the served build must not get a download the agent will refuse.
      *
-     * Observed: a laptop updated out-of-band ran 1.7.57 while the server still
-     * served 1.7.55. Clicking Update started a 160 MB download that ended in
-     * "Server build 1.7.55 is not newer than installed 1.7.57". The guard now
-     * compares the device against the served build before queueing anything.
+     * The registry binary must be at least the image csproj (otherwise
+     * servedVersion() skips it and advertises the newer image build). Ship the
+     * image version, then put the device on a still-newer build.
      */
     public function test_update_is_not_queued_for_a_device_newer_than_the_served_release(): void
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->shipReleaseWithBinary('1.7.55');
-        $device = $this->makeToken('MITO-0001', '1.7.57');
+        $served = AgentBootstrap::shippedVersion() ?? '1.7.62';
+        $this->shipReleaseWithBinary($served);
+        $device = $this->makeToken('MITO-0001', '9.9.9');
 
         $response = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $device))
             ->assertOk();
 
         $this->assertTrue($response->json('ok'));
-        $this->assertStringContainsString('1.7.55', (string) $response->json('message'));
+        $this->assertStringContainsString($served, (string) $response->json('message'));
         $this->assertDatabaseMissing('agent_commands', [
             'agent_token_id' => $device->id,
             'command' => 'update',
@@ -313,8 +313,9 @@ class AgentReleaseTrackingTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->shipReleaseWithBinary('1.7.52');
-        $device = $this->makeToken('MITO-0001', '1.7.52');
+        $served = AgentBootstrap::shippedVersion() ?? '1.7.62';
+        $this->shipReleaseWithBinary($served);
+        $device = $this->makeToken('MITO-0001', $served);
 
         $response = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $device))
@@ -332,9 +333,10 @@ class AgentReleaseTrackingTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->shipReleaseWithBinary('1.7.55');
-        $this->makeToken('MITO-0001', '1.7.57');
-        $this->makeToken('MITO-0002', '1.7.58');
+        $served = AgentBootstrap::shippedVersion() ?? '1.7.62';
+        $this->shipReleaseWithBinary($served);
+        $this->makeToken('MITO-0001', '9.9.1');
+        $this->makeToken('MITO-0002', '9.9.2');
 
         $response = $this->actingAs($admin)
             ->postJson(route('agent.updateAll'))
@@ -343,6 +345,23 @@ class AgentReleaseTrackingTest extends TestCase
         $this->assertSame([], $response->json('command_ids'));
         $this->assertStringContainsString('No update was queued', (string) $response->json('message'));
         $this->assertSame(0, AgentCommand::count());
+    }
+
+    /**
+     * A registry left on 1.7.55 while the image carries 1.7.62+ must not be
+     * what servedVersion() / Live Fleet Update advertise — that is the OTA
+     * "Server build is not newer" failure.
+     */
+    public function test_served_version_skips_a_release_binary_older_than_the_image(): void
+    {
+        Storage::fake('local');
+        $this->shipReleaseWithBinary('1.7.55');
+
+        $shipped = AgentBootstrap::shippedVersion();
+        $this->assertNotNull($shipped);
+        $this->assertTrue(version_compare($shipped, '1.7.55', '>'));
+        $this->assertSame($shipped, AgentBootstrap::servedVersion());
+        $this->assertFalse(AgentBootstrap::currentReleaseIsServable());
     }
 
     /**

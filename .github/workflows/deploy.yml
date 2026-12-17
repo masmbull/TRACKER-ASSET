@@ -155,21 +155,22 @@ jobs:
             exit 1
           fi
 
-          # The agent binary is NOT part of the web image (~160 MB). Pull it
-          # from the GitHub Release published by agent-release.yml so the
-          # public /agent/download/latest route never answers "executable not
-          # found". Non-fatal: a deploy must not fail when no agent release
-          # has been published yet.
+          # The agent binary is NOT part of the web image (~160 MB). Pull the
+          # build matching this image's csproj (resolves agent-1.7.62+hash on
+          # GitHub). Never pull AgentRelease::current() — a lagging 1.7.55 row
+          # used to re-download itself every deploy while devices already ran
+          # 1.7.59+. Non-fatal when no release has been published yet.
           agent_version=$(docker compose -f docker-compose.prod.yml exec -T app \
-            php artisan tinker --execute='echo App\Models\AgentRelease::current()?->version ?? "";' 2>/dev/null | tail -n 1 | tr -d '\r')
+            php artisan tinker --execute='echo App\Support\AgentBootstrap::shippedVersion() ?? "";' 2>/dev/null | tail -n 1 | tr -d '\r')
+          echo "Pulling TrackerAgent (csproj ${agent_version:-latest}) from GitHub Release..."
           if [ -n "$agent_version" ]; then
-            echo "Pulling TrackerAgent ${agent_version} from GitHub Release..."
-            GITHUB_TOKEN='${{ secrets.GITHUB_TOKEN }}' docker compose -f docker-compose.prod.yml exec -T \
-              -e GITHUB_TOKEN app php artisan agent:pull "$agent_version" || \
-              echo "::warning::agent:pull failed; the download route will keep serving the previous binary."
+            pull_args="$agent_version"
           else
-            echo "::warning::no agent release recorded; skipping agent:pull."
+            pull_args="--latest"
           fi
+          GITHUB_TOKEN='${{ secrets.GITHUB_TOKEN }}' docker compose -f docker-compose.prod.yml exec -T \
+            -e GITHUB_TOKEN app php artisan agent:pull $pull_args || \
+            echo "::warning::agent:pull failed; download may fall back to image parts / previous binary."
 
           actual=$(docker inspect --format '{{.Config.Image}}' "$running")
           if [ "$actual" != "${IMAGE_REPOSITORY}:${IMAGE_TAG}" ]; then

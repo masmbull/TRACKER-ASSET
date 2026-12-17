@@ -6,6 +6,7 @@ use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\AgentRelease;
 use App\Models\User;
+use App\Support\AgentBootstrap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -243,15 +244,54 @@ class AgentReleasePageTest extends TestCase
     {
         Storage::fake('local');
 
-        $release = $this->ship('1.0.0');
+        // Must be >= image csproj or resolveBinary skips the row as a lagging registry.
+        $version = AgentBootstrap::shippedVersion() ?? '1.7.62';
+        $release = $this->ship($version);
         $this->assertTrue($release->is_current);
 
         $response = $this->get(route('agent.download.latest'))->assertOk()->assertDownload('TrackerAgent.exe');
 
         // The agent verifies this header before swapping. Without it a stale
         // file on the persistent volume could be installed as an "update".
-        $response->assertHeader('X-Agent-Version', '1.0.0');
+        $response->assertHeader('X-Agent-Version', $version);
         $this->assertSame('MZ', substr($this->capturedStream($response, 2), 0, 2));
+    }
+
+    /**
+     * Observed OTA failure: registry current=1.7.55 with a file while the image
+     * is 1.7.62. Download must not advertise 1.7.55 (agents on 1.7.59 refuse it).
+     */
+    public function test_download_does_not_advertise_a_stale_release_older_than_the_image(): void
+    {
+        Storage::fake('local');
+
+        $this->ship('1.7.55');
+        $shipped = AgentBootstrap::shippedVersion();
+        $this->assertNotNull($shipped);
+        $this->assertTrue(version_compare($shipped, '1.7.55', '>'));
+
+        // Hide the ~160 MB image parts so resolveBinary falls through to a tiny
+        // legacy stub instead of reassembling the real binary in the test runner.
+        $partsDir = resource_path('agent-build');
+        $hidden = $partsDir.'.hidden-for-test';
+        $hidParts = is_dir($partsDir) && ! is_dir($hidden) && @rename($partsDir, $hidden);
+
+        $legacy = storage_path('app/agent/TrackerAgent.exe');
+        if (! is_dir(dirname($legacy))) {
+            mkdir(dirname($legacy), 0755, true);
+        }
+        file_put_contents($legacy, "MZ\x90\x00legacy");
+
+        try {
+            $this->get(route('agent.download.latest'))
+                ->assertOk()
+                ->assertHeader('X-Agent-Version', $shipped);
+        } finally {
+            @unlink($legacy);
+            if ($hidParts && is_dir($hidden)) {
+                @rename($hidden, $partsDir);
+            }
+        }
     }
 
     /** Register a build as the current release, with a stored binary. */
