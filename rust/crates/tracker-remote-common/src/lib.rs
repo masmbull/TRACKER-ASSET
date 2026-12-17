@@ -7,9 +7,10 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use hmac::{digest::KeyInit, Hmac, Mac};
 use serde::{Deserialize, Serialize};
+use sha1::Sha1;
 use sha2::Sha256;
 use uuid::Uuid;
 
@@ -189,8 +190,15 @@ impl SignalingMessage {
     }
 }
 
-/// TURN credentials using coturn's `use-auth-secret` REST API. Standard HMAC,
-/// no custom cryptography.
+/// TURN credentials as coturn's `use-auth-secret` REST API expects them.
+///
+/// The password is `base64(HMAC-SHA1(static-auth-secret, username))` with the
+/// standard alphabet and `=` padding - exactly what coturn recomputes
+/// server-side in `get_user_key()` (userdb.c) before it derives the long-term
+/// key. SHA1 and not SHA256, padded and not base64url: coturn accepts only a
+/// 20-byte MESSAGE-INTEGRITY in that path, and any other construction yields
+/// a password the relay refuses with 401 while direct P2P keeps working -
+/// the failure mode nobody sees until a session crosses a NAT.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TurnCredentials {
     pub username: String,
@@ -199,11 +207,19 @@ pub struct TurnCredentials {
     pub urls: Vec<String>,
 }
 
+/// The coturn-compatible TURN password for one `username`.
+fn turn_password(secret: &[u8], username: &str) -> String {
+    let mut signer = Hmac::<Sha1>::new_from_slice(secret)
+        .expect("HMAC accepts any key length");
+    signer.update(username.as_bytes());
+    STANDARD.encode(signer.finalize().into_bytes())
+}
+
 impl TurnCredentials {
     pub fn generate(secret: &[u8], user_id: &str, ttl_seconds: u64, urls: Vec<String>) -> Self {
         let exp = unix_timestamp().saturating_add(ttl_seconds);
         let username = format!("{exp}:{user_id}");
-        let password = URL_SAFE_NO_PAD.encode(mac(secret, username.as_bytes()));
+        let password = turn_password(secret, &username);
         Self { username, password, ttl: ttl_seconds, urls }
     }
 }
@@ -270,6 +286,20 @@ mod tests {
         assert_eq!(token.sid.to_string(), "11111111-2222-4333-8444-555555555555");
         assert_eq!(token.device, "MITO-0001");
         assert_eq!(token.jti, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+    }
+
+    #[test]
+    fn turn_password_matches_coturn() {
+        // Golden vector produced by PHP's
+        //     base64_encode(hash_hmac('sha1', $username, $secret, true))
+        // which is the exact expression coturn evaluates in get_user_key()
+        // (userdb.c) when use-auth-secret is on: standard base64 with padding,
+        // HMAC-SHA1 over the full "exp:user" username. If this test fails, the
+        // TURN relay will 401 every allocation this gateway authorizes while
+        // direct P2P keeps working - a failure that only shows up when a
+        // session crosses a NAT.
+        let password = turn_password(b"local-test-secret-not-a-real-key", "1700000000:MITO-0001");
+        assert_eq!(password, "bdvp4fgUjk6Knze1xTJi9Cm5LcE=");
     }
 
     #[test]
