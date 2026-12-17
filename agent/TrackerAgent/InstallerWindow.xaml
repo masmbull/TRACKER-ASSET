@@ -407,6 +407,14 @@
                             Style="{StaticResource PrimaryButtonStyle}"
                             Click="CloseButton_Click"/>
                 </StackPanel>
+
+                <!-- Inline asset form. It covers the checklist and progress area
+                     while the operator fills it in, so the wizard cannot run on
+                     behind it - and it cannot vanish as a separate popup used to. -->
+                <Border x:Name="RegistrationHost"
+                        Grid.Row="1" Grid.RowSpan="8"
+                        Background="{StaticResource CardBrush}"
+                        Visibility="Collapsed"/>
             </Grid>
         </Border>
     </Border>

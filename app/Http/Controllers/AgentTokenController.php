@@ -81,6 +81,14 @@ class AgentTokenController extends Controller
             // request is cheap; installing the wrong build is not.
             'X-Agent-Version' => $version ?? '',
             'Accept-Ranges' => 'bytes',
+            // A proxy in front of the app cached an old binary and served it to
+            // agents for days: curl straight to the app showed 1.7.58 while an
+            // agent using the public hostname still received 1.7.55. Never let
+            // an intermediary store a build - it is a 160 MB lie that survives
+            // every deploy.
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ];
 
         // A 160 MB stream through a tunnel can drop mid-transfer. The agent

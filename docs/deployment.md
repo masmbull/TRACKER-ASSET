@@ -55,7 +55,8 @@ On the server:
    sudoedit /opt/tracker-asset/.env
    ```
    Configure at least `APP_KEY`, `APP_URL`, `ASSET_QR_BASE_URL`, `DB_DATABASE`,
-   `DB_USERNAME`, `DB_PASSWORD`, and the required `MAIL_*` values. Generate unique values
+   `DB_USERNAME`, `DB_PASSWORD`, `REMOTE_GATEWAY_SECRET`, and the required
+   `MAIL_*` values. Generate unique values
    with an approved secrets manager; do not copy development or example credentials.
    The deployment workflow copies Compose/Nginx configuration into this directory,
    **not** this environment file.
@@ -222,8 +223,44 @@ Outside Docker, run it on the host:
 php artisan schedule:work
 ```
 
-`schedule:work` blocks the foreground, so in production run it under Supervisor —
+`schedule:work` blocks the foreground, so in production run it under Supervisor -
 do not just leave it in a terminal, because it dies with the SSH session.
+
+## Rust Remote gateway (required in production)
+
+Remote desktop is three pieces: Laravel mints a signed session token, the
+gateway verifies it and relays ICE/TURN signaling between the browser and the
+Windows engine, and the media itself flows directly between those two. The
+gateway is the `gateway` service in `docker-compose.prod.yml` - the image CI
+publishes from `Dockerfile.gw` as `<repository>-gateway`, pulled like the app
+image, never built on the server.
+
+| Missing | Symptom |
+|---|---|
+| `REMOTE_GATEWAY_SECRET` not in `.env` | The deploy fails at `pull`/`up` with `set REMOTE_GATEWAY_SECRET in .env`. Deliberate: without it the container would start with an empty HMAC key and refuse every token the app signs - a failure that only appears when somebody opens a remote session. |
+| Gateway container down | nginx proxies `/ws/` and `/turn` to nothing: every remote session dies at the WebSocket handshake while the rest of the site is fine. |
+
+The secret is the value Laravel signs with (`services.remote.gateway_secret`).
+Generate it with an approved secrets manager, or once on the host:
+
+```bash
+openssl rand -hex 32
+```
+
+`REMOTE_TURN_URLS` / `REMOTE_TURN_SECRET` are optional: without them peers try
+a direct path only, and sessions that cannot connect directly fail instead of
+relaying.
+
+Verify the gateway is answering:
+
+```bash
+cd /opt/tracker-asset
+docker compose -f docker-compose.prod.yml exec gateway \
+  curl -fsS http://127.0.0.1:9090/health
+```
+
+Every deploy runs this check after the app's `/up` probe and fails the release
+if the gateway does not answer 200 (see `deploy.yml`).
 
 ## Production Configuration
 

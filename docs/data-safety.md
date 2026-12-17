@@ -18,4 +18,4 @@ This repository contains an asset register and an agent that handles operational
 - Keep Gitleaks' default rules enabled. Any false-positive exception must be narrow, verified, and documented; never add a real secret to an allowlist.
 - If a secret is exposed, revoke or rotate it immediately. Removing it from the latest commit is not enough if it remains in history.
 
-The policy and guard structure are adapted from [Sultonisky/keep-it-out-of-git](https://github.com/Sultonisky/keep-it-out-of-git) (MIT). The adapted project skills are in `.github/skills/`; the upstream license is preserved in [`licenses/keep-it-out-of-git-MIT.txt`](licenses/keep-it-out-of-git-MIT.txt).
+The policy and guard structure are adapted from [Sultonisky/keep-it-out-of-git](https://github.com/Sultonisky/keep-it-out-of-git) (MIT). The upstream pack is synced into `.agents/skills/` (managed by `npx … update`); the project-adapted copies used by day-to-day tooling live in `.github/skills/`. The upstream license is preserved in [`licenses/keep-it-out-of-git-MIT.txt`](licenses/keep-it-out-of-git-MIT.txt).

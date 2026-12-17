@@ -3,17 +3,13 @@
 @section('title', 'Access Control')
 
 @section('content')
-    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="min-w-0">
-            <p class="text-theme-sm font-medium text-brand-600">Administration</p>
-            <h1 class="text-title-xs font-bold text-gray-800 dark:text-white">Access Control</h1>
-            <p class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">Set exceptions for an individual user without changing their base role.</p>
-        </div>
-        <a href="{{ route('users.index') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">
-            <x-icon name="plus" class="h-4 w-4" />
-            User directory
-        </a>
-    </div>
+    <x-page-header title="Access Control" subtitle="Set exceptions for an individual user without changing their base role.">
+        <x-slot:actions>
+            <x-button variant="secondary" size="sm" :href="route('users.index')">
+                <x-icon name="users" class="h-4 w-4" /> User directory
+            </x-button>
+        </x-slot:actions>
+    </x-page-header>
 
     @if(session('success'))
         <div class="mb-6 flex items-start gap-2.5 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-theme-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-300">
@@ -25,16 +21,14 @@
     <div class="grid gap-6 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.9fr)]"
          data-panel-endpoint="{{ route('users.access.panel', ['user' => '__USER__']) }}"
          x-data='accessControl(@json($selectedUser?->id), @json(request('search', '')))'>
-        <section class="flex flex-col self-start overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-800">
-            <div class="border-b border-gray-200 p-4 dark:border-gray-800">
-                {{-- Filtering is local: the list is already on the page and a GET
-                     here would tear down the panel and lose the selection. --}}
+        <section class="flex flex-col self-start overflow-hidden rounded-[4px] border border-[#E3E4E9] bg-white dark:border-[#344054] dark:bg-[#1D2939]">
+            <div class="border-b border-[#E3E4E9] p-3 dark:border-[#344054]">
                 <div class="relative">
-                    <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2">
-                        <x-icon name="search" class="h-[18px] w-[18px] shrink-0 text-gray-400" />
+                    <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#98A2B3]">
+                        <x-icon name="search" class="h-4 w-4" />
                     </span>
-                    <input type="search" x-model="query" @keydown.enter.prevent value="{{ request('search') }}" placeholder="Search users..."
-                           class="w-full rounded-lg border border-gray-300 bg-transparent py-2.5 pr-3 pl-10 text-theme-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:ring-brand-500/10 focus:ring-3 focus:outline-none dark:border-gray-700 dark:text-white/90 dark:placeholder:text-white/30">
+                    <input type="search" x-model="query" @keydown.enter.prevent value="{{ request('search') }}" placeholder="Search users…"
+                           class="w-full rounded-[4px] border border-[#D5D7DD] bg-white py-2 pr-3 pl-9 text-[13px] text-[#17181C] placeholder:text-[#98A2B3] focus:border-[#4276E0] focus:ring-3 focus:ring-[#4276E0]/15 focus:outline-none dark:border-[#475467] dark:bg-[#182230] dark:text-white dark:placeholder:text-gray-500">
                 </div>
             </div>
             {{-- The list used to be a fixed-height scroll box with a Prev/Next
@@ -65,7 +59,7 @@
                 @endforelse
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-theme-xs dark:border-gray-800">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E4E9] px-3 py-2.5 text-[12px] dark:border-[#344054]">
                 <form method="GET" action="{{ route('users.access') }}" class="flex items-center gap-2">
                     @if($selectedUser)
                         <input type="hidden" name="user" value="{{ $selectedUser->id }}">
@@ -73,17 +67,17 @@
                     @if(request('search'))
                         <input type="hidden" name="search" value="{{ request('search') }}">
                     @endif
-                    <label for="per_page" class="text-gray-500 dark:text-gray-400">Show</label>
+                    <label for="per_page" class="text-[#5A5F6B] dark:text-gray-400">Show</label>
                     <select id="per_page" name="per_page" onchange="this.form.submit()"
-                            class="min-w-[4.5rem] rounded-lg border border-gray-300 bg-white py-1 pl-3 pr-8 text-gray-700 focus:border-brand-500 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                            class="rounded-[4px] border border-[#D5D7DD] bg-white py-1 pl-2 pr-7 text-[12px] text-[#17181C] focus:border-[#4276E0] focus:outline-none dark:border-[#475467] dark:bg-[#182230] dark:text-white">
                         @foreach([12, 25, 50, 100] as $option)
                             <option value="{{ $option }}" @selected($perPage === $option)>{{ $option }}</option>
                         @endforeach
                     </select>
-                    <span class="text-gray-500 dark:text-gray-400">per page</span>
+                    <span class="text-[#5A5F6B] dark:text-gray-400">per page</span>
                 </form>
-                <p class="text-gray-500 dark:text-gray-400">
-                    Showing {{ $users->firstItem() ?? 0 }} to {{ $users->lastItem() ?? 0 }} of {{ $users->total() }} users
+                <p class="text-[#5A5F6B] dark:text-gray-400">
+                    {{ $users->firstItem() ?? 0 }}–{{ $users->lastItem() ?? 0 }} of {{ $users->total() }}
                 </p>
             </div>
 
@@ -91,7 +85,7 @@
                 {{ $users->links('components.pagination') }}
             @endif
         </section>
-        <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-800" x-ref="panel">
+        <section class="overflow-hidden rounded-[4px] border border-[#E3E4E9] bg-white dark:border-[#344054] dark:bg-[#1D2939]" x-ref="panel">
             @include('users._access-panel', ['selectedUser' => $selectedUser, 'permissionGroups' => $permissionGroups])
         </section>
     </div>

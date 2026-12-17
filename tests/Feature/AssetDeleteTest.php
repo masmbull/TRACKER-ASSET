@@ -141,7 +141,7 @@ class AssetDeleteTest extends TestCase
      * history, and the database refuses the delete without ON DELETE CASCADE. That
      * used to surface as a 500 page with no explanation.
      */
-    public function test_asset_with_audit_history_is_refused_with_a_message(): void
+    public function test_asset_with_audit_history_is_purged_by_a_force_delete(): void
     {
         $asset = $this->asset();
 
@@ -155,14 +155,15 @@ class AssetDeleteTest extends TestCase
 
         $this->actingAs($this->admin())
             ->delete(route('assets.force-destroy', $asset), ['confirm_asset_id' => $asset->asset_id])
-            ->assertSessionHasErrors('delete');
+            ->assertRedirect(route('assets.index'))
+            ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('assets', ['asset_id' => $asset->asset_id]);
-        $this->assertDatabaseHas('asset_audits', ['asset_id' => $asset->id]);
+        $this->assertDatabaseMissing('assets', ['asset_id' => $asset->asset_id]);
+        $this->assertDatabaseMissing('asset_audits', ['asset_id' => $asset->id]);
     }
 
-    /** The refusal names what is holding the asset, not just that it failed. */
-    public function test_refusal_message_names_the_blocking_history(): void
+    /** The success message names what the force delete removed. */
+    public function test_force_delete_reports_the_history_it_removed(): void
     {
         $asset = $this->asset();
 
@@ -177,12 +178,11 @@ class AssetDeleteTest extends TestCase
         $response = $this->actingAs($this->admin())
             ->delete(route('assets.force-destroy', $asset), ['confirm_asset_id' => $asset->asset_id]);
 
-        $response->assertSessionHasErrors('delete');
+        $response->assertRedirect(route('assets.index'));
 
-        $message = (string) $response->getSession()->get('errors')->first('delete');
+        $message = (string) $response->getSession()->get('success');
 
         $this->assertStringContainsString('catatan audit', $message);
-        $this->assertStringContainsString('Arsipkan', $message);
     }
 
     /** No history means nothing blocks it, and the row really goes. */

@@ -208,20 +208,28 @@ class DocumentGenerationTest extends TestCase
     {
         $support = User::factory()->create(['role' => 'support']);
 
-        $this->actingAs($support)
+        $page = $this->actingAs($support)
             ->get(route('documents.generate', $this->asset))
             ->assertOk()
-            ->assertSee('type="date" name="document_date"', false)
-            ->assertSee('type="date" name="handover_date"', false)
-            ->assertSee('type="date" name="received_date" value=""', false)
-            ->assertSee('window.flatpickr(', false)
+            ->assertSee('name="document_date"', false)
+            ->assertSee('type="date"', false);
+
+        $html = $page->getContent();
+        $this->assertMatchesRegularExpression('/<input(?=[^>]*type="date")(?=[^>]*name="handover_date")[^>]*>/', $html);
+        $this->assertMatchesRegularExpression('/<input(?=[^>]*type="date")(?=[^>]*name="received_date")[^>]*>/', $html);
+        // An optional date must not arrive pre-filled: no value attribute at all.
+        $this->assertDoesNotMatchRegularExpression('/<input(?=[^>]*name="received_date")(?=[^>]*value="[^"]+")[^>]*>/', $html);
+
+        $page->assertSee('window.flatpickr(', false)
             ->assertDontSee('defaultDate:', false);
 
-        $this->actingAs($support)
+        $page = $this->actingAs($support)
             ->get(route('documents.create', $this->asset))
-            ->assertOk()
-            ->assertSee('type="date" name="generated_date"', false)
-            ->assertSee('window.flatpickr(', false)
+            ->assertOk();
+
+        $this->assertMatchesRegularExpression('/<input(?=[^>]*type="date")(?=[^>]*name="generated_date")[^>]*>/', $page->getContent());
+
+        $page->assertSee('window.flatpickr(', false)
             ->assertDontSee('defaultDate:', false);
     }
 
@@ -279,11 +287,14 @@ class DocumentGenerationTest extends TestCase
 
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($admin)->get(route('documents.generate', ['asset' => $this->asset]))
+        $page = $this->actingAs($admin)->get(route('documents.generate', ['asset' => $this->asset]))
             ->assertOk()
-            ->assertSee('<select name="sender_entity"', false)
-            ->assertSee('<select name="receiver_entity"', false)
-            ->assertSee('Anak Perusahaan')
+            ->assertSee('name="sender_entity"', false)
+            ->assertSee('<select', false);
+
+        $this->assertMatchesRegularExpression('/<select(?=[^>]*name="receiver_entity")[^>]*>/', $page->getContent());
+
+        $page->assertSee('Anak Perusahaan')
             // The branch is its own field now rather than "Company / Jakarta"
             // mashed into one string that matches nothing.
             ->assertSee('name="receiver_location"', false);
@@ -431,7 +442,23 @@ class DocumentGenerationTest extends TestCase
 
         $form = file_get_contents(resource_path('views/documents/pdf/_form.blade.php')) ?: '';
         $this->assertStringNotContainsString('Mengetahui', $form);
-        $this->assertSame(2, substr_count($form, 'class="sign-cell-role"'));
+
+        // Two signature boxes, rendered: the source is a loop now, so the
+        // count has to come from the output, not from literal occurrences in
+        // the template file.
+        $document = Document::firstOrFail();
+        $html = view('documents.pdf.fat', ['document' => $document->payload + [
+            'number' => $document->document_number,
+            'nomor_surat' => $document->document_number,
+            'signature_image_data' => null,
+            'copy' => config('documents.copy.FAT'),
+            'type' => 'FAT',
+        ]])->render();
+
+        $this->assertSame(2, substr_count($html, 'class="sign-cell-role"'));
+        $this->assertStringNotContainsString('Mengetahui', $html);
+        // The boxes follow the A/B party order: FAT opens with the sender.
+        $this->assertLessThan(strpos($html, 'Budi Penerima'), strpos($html, 'Andi Penyerah'));
     }
 
     public function test_role_choice_and_employee_name_are_on_the_generate_form(): void

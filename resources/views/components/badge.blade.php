@@ -1,16 +1,16 @@
-@props(['variant' => 'gray', 'dot' => false])
+@props(['variant' => 'gray', 'dot' => false, 'size' => 'default'])
 @php
 $colors = [
-    'brand' => 'bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400',
-    'success' => 'bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-500',
-    'error' => 'bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-500',
-    'warning' => 'bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-500',
-    'orange' => 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-500',
-    'danger' => 'bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-500',
-    'gray' => 'bg-gray-100 text-gray-600 dark:bg-gray-700/50 dark:text-gray-300',
+    'brand'   => 'bg-[#EFF4FF] text-[#264CA0] border border-[#BFD3FD] dark:bg-brand-500/15 dark:text-brand-300 dark:border-brand-500/30',
+    'success' => 'bg-[#ECFDF3] text-[#067647] border border-[#ABEFC6] dark:bg-success-500/15 dark:text-success-400 dark:border-success-500/30',
+    'error'   => 'bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] dark:bg-error-500/15 dark:text-error-400 dark:border-error-500/30',
+    'warning' => 'bg-[#FFFAEB] text-[#B54708] border border-[#FEDF89] dark:bg-warning-500/15 dark:text-warning-400 dark:border-warning-500/30',
+    'orange'  => 'bg-[#FFF6ED] text-[#C2410C] border border-[#FDDCAB] dark:bg-orange-500/15 dark:text-orange-400 dark:border-orange-500/30',
+    'danger'  => 'bg-[#FEF3F2] text-[#B42318] border border-[#FECDCA] dark:bg-error-500/15 dark:text-error-400 dark:border-error-500/30',
+    'gray'    => 'bg-[#F1F2F4] text-[#5A5F6B] border border-[#E3E4E9] dark:bg-gray-700/60 dark:text-gray-300 dark:border-gray-700',
 ];
 @endphp
-<span {{ $attributes->class(['inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-theme-xs font-medium transition-colors duration-200', $colors[$variant] ?? $colors['gray']]) }}>
-    @if($dot)<span @class(['h-1.5 w-1.5 rounded-full bg-current', 'pulse-dot' => in_array($variant, ['success', 'error'], true)])></span>@endif
+<span {{ $attributes->class(['badge inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.4px]', $colors[$variant] ?? $colors['gray']]) }}>
+    @if($dot)<span class="h-1.5 w-1.5 rounded-full bg-current opacity-80"></span>@endif
     {{ $slot }}
 </span>

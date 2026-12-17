@@ -66,27 +66,28 @@ class DashboardController extends Controller
      */
     private function fleetStatus(): array
     {
-        $tokens = AgentApiToken::where('is_active', true)->get(['id', 'last_used_at']);
+        // Counted in the database instead of loading every token and looping
+        // over it in PHP: this runs on every dashboard visit, and the fleet can
+        // be hundreds of rows. A token that has never reported stays offline.
+        $cutoff = now()->subMinutes(5);
 
-        $online = 0;
-        $stale = 0;
+        $counts = AgentApiToken::query()
+            ->where('is_active', true)
+            ->selectRaw(
+                'count(*) as total,
+                 coalesce(sum(case when last_used_at > ? then 1 else 0 end), 0) as online,
+                 coalesce(sum(case when last_used_at is not null and last_used_at <= ? then 1 else 0 end), 0) as stale',
+                [$cutoff, $cutoff]
+            )
+            ->first();
 
-        foreach ($tokens as $token) {
-            if ($token->last_used_at === null) {
-                continue;
-            }
-
-            if ($token->last_used_at->gt(now()->subMinutes(5))) {
-                $online++;
-            } else {
-                $stale++;
-            }
-        }
+        $online = (int) $counts->online;
+        $stale = (int) $counts->stale;
 
         return [
             'online' => $online,
             'stale' => $stale,
-            'offline' => $tokens->count() - $online - $stale,
+            'offline' => (int) $counts->total - $online - $stale,
             'pending_commands' => AgentCommand::where('status', 'pending')->count(),
             'recent_audits' => ActivityLog::where('source', 'Audit Agent')
                 ->where('created_at', '>=', now()->subDay())
@@ -121,20 +122,27 @@ class DashboardController extends Controller
             ->havingRaw('count(*) > 1')
             ->get();
 
+        // The four plain counters used to be four separate full scans of the
+        // assets table. They are independent conditions on the same rows, so
+        // one scan with conditional sums returns all four.
+        $counts = Asset::query()->selectRaw(
+            'sum(case when warranty_until is not null and warranty_until between ? and ? then 1 else 0 end) as warranty_expiring,
+             sum(case when serial_number is null or serial_number = \'\' then 1 else 0 end) as missing_serial,
+             sum(case when asset_id is null or asset_id = \'\' then 1 else 0 end) as missing_asset_id,
+             sum(case when purchase_year is not null and (purchase_year + coalesce(useful_life_years, 0)) <= ? then 1 else 0 end) as retirement_due',
+            [now()->startOfDay(), now()->addDays(60), now()->year]
+        )->first();
+
         return [
-            'warranty_expiring' => Asset::whereNotNull('warranty_until')
-                ->whereBetween('warranty_until', [now()->startOfDay(), now()->addDays(60)])
-                ->count(),
+            'warranty_expiring' => (int) $counts->warranty_expiring,
             'not_audited' => Asset::doesntHave('audits')->count(),
             'audit_mismatch' => AssetAudit::where('result', '!=', 'MATCH')
                 ->distinct()
                 ->count('asset_id'),
-            'missing_serial' => Asset::where(fn ($q) => $q->whereNull('serial_number')->orWhere('serial_number', ''))->count(),
-            'missing_asset_id' => Asset::where(fn ($q) => $q->whereNull('asset_id')->orWhere('asset_id', ''))->count(),
+            'missing_serial' => (int) $counts->missing_serial,
+            'missing_asset_id' => (int) $counts->missing_asset_id,
             'duplicate_serial' => $duplicateSerials->count(),
-            'retirement_due' => Asset::whereNotNull('purchase_year')
-                ->whereRaw('(purchase_year + coalesce(useful_life_years, 0)) <= ?', [now()->year])
-                ->count(),
+            'retirement_due' => (int) $counts->retirement_due,
             'audit_stale' => Asset::has('audits')
                 ->whereDoesntHave('audits', fn ($q) => $q->where('audit_date', '>=', now()->subMonths(6)))
                 ->count(),

@@ -17,62 +17,37 @@ use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\MicrosoftDirectoryController;
 use App\Http\Controllers\QrController;
 use App\Http\Controllers\RemoteController;
+use App\Http\Controllers\RemoteSessionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceMonitorController;
 use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\TransferController;
+use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\Asset;
-use App\Models\AssetCategory;
-use App\Models\AssetStatus;
-use App\Models\Company;
 use App\Models\DocumentTemplate as Template;
-use App\Models\Location;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
+use App\Support\SampleAsset;
 use Illuminate\Support\Facades\Route;
-
-// One sample asset shared by the three template-preview routes. It must be a
-// plain model, not a factory `make()`: factories can create lookup rows, and an
-// unauthenticated preview 500'd on a fresh database because of it.
-// Routes can be loaded more than once in a single process (tests, route cache),
-// so guard the declaration to avoid a fatal "cannot redeclare" error.
-if (! function_exists('tracker_sample_asset')) {
-    function tracker_sample_asset(): Asset
-    {
-        $asset = new Asset([
-            'asset_id' => 'LAPTOP-0001',
-            'brand' => 'Lenovo',
-            'model' => 'ThinkPad X1 Carbon Gen 11',
-            'serial_number' => 'PF123456',
-            'hostname' => 'LAPTOP-0001',
-            'processor' => 'Intel Core i7-1365U',
-            'ram' => '16 GB',
-            'storage' => '512 GB SSD',
-            'os_version' => 'Windows 11 Pro 23H2',
-        ]);
-
-        $asset->setRelation('company', new Company(['name' => 'PT. MAHAKARYA SUKSES INDONESIA']));
-        $asset->setRelation('category', new AssetCategory(['name' => 'Laptop']));
-        $asset->setRelation('status', new AssetStatus(['name' => 'Active']));
-        $asset->setRelation('location', new Location(['name' => 'Head Office']));
-        $asset->setRelation('currentUser', new User([
-            'name' => 'Budi Santoso', 'employee_id' => 'EMP001',
-            'department' => 'IT Support', 'email' => 'budi@mito.co.id',
-        ]));
-        $asset->setRelation('adminItPic', new User([
-            'name' => 'Ahmad IT', 'employee_id' => 'IT001',
-            'department' => 'IT Infrastructure', 'email' => 'ahmad@mito.co.id',
-        ]));
-
-        return $asset;
-    }
-}
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
 Route::post('/login', [AuthController::class, 'login'])->middleware('guest');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+
+// Self-service password reset. The POST endpoints are throttled: without it the
+// reset mailer is a free way to flood an inbox or hammer the broker.
+Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
+    ->name('password.email')
+    ->middleware(['guest', 'throttle:6,1']);
+Route::get('/reset-password/{token}', [AuthController::class, 'showResetForm'])
+    ->name('password.reset')
+    ->middleware('guest');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    ->name('password.store')
+    ->middleware(['guest', 'throttle:6,1']);
 
 // Microsoft Entra ID SSO (PRD §12, §38) — only functional when ENTRA_ENABLED=true.
 Route::get('/auth/microsoft', [AuthController::class, 'microsoftRedirect'])->name('auth.microsoft')->middleware('guest');
@@ -93,7 +68,7 @@ Route::get('/agent/releases/{release}/download', [AgentReleaseController::class,
 Route::get('/templates/{template}/preview/download', function (Template $template, DocumentGenerationService $service) {
     abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
-    $asset = tracker_sample_asset();
+    $asset = SampleAsset::make();
 
     $payload = $service->buildPayload($asset, $template->document_type, [
         'document_date' => now()->toDateString(),
@@ -192,6 +167,27 @@ Route::middleware('auth')->group(function () {
     Route::post('/assets/{asset}/agent-scan', [AssetController::class, 'agentScan'])->name('assets.audit.agent.scan');
     Route::post('/assets/{asset}/remote', [RemoteController::class, 'remote'])->name('assets.remote');
 
+    // Remote session management (Rust Remote engine).
+    //
+    // The asset-scoped JSON index stays asset-scoped; everything below binds
+    // {session} to a RemoteSession row. The earlier /agent/{token}/...
+    // variants passed an agent token where the controller type-hinted a
+    // RemoteSession, so they could never resolve - and they duplicated the
+    // route names declared further down.
+    Route::middleware('can:view-any,App\Models\Asset')->group(function () {
+        Route::get('/assets/{asset}/remote-sessions', [RemoteSessionController::class, 'index'])->name('assets.remote-sessions');
+    });
+
+    // Management pages (HTML). Declared before the POSTs only for symmetry -
+    // none of the paths collide - and each action authorizes inside the
+    // controller via RemoteSessionPolicy.
+    Route::get('/remote-sessions', [RemoteSessionController::class, 'indexPage'])->name('remote-sessions.index');
+    Route::get('/remote-sessions/{session}/viewer', [RemoteSessionController::class, 'viewer'])->name('remote-sessions.viewer');
+    Route::get('/remote-sessions/{session}', [RemoteSessionController::class, 'showPage'])->name('remote-sessions.show');
+    Route::post('/remote-sessions/{session}/connect', [RemoteSessionController::class, 'connect'])->name('remote-sessions.connect');
+    Route::post('/remote-sessions/{session}/rotate', [RemoteSessionController::class, 'rotate'])->name('remote-sessions.rotate');
+    Route::post('/remote-sessions/{session}/revoke', [RemoteSessionController::class, 'revoke'])->name('remote-sessions.revoke');
+
     Route::resource('assets/{asset}/documents', DocumentController::class)->only(['create', 'store', 'destroy']);
 
     Route::get('/assets/{asset}/documents/generate', [DocumentController::class, 'generate'])->name('documents.generate');
@@ -211,7 +207,7 @@ Route::middleware('auth')->group(function () {
         $type = strtoupper($type);
         abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
-        $asset = tracker_sample_asset();
+        $asset = SampleAsset::make();
 
         $payload = $service->buildPayload($asset, $type, [
             'document_date' => now()->toDateString(),
@@ -239,7 +235,7 @@ Route::middleware('auth')->group(function () {
         $type = strtoupper($type);
         abort_unless(in_array($type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
-        $asset = tracker_sample_asset();
+        $asset = SampleAsset::make();
 
         $payload = $service->buildPayload($asset, $type, [
             'document_date' => now()->toDateString(),
@@ -290,7 +286,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/templates/{template}/preview', function (Template $template, DocumentGenerationService $service) {
         abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
-        $asset = tracker_sample_asset();
+        $asset = SampleAsset::make();
 
         $payload = $service->buildPayload($asset, $template->document_type, [
             'document_date' => now()->toDateString(),
@@ -342,7 +338,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/templates/{template}/preview/data', function (Template $template, DocumentGenerationService $service) {
         abort_unless(in_array($template->document_type, ['FAT', 'BAST', 'REPAIR', 'DISPOSAL', 'JUALBELI']), 404);
 
-        $asset = tracker_sample_asset();
+        $asset = SampleAsset::make();
 
         $payload = $service->buildPayload($asset, $template->document_type, [
             'document_date' => now()->toDateString(),
@@ -434,13 +430,14 @@ Route::middleware('auth')->group(function () {
         // be prefetched or crawled should not be able to power a laptop on.
         Route::post('/agent/{token}/wake', [AgentFleetController::class, 'wake'])->name('agent.wake');
         Route::post('/agent/{token}/power', [AgentFleetController::class, 'power'])->name('agent.power');
-        // Reads the live UltraViewer credentials from this laptop and opens the
-        // same progress dialog the asset page used to own.
+        // One POST for every remote tool in the dropdown. The selected tool is
+        // in the form body; RustDesk and MeshCentral answer with a URL to open,
+        // UltraViewer queues a credential read the dialog watches.
         Route::post('/agent/{token}/remote', [RemoteController::class, 'remoteToken'])->name('agent.remote');
 
-        // A .rdp file the browser hands to the operator. It only reads, so it
-        // is a GET - the browser downloads it and Windows opens it.
-        Route::get('/agent/{token}/rdp', [AgentFleetController::class, 'remoteDesktop'])->name('agent.rdp');
+        // Session-scoped remote-session actions live at /remote-sessions/...
+        // (see the group near the asset routes): they bind a RemoteSession row,
+        // not an agent token.
 
         // Polled by the progress modal while an action runs. Declared before the
         // token-scoped routes for the same reason as the others: "commands" must
@@ -477,6 +474,11 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:manage-users')->group(function () {
         Route::get('/services', [ServiceMonitorController::class, 'index'])->name('services.index');
         Route::get('/services/health.json', [ServiceMonitorController::class, 'json'])->name('services.health');
+
+        // Recycle bin: archived assets and revoked devices, restore or purge.
+        Route::get('/trash', [TrashController::class, 'index'])->name('trash.index');
+        Route::post('/trash/assets/{asset}/restore', [TrashController::class, 'restoreAsset'])->name('trash.assets.restore');
+        Route::post('/trash/devices/{token}/restore', [TrashController::class, 'restoreDevice'])->name('trash.devices.restore');
     });
 
     Route::middleware('can:manage-master-data')->group(function () {

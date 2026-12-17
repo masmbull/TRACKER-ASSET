@@ -30,20 +30,23 @@
     <form method="GET" action="{{ route('assets.index') }}">
         <div class="flex flex-col gap-3 sm:flex-row">
             <div class="flex-1 relative">
-                <span class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2">
-                    <x-icon name="search" class="h-5 w-5 shrink-0 text-gray-400" />
+                <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">
+                    <x-icon name="search" class="h-4 w-4" />
                 </span>
-                <input type="search" x-model="query" autocomplete="off"
-                       placeholder="Search assets in this page..."
-                       class="dark:bg-dark-900 w-full rounded-lg border border-gray-200 bg-transparent py-2.5 pl-12 pr-4 text-theme-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:ring-brand-500/10 focus:ring-3 focus:outline-none dark:border-gray-800 dark:text-white/90 dark:placeholder:text-white/30">
+                <x-input type="search" x-model="query" autocomplete="off"
+                       class="pl-9"
+                       placeholder="Search assets on this page…" />
             </div>
-            <div class="grid grid-cols-3 gap-2 sm:flex">
-                <x-button type="button" variant="secondary" size="md" class="w-full sm:w-auto" @click="showFilters = !showFilters">Filters</x-button>
-                <x-button type="button" size="md" class="w-full sm:w-auto" @click="resetFilters()">Reset</x-button>
+            <div class="flex items-center gap-2">
+                <x-button type="button" variant="secondary" size="sm" @click="showFilters = !showFilters">
+                    <x-icon name="filter" class="h-4 w-4" />
+                    Filters
+                </x-button>
+                <x-button type="button" variant="secondary" size="sm" @click="resetFilters()">Reset</x-button>
             </div>
         </div>
 
-        <div x-show="showFilters" x-collapse x-cloak class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div x-show="showFilters" x-collapse x-cloak class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <x-select x-model="status" label="Status">
                 <option value="">All</option>
                 @foreach($statuses as $status)
@@ -75,73 +78,104 @@
             </x-select>
         </div>
         <div x-show="showFilters" x-collapse x-cloak class="mt-3">
-            <label class="inline-flex items-center gap-2 text-theme-sm text-gray-600 dark:text-gray-400 cursor-pointer">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" name="archived" value="include" {{ request('archived') === 'include' ? 'checked' : '' }}
                        onchange="this.form.requestSubmit()"
-                       class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/10">
-                Include archived assets
+                       class="h-4 w-4 rounded-[3px] border-gray-300 text-brand-500 focus:ring-brand-500/20">
+                <span class="text-[13px] text-[#5A5F6B] dark:text-gray-400">Include archived assets</span>
             </label>
         </div>
     </form>
 
-    <p class="mt-3 text-theme-xs text-gray-400">
-        <span x-text="visible"></span> of {{ $assets->count() }} on this page shown · search and filters run in your browser
+    <p class="mt-3 text-[12px] text-[#98A2B3]">
+        <span x-text="visible"></span> of {{ $assets->count() }} on this page · search runs in your browser
     </p>
 </x-card>
 
 @if($assets->count() > 0)
-    <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        @foreach($assets as $asset)
-            @php
-                $badgeMap = ['Active' => 'success', 'Available' => 'brand', 'Assigned' => 'warning', 'Repair' => 'orange', 'Retired' => 'gray', 'Disposed' => 'error'];
-                $searchText = mb_strtolower(implode(' ', array_filter([
-                    $asset->asset_id, $asset->serial_number, $asset->hostname,
-                    $asset->brand, $asset->model, $asset->currentUser?->name,
-                    $asset->location?->name, $asset->company?->name,
-                    $asset->category?->name, $asset->status?->name,
-                ])));
-            @endphp
-            <article class="asset-card group cursor-pointer rounded-xl border border-gray-200 bg-white p-3 shadow-theme-xs transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-theme-md dark:border-gray-800 dark:bg-gray-900 flex flex-col"
-                     role="button" tabindex="0"
-                     data-search="{{ $searchText }}"
-                     data-status="{{ $asset->status?->id }}"
-                     data-category="{{ $asset->category?->id }}"
-                     data-company="{{ $asset->company?->id }}"
-                     data-location="{{ $asset->location?->id }}"
-                     @click="$dispatch('open-modal', 'asset-{{ $asset->id }}')"
-                     @keydown.enter.prevent="$dispatch('open-modal', 'asset-{{ $asset->id }}')">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="truncate text-theme-sm font-bold text-brand-600 dark:text-brand-400">{{ $asset->asset_id }}</p>
-                        <p class="mt-0.5 truncate text-theme-xs text-gray-500 dark:text-gray-400">{{ $asset->category?->name ?? '—' }}</p>
-                    </div>
-                    @if($asset->status)
-                        <x-badge :variant="$badgeMap[$asset->status->name] ?? 'gray'">{{ $asset->status->name }}</x-badge>
-                    @endif
-                </div>
+    <x-card class="overflow-hidden">
+        <div class="w-full overflow-x-auto">
+            <table class="table-enterprise">
+                <thead>
+                    <tr>
+                        <th>Asset</th>
+                        <th>Brand / Model</th>
+                        <th>Serial / Host</th>
+                        <th>User</th>
+                        <th>Status</th>
+                        <th>QR</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($assets as $asset)
+                        @php
+                            $badgeMap = ['Active' => 'success', 'Available' => 'brand', 'Assigned' => 'warning', 'Repair' => 'orange', 'Retired' => 'gray', 'Disposed' => 'error'];
+                            $searchText = mb_strtolower(implode(' ', array_filter([
+                                $asset->asset_id, $asset->serial_number, $asset->hostname,
+                                $asset->brand, $asset->model, $asset->currentUser?->name,
+                                $asset->location?->name, $asset->company?->name,
+                                $asset->category?->name, $asset->status?->name,
+                            ])));
+                        @endphp
+                        <tr class="asset-card group cursor-pointer align-top"
+                            tabindex="0"
+                            data-search="{{ $searchText }}"
+                            data-status="{{ $asset->status?->id }}"
+                            data-category="{{ $asset->category?->id }}"
+                            data-company="{{ $asset->company?->id }}"
+                            data-location="{{ $asset->location?->id }}"
+                            @click="$dispatch('open-modal', 'asset-{{ $asset->id }}')"
+                            @keydown.enter.prevent="$dispatch('open-modal', 'asset-{{ $asset->id }}')">
 
-                <p class="mt-2 truncate text-theme-sm font-semibold text-gray-800 dark:text-white">{{ trim(($asset->brand ?? '').' '.($asset->model ?? '')) ?: '—' }}</p>
-                <dl class="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-theme-xs">
-                    <dt class="text-gray-400">S/N</dt><dd class="truncate font-mono text-gray-600 dark:text-gray-300">{{ $asset->serial_number ?: '—' }}</dd>
-                    <dt class="text-gray-400">Host</dt><dd class="truncate font-mono text-gray-600 dark:text-gray-300">{{ $asset->hostname ?: '—' }}</dd>
-                    <dt class="text-gray-400">User</dt><dd class="truncate text-gray-600 dark:text-gray-300">{{ $asset->currentUser?->name ?: '—' }}</dd>
-                </dl>
+                            <td class="min-w-[150px]">
+                                <p class="font-semibold text-brand-600 dark:text-brand-400">{{ $asset->asset_id }}</p>
+                                <p class="mt-0.5 text-theme-xs text-gray-500 dark:text-gray-400">{{ $asset->category?->name ?? '—' }}</p>
+                            </td>
 
-                <div class="mt-2 flex items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-800">
-                    <span class="text-theme-xs font-medium text-brand-500 group-hover:text-brand-600">Details →</span>
-                    @if($asset->hasQr())
-                        <span class="inline-flex items-center gap-1 rounded-full bg-success-50 px-1.5 py-0.5 text-[10px] font-medium text-success-700 dark:bg-success-500/10 dark:text-success-300"><span class="h-1.5 w-1.5 rounded-full bg-success-500"></span> QR</span>
-                    @else
-                        <span class="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500 dark:bg-gray-800">No QR</span>
-                    @endif
-                </div>
-            </article>
-        @endforeach
-    </div>
+                            <td class="min-w-[150px] break-words">
+                                {{ trim(($asset->brand ?? '').' '.($asset->model ?? '')) ?: '—' }}
+                            </td>
 
-    {{-- Dialogs live outside the card grid: x-modal's outer wrapper is a real
-         element, so leaving it inside the grid consumed a cell and pushed every
-         following card into the wrong column. --}}
+                            <td class="min-w-[130px] font-mono text-theme-xs">
+                                <p class="break-all text-gray-600 dark:text-gray-300">{{ $asset->serial_number ?: '—' }}</p>
+                                <p class="break-all text-gray-400">{{ $asset->hostname ?: '—' }}</p>
+                            </td>
+
+                            <td class="min-w-[110px] break-words">
+                                {{ $asset->currentUser?->name ?: '—' }}
+                            </td>
+
+                            <td class="whitespace-nowrap">
+                                @if($asset->status)
+                                    <x-badge :variant="$badgeMap[$asset->status->name] ?? 'gray'">{{ $asset->status->name }}</x-badge>
+                                @endif
+                            </td>
+
+                            <td class="whitespace-nowrap">
+                                @if($asset->hasQr())
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-success-50 px-1.5 py-0.5 text-[10px] font-medium text-success-700 dark:bg-success-500/10 dark:text-success-300"><span class="h-1.5 w-1.5 rounded-full bg-success-500"></span> QR</span>
+                                @else
+                                    <span class="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500 dark:bg-gray-800">No QR</span>
+                                @endif
+                            </td>
+
+                            <td class="text-right">
+                                <button type="button"
+                                        class="rounded-[3px] px-2 py-1 text-theme-sm font-semibold text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                                        @click.stop="$dispatch('open-modal', 'asset-{{ $asset->id }}')">
+                                    Details
+                                </button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </x-card>
+
+    {{-- Dialogs live outside the table: x-modal's outer wrapper is a real
+         element, so leaving it inside the table would break the markup. --}}
     @foreach($assets as $asset)
         <x-modal id="asset-{{ $asset->id }}" title="{{ $asset->asset_id }} · {{ trim(($asset->brand ?? '').' '.($asset->model ?? '')) }}" maxWidth="lg">
                 <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-theme-sm sm:grid-cols-2">
@@ -194,7 +228,7 @@
         </x-modal>
     @endforeach
 
-    <div x-show="visible === 0" x-cloak class="mt-4 rounded-2xl border border-dashed border-gray-300 p-10 text-center text-theme-sm text-gray-400 dark:border-gray-700">
+    <div x-show="visible === 0" x-cloak class="mt-4 rounded-[4px] border border-dashed border-gray-300 p-10 text-center text-theme-sm text-gray-400 dark:border-gray-700">
         No asset on this page matches the current search and filters.
     </div>
 

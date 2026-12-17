@@ -264,6 +264,23 @@ memory_limit=512M\n\
 max_execution_time=120\n' \
     > /usr/local/etc/php/conf.d/zz-tracker-uploads.ini
 
+# OPcache capacity for a Laravel app with a full vendor tree.
+#
+# OPcache is already on in the base image, but with its defaults tuned for a
+# small script set: 128 MB of cache and 10 000 accelerated files. Laravel plus
+# its dependencies is larger than that, so part of the code is evicted and
+# recompiled on almost every request - the opposite of what OPcache is for.
+# Raised here so every worker keeps the whole application compiled.
+#
+# validate_timestamps is left at its default on purpose: the production image
+# is immutable, but the same image is also used by the local compose stack with
+# the source bind-mounted, and a developer editing a file must see the change
+# without restarting the container.
+RUN printf 'opcache.memory_consumption=256\n\
+opcache.interned_strings_buffer=32\n\
+opcache.max_accelerated_files=20000\n' \
+    > /usr/local/etc/php/conf.d/zz-tracker-opcache.ini
+
 # Container start-up: migrations, seeding, then the real process.
 #
 # Copied from the source (which the build ignores nothing of here), made

@@ -6,7 +6,9 @@ use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\AgentRelease;
 use App\Models\User;
+use App\Support\AgentBootstrap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -173,8 +175,8 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_updating_one_device_targets_only_that_device(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.0.0');
-        $other = $this->makeToken('MITO-0002', '1.1.0');
+        $target = $this->makeToken('MITO-0001', '1.7.52');
+        $other = $this->makeToken('MITO-0002', '1.7.52');
 
         $this->actingAs($admin)
             ->from(route('agent.fleet'))
@@ -193,34 +195,78 @@ class AgentReleaseTrackingTest extends TestCase
         ]);
     }
 
-    /** The payload must point at the real download route, not a retired script. */
+    /**
+     * The built-in updater of 1.7.44 resumes a partial download with a Range
+     * the new binary cannot satisfy (416); 1.7.45/1.7.46 still cannot swap the
+     * exe because the folder denies Delete; 1.7.47-1.7.51 could leave a machine
+     * with no tray or no daemon after a swap. Every build before 1.7.52 takes
+     * the SYSTEM bootstrap path instead of that updater.
+     */
     public function test_an_old_agent_gets_a_bootstrap_script_instead_of_the_builtin_update(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        AgentRelease::ship('1.7.40');
-        $old = $this->makeToken('MITO-0001', '1.7.38');
+        AgentRelease::ship('1.7.52');
+        $old = $this->makeToken('MITO-0001', '1.7.44');
 
         $this->actingAs($admin)->postJson(route('agent.updateOne', $old))->assertOk();
 
         $command = AgentCommand::where('agent_token_id', $old->id)->firstOrFail();
         $this->assertSame('script', $command->command);
         $this->assertSame('agent-bootstrap', $command->payload['notes']);
-        $this->assertSame('current-user', $command->payload['run_as']);
+        $this->assertSame('system', $command->payload['run_as']);
         $this->assertSame(900, $command->payload['timeout_seconds']);
         $this->assertStringContainsString(
-            URL::route('agent.download.latest'),
+            AgentBootstrap::downloadUrl(),
             $command->payload['script_body']
         );
+        // The helper has to clear the inherited deny and stop the orphan staging
+        // processes before it can replace the exe.
+        $body = $command->payload['script_body'];
+        $this->assertStringContainsString('GetAccessRules', $body);
+        $this->assertStringContainsString('_new_TrackerAgent*', $body);
+        $this->assertStringContainsString('MitoAuditTrackerGuard', $body);
+        // Artifacts go to a readable location; the old SYSTEM %TEMP% made a
+        // failed swap impossible to trace.
+        $this->assertStringContainsString("MITO\bootstrap'", $body);
+        $this->assertStringContainsString("'bootstrap.log'", $body);
+        // Killing by ExecutablePath misses the SYSTEM daemon (empty path), which
+        // is exactly what kept the exe locked and made the copy fail.
+        $this->assertStringContainsString("\$_.Name -like 'TrackerAgent*'", $body);
+        $this->assertStringContainsString('Copy failed after 10 attempts', $body);
+        // The repair must also restore the SYSTEM task and guard, otherwise the
+        // machine loses its agent on the next reboot.
+        $this->assertStringContainsString("'--install-service'", $body);
         $this->assertSame(
-            hash('sha256', $command->payload['script_body']),
+            hash('sha256', $body),
             $command->payload['sha256']
+        );
+    }
+
+    /** 1.7.52 itself has the fixed updater and takes the normal fast path. */
+    public function test_a_current_agent_uses_the_builtin_update(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        // The device runs 1.7.52 (fixed updater) and the server serves 1.7.53:
+        // behind, but not old enough for the bootstrap.
+        AgentRelease::ship('1.7.53');
+        $current = $this->makeToken('MITO-0002', '1.7.52');
+
+        $this->actingAs($admin)->postJson(route('agent.updateOne', $current))->assertOk();
+
+        $command = AgentCommand::where('agent_token_id', $current->id)->firstOrFail();
+        $this->assertSame('update', $command->command);
+        // queueUpdate pins the shipped build in the URL to bypass a proxy
+        // cache; the release row alone is not what the agent will download.
+        $this->assertSame(
+            AgentBootstrap::downloadUrl(AgentBootstrap::shippedVersion()),
+            $command->payload['url'] ?? null
         );
     }
 
     public function test_a_per_device_update_carries_the_download_url(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.0.0');
+        $target = $this->makeToken('MITO-0001', '1.7.52');
 
         $this->actingAs($admin)->post(route('agent.updateOne', $target));
 
@@ -229,10 +275,72 @@ class AgentReleaseTrackingTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame(
-            URL::route('agent.download.latest'),
+            AgentBootstrap::downloadUrl(AgentBootstrap::shippedVersion()),
             $command->payload['url'] ?? null,
             'the agent has to be told where to pull the binary from'
         );
+    }
+
+    /**
+     * A lagging release registry must not queue an update the agent will refuse.
+     *
+     * Observed: a laptop updated out-of-band ran 1.7.57 while the server still
+     * served 1.7.55. Clicking Update started a 160 MB download that ended in
+     * "Server build 1.7.55 is not newer than installed 1.7.57". The guard now
+     * compares the device against the served build before queueing anything.
+     */
+    public function test_update_is_not_queued_for_a_device_newer_than_the_served_release(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->shipReleaseWithBinary('1.7.55');
+        $device = $this->makeToken('MITO-0001', '1.7.57');
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('agent.updateOne', $device))
+            ->assertStatus(422);
+
+        $this->assertFalse($response->json('ok'));
+        $this->assertStringContainsString('1.7.55', (string) $response->json('message'));
+        $this->assertDatabaseMissing('agent_commands', [
+            'agent_token_id' => $device->id,
+            'command' => 'update',
+        ]);
+    }
+
+    /** The agent refuses an equal build too, so the server must not send it. */
+    public function test_update_is_not_queued_for_a_device_already_on_the_served_release(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->shipReleaseWithBinary('1.7.52');
+        $device = $this->makeToken('MITO-0001', '1.7.52');
+
+        $this->actingAs($admin)
+            ->postJson(route('agent.updateOne', $device))
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('agent_commands', [
+            'agent_token_id' => $device->id,
+        ]);
+    }
+
+    /** Update All says why nothing was sent instead of implying a rollout. */
+    public function test_update_all_reports_when_every_device_is_ahead_of_the_served_release(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->shipReleaseWithBinary('1.7.55');
+        $this->makeToken('MITO-0001', '1.7.57');
+        $this->makeToken('MITO-0002', '1.7.58');
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('agent.updateAll'))
+            ->assertOk();
+
+        $this->assertSame([], $response->json('command_ids'));
+        $this->assertStringContainsString('No update was queued', (string) $response->json('message'));
+        $this->assertSame(0, AgentCommand::count());
     }
 
     /**
@@ -245,7 +353,10 @@ class AgentReleaseTrackingTest extends TestCase
     public function test_update_actions_return_a_command_id_for_the_progress_modal(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $target = $this->makeToken('MITO-0001', '1.0.0');
+        $target = $this->makeToken('MITO-0001', '1.7.52');
+        // A separate device behind the shipped build: Update All should still
+        // queue for it even though the other token is already current.
+        $this->makeToken('MITO-0002', '1.7.44');
 
         $one = $this->actingAs($admin)
             ->postJson(route('agent.updateOne', $target));
@@ -293,5 +404,26 @@ class AgentReleaseTrackingTest extends TestCase
             'agent_version' => $version,
             'is_active' => true,
         ]);
+    }
+
+    /**
+     * A release with a stored binary, like the production registry has.
+     *
+     * Without a file the download route falls back to the build baked into the
+     * image, so a row-only release would not reproduce a lagging registry.
+     */
+    private function shipReleaseWithBinary(string $version): AgentRelease
+    {
+        $release = AgentRelease::ship($version);
+        $path = "agent/releases/{$version}.exe";
+        $stub = "MZ\x90\x00stub";
+        Storage::disk('local')->put($path, $stub);
+        $release->update([
+            'file_path' => $path,
+            'file_size' => strlen($stub),
+            'sha256' => hash('sha256', $stub),
+        ]);
+
+        return $release;
     }
 }

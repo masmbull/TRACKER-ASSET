@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AgentCommandApiController;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\User;
+use App\Support\AgentBootstrap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -319,7 +320,7 @@ class ResidentDaemonTest extends TestCase
 
         $this->assertSame('update', $command->command);
         $this->assertSame(
-            route('agent.download.latest'),
+            AgentBootstrap::downloadUrl(),
             $command->payload['url'] ?? null,
             'The update payload must carry the exe download route.'
         );

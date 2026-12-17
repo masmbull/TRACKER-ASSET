@@ -23,7 +23,80 @@
              where case-insensitive matching still cannot bridge the underscore,
              so every multi-word field came back null and was posted as
              "driver_name": null. Software lost installed_at the same way. -->
-          <Version>1.7.44</Version><!-- 1.7.44: self-update resumes a broken download with an
+          <Version>1.7.59</Version><!-- 1.7.59: a SYSTEM-run update left the user-session tray running
+               the old build until the next logon. The swap itself succeeded
+               ("swapped", new exe on disk), but the relaunch branch of the
+               runner only restarts the SYSTEM task, and the command is acked
+               before the swap runs - so the fleet looked done while the tray
+               still showed and executed the previous version. The tray now
+               watches the installed exe and restarts into it when it is
+               replaced by a strictly newer build (never an older restored copy,
+               never an unreadable one), which also makes the ack true a minute
+               later regardless of which process claimed the update.
+               1.7.58: the ten-field asset form stacked both field pairs of a group
+               on one row, so field 3 covered field 1 and the labels overlapped
+               into unreadable text ("Pilih lokasi" over "Pilih perusahaan").
+               Each pair now gets its own row. The form is taller once the rows
+               are real and the installer sizes to content, so its height is
+               capped to the work area and the form's own scroll viewer takes
+               over, keeping Batal / Daftarkan perangkat on screen. An offline
+               check pins the row offset.
+               The updater also refuses a served build that is not newer
+               before downloading it: the response advertises X-Agent-Version,
+               and a lagging release registry used to spend the whole 160 MB
+               transfer before the post-download check said no. The server
+               side stops queueing such an update in the first place.
+               1.7.57: an update can no longer drift into a second installation.
+               The guard always targets the installation root (never a nested or
+               sibling copy), promotes a newer copy back onto the canonical exe
+               instead of running it from its own folder forever, the installer
+               removes nested duplicate installs, and the swap runner ends every
+               agent copy under the root rather than only the current folder's.
+               1.7.56: telemetry reports which remote tools are already present
+               (rustdesk, ultraviewer, meshcentral) plus the RustDesk id from its local
+               config, so the web dropdown auto-scans availability without launching a client.
+               1.7.55: opening UltraViewer from the Remote button also
+               works when UltraViewer is already running - it only reads
+               -i/-p on a fresh start, so the credentials are copied to the
+               clipboard and the running window is raised with a notice.
+               1.7.54: the remote protocol is registered machine-wide
+               by the SYSTEM daemon, so any Windows account on the operator
+               laptop can open UltraViewer from the Remote button.
+               1.7.53: the PDF form prints the real
+               "(IT)"/"(USER)" caption per column, falls back to the configured
+               clause instead of a blank statement, and the signature block has
+               its own space, line and date. The swap runner now renames the
+               running exe instead of killing it.
+               1.7.52: the update swap renames the running exe
+               instead of deleting it, so no agent process has to be killed to
+               make room. A SYSTEM update restarts its task with /End then /Run
+               (a task stuck in Running refused /Run, which is how a machine
+               ended with no agent and no tray). A user-session update restarts
+               the tray on the new build.
+               1.7.51: the guard revives a dead SYSTEM daemon, so
+               elevated scripts stop falling back to a UAC prompt on the user tray.
+               1.7.50: the update swap runner ends the other agent
+               copies (tray + daemon) before replacing the exe. Both held the
+               file open, so every update downloaded 155 MB, fell back, and the
+               device stayed on the old build. One fixed staging name replaces a
+               GUID per attempt, so failed swaps stop piling up.
+               1.7.49: the ten-field asset form is embedded in the
+               installer window as a UserControl instead of a separate popup, so
+               it cannot be lost while the install that needs it keeps running.
+               1.7.48: the installer no longer kills itself. The
+               stop-old-agent step ran "Get-Process TrackerAgent | Stop-Process",
+               and the installer downloaded from Releases is itself named
+               TrackerAgent.exe, so the wizard vanished right after the asset form
+               with no result panel. Its own process id is now excluded.
+               The registration form is also regrouped into sections with a
+               footer hint and a polished asset-code bar.
+               1.7.47: the guard no longer adopts _new_TrackerAgent_*.exe
+               as a build (those orphan processes locked the 155 MB staging files);
+               the install-folder deny no longer inherits into files, so the updater
+               can actually replace the exe; stale staging files and orphan staging
+               processes are cleared on startup, and a failed swap is logged.
+               1.7.46: a 416 on a resumed download restarts it from zero.
+               1.7.44: self-update resumes a broken download with an
                HTTP Range request instead of restarting from zero, so a flaky link no
                longer fails the whole update after ~80 MB.
                1.7.43: status window rebuilt with a red-accent header,

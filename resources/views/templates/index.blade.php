@@ -5,7 +5,7 @@
 @section('content')
 <x-page-header title="Document Templates" subtitle="Manage FAT, BAST, and other document templates.">
     <x-slot:actions>
-        <x-button variant="primary" size="sm" :href="'/templates/create'">+ New Template</x-button>
+        <x-button variant="primary" size="sm" :href="route('templates.create')">+ New Template</x-button>
     </x-slot:actions>
 </x-page-header>
 
@@ -30,18 +30,18 @@
                         </td>
                         <td class="py-3 px-4 text-theme-sm text-gray-600 dark:text-gray-400">{{ is_array($template->template_content) ? count($template->template_content) : 0 }} fields</td>
                         <td class="py-3 px-4">
-                            <button type="button" @click="$dispatch('open-modal', 'toggle-template-{{ $template->id }}')" class="inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-theme-xs font-medium transition-all duration-200 active:scale-95 {{ $template->is_active ? 'bg-success-100 text-success-700 hover:bg-success-200 dark:bg-success-500/10 dark:text-success-300' : 'bg-gray-200 text-gray-600 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300' }}">
-                                <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ $template->is_active ? 'Active' : 'Inactive' }}
-                            </button>
+                            <x-button type="button" variant="{{ $template->is_active ? 'success' : 'gray' }}" size="sm" @click="$dispatch('open-modal', 'toggle-template-{{ $template->id }}')">
+                                <span class="h-1.5 w-1.5 rounded-full bg-current mr-1.5"></span>{{ $template->is_active ? 'Active' : 'Inactive' }}
+                            </x-button>
                         </td>
                         <td class="py-3 px-4">
                             <x-document-preview :document="\App\Models\Document::makePreview($template)" :auto-open="false" class="mr-3">
-                                <button type="button" class="text-theme-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white">Preview</button>
+                                <x-button type="button" variant="ghost" size="sm">Preview</x-button>
                             </x-document-preview>
                             @if($template->is_active)
-                                <button type="button" @click="$dispatch('open-modal', 'use-template-{{ $template->id }}')" class="text-theme-sm font-medium text-brand-600 hover:text-brand-700">Use template</button>
+                                <x-button type="button" variant="brand" size="sm" @click="$dispatch('open-modal', 'use-template-{{ $template->id }}')">Use template</x-button>
                             @endif
-                            <button type="button" @click="$dispatch('open-modal', 'delete-template-{{ $template->id }}')" class="text-theme-sm font-medium text-error-500 hover:text-error-600">Delete</button>
+                            <x-button type="button" variant="danger" size="sm" @click="$dispatch('open-modal', 'delete-template-{{ $template->id }}')">Delete</x-button>
                         </td>
                     </tr>
                 @endforeach
@@ -64,7 +64,7 @@
                 @method('PUT')
 
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" @click="$dispatch('close-modal', 'toggle-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                    <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'toggle-template-{{ $template->id }}')">Cancel</x-button>
                     <x-button type="submit" variant="primary">Confirm</x-button>
                 </div>
             </form>
@@ -77,7 +77,7 @@
             <form method="POST" action="/templates/{{ $template->id }}" class="flex justify-end gap-3 pt-2" data-modal-action data-close-modal="delete-template-{{ $template->id }}">
                 @csrf
                 @method('DELETE')
-                <button type="button" @click="$dispatch('close-modal', 'delete-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'delete-template-{{ $template->id }}')">Cancel</x-button>
                 <x-button type="submit" variant="danger">Delete</x-button>
             </form>
         </div>
@@ -93,15 +93,15 @@
                         <input type="hidden" name="document_type" value="{{ $template->document_type }}">
                         <div>
                             <label for="template-asset-{{ $template->id }}" class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Asset</label>
-                            <select id="template-asset-{{ $template->id }}" data-asset-select required class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                            <x-select id="template-asset-{{ $template->id }}" data-asset-select required>
                                 <option value="">Select an asset</option>
                                 @foreach($assets as $asset)
                                     <option value="{{ $asset->id }}">{{ $asset->asset_id }} · {{ trim(($asset->brand ?? '').' '.($asset->model ?? '')) }}</option>
                                 @endforeach
-                            </select>
+                            </x-select>
                         </div>
                         <div class="flex justify-end gap-3">
-                            <button type="button" @click="$dispatch('close-modal', 'use-template-{{ $template->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                            <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'use-template-{{ $template->id }}')">Cancel</x-button>
                             <x-button type="submit" variant="primary">Continue</x-button>
                         </div>
                     </form>

@@ -1167,7 +1167,9 @@ class LiveFleetTest extends TestCase
 
         $response->assertOk()
             ->assertDownload('TrackerAgent.exe')
-            ->assertHeader('Content-Type', 'application/vnd.microsoft.portable-executable');
+            ->assertHeader('Content-Type', 'application/vnd.microsoft.portable-executable')
+            ->assertHeader('Cache-Control', 'max-age=0, must-revalidate, no-cache, no-store, private')
+            ->assertHeader('X-Agent-Version', 'test-download');
 
         $body = $response->streamedContent();
 

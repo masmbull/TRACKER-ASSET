@@ -28,7 +28,7 @@
             <p class="py-8 text-center text-theme-sm text-gray-400">This template has no fields yet.</p>
         </x-card>
     @else
-        <div class="rounded-2xl border border-brand-100 bg-brand-50 px-4 py-3 dark:border-brand-500/20 dark:bg-brand-500/10">
+        <div class="rounded-[4px] border border-brand-100 bg-brand-50 px-4 py-3 dark:border-brand-500/20 dark:bg-brand-500/10">
             <p class="text-theme-sm font-medium text-brand-700 dark:text-brand-300">
                 This is how the generated document is laid out. Values are filled automatically from the asset register when a document is generated.
             </p>

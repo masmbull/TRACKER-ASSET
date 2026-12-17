@@ -50,6 +50,23 @@ class ScriptPresetsTest extends TestCase
         }
     }
 
+    /**
+     * Set-RegistryValue lives in a separate helper constant. Six presets called
+     * it without including that helper, so they all exited 1 with "term not
+     * recognized" - including Disable USB Storage on a machine that had the
+     * SYSTEM daemon running fine.
+     */
+    public function test_every_preset_that_writes_the_registry_defines_the_helper(): void
+    {
+        foreach ((new \ReflectionClass(ScriptPresets::class))->getConstants() as $name => $body) {
+            if (! is_string($body) || ! str_contains($body, 'Set-RegistryValue')) {
+                continue;
+            }
+
+            $this->assertStringContainsString('function Set-RegistryValue', $body, $name);
+        }
+    }
+
     public function test_preset_metadata_is_consistent(): void
     {
         foreach (ScriptPresets::definitions() as $preset) {

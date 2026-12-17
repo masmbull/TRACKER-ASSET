@@ -76,6 +76,13 @@ public partial class InstallerWindow : Window
     {
         InitializeComponent();
 
+        // The window sizes itself to its content, and the asset form grows by a
+        // row for every field pair. On a small laptop screen that content can be
+        // taller than the display, which would push the form's footer buttons
+        // off-screen. Capping to the work area lets the form's own scroll viewer
+        // scroll instead, with "Batal" and "Daftarkan perangkat" always reachable.
+        MaxHeight = SystemParameters.WorkArea.Height;
+
         // One setup at a time.
         //
         // Opening the downloaded file twice - easy to do, the download bar makes
@@ -476,15 +483,33 @@ public partial class InstallerWindow : Window
         Report(17, "Menunggu pengisian 10 data aset...");
         EndShimmer();
 
-        var dialog = new AgentRegistrationWindow(lookups) { Owner = this };
+        // Inline, not a popup: the form lives in this window, so it cannot be
+        // lost while the install that needs it keeps running in the background.
+        var form = new AgentRegistrationForm(lookups);
+        var completion = new TaskCompletionSource<bool>();
 
-        if (dialog.ShowDialog() != true || dialog.Fields is null)
+        form.Submitted += fields =>
+        {
+            _registrationFields = fields;
+            completion.TrySetResult(true);
+        };
+
+        form.Cancelled += () => completion.TrySetResult(false);
+
+        RegistrationHost.Child = form;
+        RegistrationHost.Visibility = Visibility.Visible;
+
+        var completed = await completion.Task;
+
+        RegistrationHost.Child = null;
+        RegistrationHost.Visibility = Visibility.Collapsed;
+
+        if (!completed || _registrationFields is null)
         {
             ShowFailure("Pendaftaran dibatalkan. Belum ada data perangkat yang dikirim ke server.");
             return false;
         }
 
-        _registrationFields = dialog.Fields;
         BeginShimmer();
         Report(18, "Data aset lengkap; melanjutkan instalasi...");
 
@@ -710,6 +735,16 @@ public partial class InstallerWindow : Window
                 if (stale > 0)
                 {
                     AgentLog.Write($"Removed {stale} stale agent build(s) before installing.");
+                }
+
+                // A duplicate install one level deeper is what made an earlier
+                // update permanent: the newer exe lived in TRACKER\TRACKER while
+                // the canonical file stayed old.
+                var nested = InstallerService.CleanNestedCopies(_installDir);
+
+                if (nested > 0)
+                {
+                    AgentLog.Write($"Removed {nested} nested agent copy(ies) before installing.");
                 }
 
                 if (!TryCopyInstalledExe(sourceExe, destExe))
@@ -999,6 +1034,17 @@ public partial class InstallerWindow : Window
         {
             return;
         }
+
+        // Declining the UAC prompt used to leave a working tray agent that
+        // silently could not run machine-level scripts - every such action then
+        // popped its own UAC on the user machine. Say it out loud instead.
+        System.Windows.MessageBox.Show(
+            "The agent is running as the logged-in user, not as a Windows service.\n\n"
+            + "Actions that need SYSTEM rights (USB policy, services, registry) will ask for UAC on the machine every time.\n\n"
+            + "Re-run the installer and approve the UAC prompt to install the service.",
+            "TrackerAgent",
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Warning);
     }
 
     /// <summary>
@@ -1322,6 +1368,15 @@ public partial class InstallerWindow : Window
                 AgentLog.Write($"Removed {removed} stale agent build(s) before updating.");
             }
 
+            // Same reason as the fresh-install path: a nested duplicate is a
+            // second installation the guard would keep alive forever.
+            var nested = InstallerService.CleanNestedCopies(_installDir);
+
+            if (nested > 0)
+            {
+                AgentLog.Write($"Removed {nested} nested agent copy(ies) before updating.");
+            }
+
             Report(55, $"Menyalin versi {_newVersion}...");
 
             // Same trap as the fresh-install path: when the SYSTEM task owns the
@@ -1485,6 +1540,12 @@ public partial class InstallerWindow : Window
         // PowerShell is launched elevated once and does the whole stop in one
         // prompt, so the operator sees a single UAC dialog instead of a command that
         // quietly does nothing.
+        // The installer from Releases is itself named TrackerAgent.exe. A blind
+        // "Get-Process TrackerAgent | Stop-Process" killed the wizard that had
+        // just run it - the window vanished right after the asset form, with no
+        // success or failure panel. The current process is excluded by id.
+        var self = Environment.ProcessId;
+
         var script = string.Join("; ", new[]
         {
             "foreach ($t in 'MitoAuditTrackerGuard','MitoAuditTrackerService') {" +
@@ -1493,7 +1554,7 @@ public partial class InstallerWindow : Window
             // End the processes themselves as a backstop: a task that was started
             // outside the scheduler, or an orphan whose parent already died, keeps
             // the handle even after the task is ended.
-            "Get-Process TrackerAgent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+            $"Get-Process TrackerAgent -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {self} }} | Stop-Process -Force -ErrorAction SilentlyContinue",
             "Start-Sleep -Milliseconds 800",
         });
 
@@ -2056,7 +2117,7 @@ public partial class InstallerWindow : Window
                 }
             }
 
-            foreach (var pattern in new[] { "_new_TrackerAgent_*", "*.old", "*.tmp" })
+            foreach (var pattern in new[] { "_new_TrackerAgent*", "_update_status_*", "*.old", "*.tmp" })
             {
                 foreach (var path in Directory.GetFiles(_installDir, pattern))
                 {

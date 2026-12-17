@@ -360,7 +360,12 @@ class DocumentGenerationService
             'kelengkapan' => $this->kelengkapanFor($type, $input),
             'kelengkapan_detail' => $this->kelengkapanDetails($input),
             'notes' => $input['notes'] ?? null,
-            'statement' => $input['statement'] ?? $this->statementFor($type, $input['operator_role'] ?? 'sender'),
+            // An empty textarea must fall back to the configured clause: a legal
+            // document printed "E. PERNYATAAN / KLAUSUL" with nothing under it,
+            // which reads like a blank to be signed.
+            'statement' => filled($input['statement'] ?? null)
+                ? $input['statement']
+                : $this->statementFor($type, $input['operator_role'] ?? 'sender'),
         ];
     }
 
@@ -504,8 +509,24 @@ class DocumentGenerationService
         // whatever the user's profile says today.
         $division = $transfer?->to_department ?? $receiverUser?->department;
 
+        // Which side is IT? The printed form says "(IT)" next to one column, and
+        // that caption used to be fixed: on a return the employee sat under
+        // "INFORMASI PENYERAH (IT)" and the IT person under "PENERIMA". Determined
+        // from the people themselves; a blank document has no register to ask,
+        // so the operator's chosen side is the IT side there.
+        $itPicId = $asset?->adminItPic?->id;
+        $operatorRole = (string) ($input['operator_role'] ?? 'sender');
+
+        $senderIsIt = $itPicId !== null
+            ? $senderUser?->id === $itPicId
+            : $operatorRole === 'sender';
+        $receiverIsIt = $itPicId !== null
+            ? $receiverUser?->id === $itPicId
+            : $operatorRole === 'receiver';
+
         return [
             'sender' => [
+                'is_it' => $senderIsIt,
                 // The form has no separate "name" field for the parties: the people
                 // are named in the signature block, and a second name box would be a
                 // second thing to keep in step with it. An explicit choice from the
@@ -519,6 +540,7 @@ class DocumentGenerationService
                 'phone' => $input['sender_phone'] ?? null,
             ],
             'receiver' => [
+                'is_it' => $receiverIsIt,
                 'name' => $input['signatory_menerima'] ?? $receiverUser?->name,
                 'employee_id' => $input['receiver_employee_id'] ?? $receiverUser?->employee_id,
                 // The register knows a location but not a legal entity, so only a

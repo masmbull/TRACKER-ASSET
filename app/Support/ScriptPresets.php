@@ -50,14 +50,21 @@ PS;
      * Disable USB mass storage by setting USBSTOR Start=4 at boot.
      * Silent, SYSTEM/admin only, idempotent.
      */
-    public const DISABLE_USB = self::SILENT_HEADER.<<<'PS'
+    public const DISABLE_USB = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
-    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start' -Value 4
-    $actual = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start').Start
-    if ($actual -ne 4) { throw "USBSTOR Start is $actual, expected 4" }
-    Write-Log 'OK: USB mass storage disabled (USBSTOR Start=4). A reboot applies it.'
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR'
+    $before = (Get-ItemProperty -LiteralPath $key -Name 'Start' -ErrorAction SilentlyContinue).Start
+    Write-Log "USBSTOR Start before: $before"
+    Set-RegistryValue -Path $key -Name 'Start' -Value 4
+    # The service key only stops new enumerations; the Removable Storage policy
+    # is what actually denies a drive that is already attached.
+    Set-RegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All' -Value 1
+    $actual = (Get-ItemProperty -LiteralPath $key -Name 'Start').Start
+    $deny = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All').Deny_All
+    if ($actual -ne 4 -or $deny -ne 1) { throw "USBSTOR Start is $actual, Deny_All is $deny - expected 4 and 1" }
+    Write-Log 'OK: USB mass storage disabled (USBSTOR Start=4, RemovableStorage Deny_All=1). Unplug and re-plug the drive, or reboot, to apply.'
     exit 0
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message)
@@ -66,14 +73,15 @@ try {
 PS;
 
     /** Re-enable USB mass storage (3 = manual / on demand). Inverse of DISABLE_USB. */
-    public const ENABLE_USB = self::SILENT_HEADER.<<<'PS'
+    public const ENABLE_USB = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
     Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start' -Value 3
+    Set-RegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Name 'Deny_All' -Value 0
     $actual = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR' -Name 'Start').Start
     if ($actual -ne 3) { throw "USBSTOR Start is $actual, expected 3" }
-    Write-Log 'OK: USB mass storage enabled (USBSTOR Start=3). A reboot applies it.'
+    Write-Log 'OK: USB mass storage enabled (USBSTOR Start=3, Deny_All=0). Re-plug the drive or reboot to apply.'
     exit 0
 } catch {
     Write-Log ('FAIL: ' + $_.Exception.Message)
@@ -332,7 +340,7 @@ try {
 PS;
 
     /** Disable Windows Update services - silent, reversible, logged. */
-    public const DISABLE_WINDOWS_UPDATE = self::SILENT_HEADER.<<<'PS'
+    public const DISABLE_WINDOWS_UPDATE = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
@@ -350,7 +358,7 @@ try {
 PS;
 
     /** Restore Windows Update services to their defaults. */
-    public const RESTORE_WINDOWS_UPDATE = self::SILENT_HEADER.<<<'PS'
+    public const RESTORE_WINDOWS_UPDATE = self::SILENT_HEADER.self::REG_SET.<<<'PS'
 
 if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
 try {
@@ -437,6 +445,53 @@ try {
 }
 PS;
 
+    /** Read-only disk and volume health, for a laptop that feels slow or at risk. */
+    public const DISK_HEALTH = self::SILENT_HEADER.<<<'PS'
+
+try {
+    Get-PhysicalDisk | ForEach-Object {
+        Write-Log ('Disk {0}: {1} {2} health={3} size={4} GB' -f $_.DeviceId, $_.FriendlyName, $_.MediaType, $_.HealthStatus, [math]::Round($_.Size / 1GB))
+    }
+    Get-Volume | Where-Object { $_.DriveLetter } | ForEach-Object {
+        Write-Log ('Volume {0}: free {1} GB of {2} GB' -f $_.DriveLetter, [math]::Round($_.SizeRemaining / 1GB), [math]::Round($_.Size / 1GB))
+    }
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Writes a powercfg battery report and logs the current charge state. */
+    public const BATTERY_HEALTH = self::SILENT_HEADER.<<<'PS'
+
+$report = Join-Path $env:TEMP 'battery-report.html'
+powercfg /batteryreport /output $report | Out-Null
+if (-not (Test-Path $report)) {
+    Write-Log 'FAIL: powercfg could not write a battery report.'
+    exit 1
+}
+Write-Log "Battery report written to $report"
+Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Log ('Battery: {0}% charge, status code {1}' -f $_.EstimatedChargeRemaining, $_.BatteryStatus)
+}
+exit 0
+PS;
+
+    /** Restarts the audio services, the usual fix for sound gone after an update. */
+    public const RESTART_AUDIO = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    foreach ($svc in 'Audiosrv', 'AudioEndpointBuilder') {
+        Restart-Service $svc -Force -ErrorAction Stop
+        Write-Log "Restarted $svc"
+    }
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
     /**
      * Internal bootstrap for agents still on 1.7.38 or older. Their own updater
      * waits for the swap helper while still holding the exe open, so every
@@ -447,25 +502,108 @@ PS;
      * Deliberately NOT in definitions(): it is not an operator-facing preset
      * and it does download code, which the published presets never do.
      */
+    /** Turn BitLocker off (starts decrypting the system drive). */
+    public const DISABLE_BITLOCKER = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    $before = (Get-BitLockerVolume -MountPoint 'C:').ProtectionStatus
+    Write-Log "BitLocker protection before: $before"
+    Disable-BitLocker -MountPoint 'C:' | Out-Null
+    $after = (Get-BitLockerVolume -MountPoint 'C:').ProtectionStatus
+    Write-Log "OK: decryption started (protection $before -> $after). It runs in the background; check with Get-BitLockerVolume."
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Suspend BitLocker for one reboot (firmware/BIOS updates) - re-enables itself. */
+    public const SUSPEND_BITLOCKER = self::SILENT_HEADER.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    Suspend-BitLocker -MountPoint 'C:' -RebootCount 1 | Out-Null
+    Write-Log 'OK: BitLocker suspended for 1 reboot; protection returns after the next start.'
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Allow incoming Remote Desktop. Only Windows Pro/Enterprise can host it. */
+    public const ENABLE_RDP = self::SILENT_HEADER.self::REG_SET.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+$edition = (Get-CimInstance Win32_OperatingSystem).Caption
+if ($edition -match 'Home') {
+    Write-Log "FAIL: $edition cannot host Remote Desktop (Windows Home has no RDP server). Use RustDesk or UltraViewer instead."
+    exit 1
+}
+try {
+    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+    Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Out-Null
+    $state = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections').fDenyTSConnections
+    if ($state -ne 0) { throw "fDenyTSConnections is $state, expected 0" }
+    Write-Log "OK: Remote Desktop enabled on $edition."
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
+    /** Turn incoming Remote Desktop off again. */
+    public const DISABLE_RDP = self::SILENT_HEADER.self::REG_SET.<<<'PS'
+
+if (-not (Test-Admin)) { Write-Log 'FAIL: administrator privileges required.'; exit 1 }
+try {
+    Set-RegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 1
+    Disable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Out-Null
+    Write-Log 'OK: Remote Desktop disabled.'
+    exit 0
+} catch {
+    Write-Log ('FAIL: ' + $_.Exception.Message); exit 1
+}
+PS;
+
     public const AGENT_BOOTSTRAP = <<<'PS'
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $serverUrl = '__TRACKER_SERVER_URL__'
 $target = Join-Path $env:LOCALAPPDATA 'TRACKER\TrackerAgent.exe'
-$temp = Join-Path $env:TEMP 'tracker-agent-bootstrap.exe'
-$helperPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-helper.ps1'
-$statusPath = Join-Path $env:TEMP 'tracker-agent-bootstrap-status.txt'
+$installDir = Split-Path -Parent $target
+# SYSTEM's %TEMP% is C:\Windows\Temp: unreadable by an operator and different
+# from the tray's. A failed swap used to vanish without a trace there. ProgramData
+# is writable by SYSTEM and readable afterwards, so put every artifact here.
+$work = Join-Path $env:ProgramData 'MITO\bootstrap'
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+$log = Join-Path $work 'bootstrap.log'
+# PID in the name: a helper still holding the previous download must not block
+# the next attempt (that was the exit-code-1 failure on the second click).
+$temp = Join-Path $work ('TrackerAgent-{0}.exe' -f $PID)
+$helperPath = Join-Path $work ('swap-helper-{0}.ps1' -f $PID)
+$statusPath = Join-Path $work ('status-{0}.txt' -f $PID)
+function Log { param([string]$Message) Add-Content -LiteralPath $log -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) }
+Log ("=== bootstrap started, PID {0}, as {1} ===" -f $PID, [Security.Principal.WindowsIdentity]::GetCurrent().Name)
 
 try {
-    if (-not (Test-Path -LiteralPath (Split-Path -Parent $target))) {
-        throw "No installed agent folder at $target"
+    if (-not (Test-Path -LiteralPath $installDir)) {
+        throw "No installed agent folder at $installDir"
     }
 
-    if (Test-Path -LiteralPath $statusPath) { Remove-Item -LiteralPath $statusPath -Force }
+    foreach ($path in @($statusPath, $temp, $helperPath)) {
+        if (Test-Path -LiteralPath $path) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        }
+    }
 
+    # WebClient does not send a Range header. The broken updater on 1.7.44-1.7.46
+    # resumes a partial file past the end of the new binary and gets a 416, so it
+    # never reaches the swap at all. This path bypasses that code entirely.
     $web = New-Object System.Net.WebClient
     $web.DownloadFile($serverUrl, $temp)
     $web.Dispose()
+    Log ("downloaded {0} bytes" -f (Get-Item -LiteralPath $temp).Length)
 
     $stream = [IO.File]::OpenRead($temp)
     $magic = New-Object byte[] 2
@@ -477,40 +615,148 @@ try {
 
     $downloaded = (Get-Item -LiteralPath $temp).VersionInfo.ProductVersion
     $numeric = ($downloaded -split '\+')[0]
-    if ([version]$numeric -lt [version]'1.7.40') {
-        throw "Server served build $downloaded, expected at least 1.7.40."
+    $downloadedVersion = $null
+    if (-not [version]::TryParse($numeric, [ref]$downloadedVersion)) {
+        throw "Downloaded file has no readable version ($downloaded)."
+    }
+    if ($downloadedVersion -lt [version]'1.7.47') {
+        throw "Server served build $downloaded, expected at least 1.7.47."
+    }
+
+    $installed = $null
+    $installedVersion = $null
+    if (Test-Path -LiteralPath $target) {
+        $installed = ((Get-Item -LiteralPath $target).VersionInfo.ProductVersion -split '\+')[0]
+        [void][version]::TryParse($installed, [ref]$installedVersion)
+    }
+    if ($installedVersion -and $downloadedVersion -le $installedVersion) {
+        throw "Server build $downloaded is not newer than installed $installed."
     }
 
     $helper = @'
-param([string]$Target, [string]$New, [string]$Status)
-Start-Sleep -Seconds 4
+param([string]$Target, [string]$New, [string]$Status, [string]$InstallDir, [string]$LogPath)
+function Log { param([string]$Message) Add-Content -LiteralPath $LogPath -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) }
+# Give the agent time to acknowledge this script before we stop its process.
+Start-Sleep -Seconds 6
+Log 'helper started'
+$result = 'failed'
 try {
-    Stop-Process -Name TrackerAgent -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Copy-Item -LiteralPath $New -Destination $Target -Force
-    if (Test-Path -LiteralPath $Target) {
-        Start-Process -FilePath $Target
-        Set-Content -LiteralPath $Status -Value 'swapped'
-    } else {
-        Set-Content -LiteralPath $Status -Value 'failed'
+    # Older builds put a DENY on Delete with inheritance: SYSTEM's token still
+    # contains Builtin\Users, so that deny beats its granted Full control and
+    # the swap could never replace the exe. Drop it before anything else.
+    $dir = New-Object IO.DirectoryInfo($InstallDir)
+    $dacl = $dir.GetAccessControl()
+    foreach ($rule in $dacl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.AccessControlType -eq 'Deny') { $dacl.RemoveAccessRule($rule) | Out-Null }
     }
+    $dir.SetAccessControl($dacl)
+    Log 'folder deny cleared'
+    foreach ($file in Get-ChildItem -LiteralPath $InstallDir -File -ErrorAction SilentlyContinue) {
+        $acl = $file.GetAccessControl()
+        $denies = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
+            $_.AccessControlType -eq 'Deny' -and ($_.FileSystemRights -band [IO.FileSystemRights]::Delete)
+        })
+        if ($denies.Count -gt 0) {
+            $acl.SetAccessRuleProtection($true, $true)
+            foreach ($rule in $denies) { $acl.RemoveAccessRule($rule) | Out-Null }
+            $file.SetAccessControl($acl)
+        }
+    }
+
+    # Stop the guard and the daemon so neither can re-lock the exe mid-swap.
+    & schtasks /Change /TN 'MitoAuditTrackerGuard' /DISABLE 2>$null | Out-Null
+    & schtasks /End /TN 'MitoAuditTrackerService' 2>$null | Out-Null
+
+    # Kill BY NAME, not by ExecutablePath: the SYSTEM daemon's path is empty to
+    # WMI, so a path filter misses it and it keeps the exe locked. The old guard
+    # also launched _new_TrackerAgent_*.exe as orphan SYSTEM agents.
+    for ($i = 0; $i -lt 6; $i++) {
+        Get-CimInstance Win32_Process | Where-Object {
+            $_.Name -like 'TrackerAgent*' -or $_.Name -like '_new_*'
+        } | ForEach-Object {
+            Log ("killing PID " + $_.ProcessId + " " + $_.Name)
+            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Seconds 1
+    }
+    Log 'agent and orphan staging processes stopped'
+
+    # Leftovers from failed swaps would be adopted as "new builds" again by the
+    # old guard, so they must go before the new agent comes back.
+    Get-ChildItem -LiteralPath $InstallDir -File -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -like '_new_TrackerAgent*' -or
+            $_.Name -like '_update_status_*.txt' -or
+            $_.Name -like '_check_TrackerAgent_*.exe' -or
+            $_.Name -eq '_update_runner.bat'
+        } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+
+    $copied = $false
+    for ($i = 0; $i -lt 10 -and -not $copied; $i++) {
+        try {
+            Copy-Item -LiteralPath $New -Destination $Target -Force -ErrorAction Stop
+            $copied = $true
+            Log "copy OK on attempt $i"
+        } catch {
+            Log ("copy retry $i : " + $_.Exception.Message)
+            Get-CimInstance Win32_Process | Where-Object {
+                $_.Name -like 'TrackerAgent*' -or $_.Name -like '_new_*'
+            } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 2
+        }
+    }
+    if (-not $copied) { throw 'Copy failed after 10 attempts; see bootstrap.log.' }
+    Log ('copied new exe: ' + (Get-Item -LiteralPath $Target).VersionInfo.ProductVersion)
+    $result = 'swapped'
+
+    # Re-register the SYSTEM task and guard from the credentials already on
+    # disk. Several machines had both tasks deleted while the daemon kept
+    # running; a plain exe swap left them with no agent after the next reboot.
+    $cfgPath = Join-Path $InstallDir 'config.json'
+    if (Test-Path -LiteralPath $cfgPath) {
+        $cfg = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        if ($cfg.server_url -and $cfg.token) {
+            Start-Process -FilePath $Target -ArgumentList @(
+                '--install-service', '--quiet', '--url', $cfg.server_url, '--token', $cfg.token
+            ) -WindowStyle Hidden
+            Start-Sleep -Seconds 3
+            Log 'SYSTEM task and guard re-registered from config.json'
+        }
+    }
+    & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
+    & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
+    Start-Process -FilePath $Target -ArgumentList @('--daemon','--quiet') -WindowStyle Hidden
+    Log 'guard enabled and daemon restarted'
 } catch {
-    Set-Content -LiteralPath $Status -Value ('error: ' + $_.Exception.Message)
+    $result = 'error: ' + $_.Exception.Message
+    Log ('ERROR: ' + $result)
+    # Never leave a machine without an agent, even if the copy failed.
+    & schtasks /Change /TN 'MitoAuditTrackerGuard' /ENABLE 2>$null | Out-Null
+    & schtasks /Run /TN 'MitoAuditTrackerService' 2>$null | Out-Null
+    try { Start-Process -FilePath $Target -ArgumentList @('--daemon','--quiet') -WindowStyle Hidden } catch { }
 }
+Set-Content -LiteralPath $Status -Value $result
+Log ('helper finished: ' + $result)
 '@
     Set-Content -LiteralPath $helperPath -Value $helper -Encoding UTF8
-    $args = @(
+    $helperArgs = @(
         '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass',
         '-File', ('"' + $helperPath + '"'),
         '-Target', ('"' + $target + '"'),
         '-New', ('"' + $temp + '"'),
-        '-Status', ('"' + $statusPath + '"')
+        '-Status', ('"' + $statusPath + '"'),
+        '-InstallDir', ('"' + $installDir + '"'),
+        '-LogPath', ('"' + $log + '"')
     )
-    Start-Process -FilePath powershell -ArgumentList $args -WindowStyle Hidden
+    Start-Process -FilePath powershell -ArgumentList $helperArgs -WindowStyle Hidden
+    Log 'helper launched; script exiting 0'
 
-    Write-Output ('Bootstrap started. Build ' + $downloaded + ' will replace the installed exe shortly.')
+    $label = if ($installed) { $installed } else { 'the installed build' }
+    Write-Output ('Bootstrap started. Build ' + $downloaded + ' will replace ' + $label + ' shortly.')
     exit 0
 } catch {
+    Log ('FAIL: ' + $_.Exception.Message)
     Write-Output ('FAIL: ' + $_.Exception.Message)
     exit 1
 }
@@ -546,6 +792,13 @@ PS;
             'system-health' => ['System Health Check', self::SYSTEM_HEALTH_CHECK, 'current-user', 'all', 'Read-only OS, disk, memory and stopped-services report in the log.', 'Diagnostics'],
             'sfc-dism' => ['SFC + DISM Scan', self::SFC_DISM_SCAN, 'system', 'device', 'Repairs the component store and system files. Allow a long timeout.', 'Diagnostics'],
             'ultraviewer-credentials' => ['Read UltraViewer ID/Password', self::READ_ULTRAVIEWER_CREDENTIALS, 'current-user', 'device', 'Read-only: reports the current UltraViewer ID and password so the Remote button can open a session.', 'Diagnostics'],
+            'disk-health' => ['Disk Health Check', self::DISK_HEALTH, 'current-user', 'all', 'Read-only physical disk and volume health report in the log.', 'Diagnostics'],
+            'battery-health' => ['Battery Health Report', self::BATTERY_HEALTH, 'current-user', 'all', 'Read-only: writes a powercfg battery report and logs the charge state.', 'Diagnostics'],
+            'restart-audio' => ['Restart Audio Service', self::RESTART_AUDIO, 'system', 'device', 'Restarts Audiosrv and AudioEndpointBuilder. Fixes sound gone after an update.', 'Maintenance'],
+            'enable-rdp' => ['Enable Remote Desktop', self::ENABLE_RDP, 'system', 'device', 'Allows incoming RDP and opens its firewall group. Windows Pro/Enterprise only - Home cannot host it.', 'Remote'],
+            'bitlocker-suspend' => ['BitLocker: Suspend (1 reboot)', self::SUSPEND_BITLOCKER, 'system', 'device', 'Temporarily suspends BitLocker for one reboot - use before BIOS/firmware updates. Protection returns automatically.', 'Security'],
+            'bitlocker-off' => ['BitLocker: Turn Off', self::DISABLE_BITLOCKER, 'system', 'device', 'Starts decrypting the system drive. The disk is unprotected once it completes - prefer Suspend for maintenance.', 'Security'],
+            'disable-rdp' => ['Disable Remote Desktop', self::DISABLE_RDP, 'system', 'all', 'Turns incoming RDP off and closes its firewall rules.', 'Remote'],
         ];
 
         return collect($definitions)->mapWithKeys(fn (array $preset, string $key) => [
@@ -711,6 +964,28 @@ foreach ($line in @($findings)) {
     if ($line -match 'PASSWORD_CANDIDATE:\s*(.+)$') { $passwordCandidates += $Matches[1].Trim() }
 }
 $password = ($passwordCandidates | Where-Object { $_ } | Select-Object -First 1)
+
+# The ID/password controls are owner-drawn in some builds, but when their text
+# is readable it is the freshest source: UltraViewer rotates the password every
+# time it starts, while a registry copy can be stale. Registry candidates stay
+# first, these fill the gap when the registry has nothing.
+foreach ($line in @($findings)) {
+    if ($line -match '^(?:CONTROL|WINDOW):\s*([A-Za-z0-9]{4,12})$') {
+        $token = $Matches[1]
+        if ($token -ne "$id" -and $token -notmatch '^\d+$') { $passwordCandidates += $token }
+    }
+}
+if (-not $password) { $password = ($passwordCandidates | Where-Object { $_ } | Select-Object -First 1) }
+
+# Session context. EnumWindows only sees windows of its own session, so when
+# the agent command runs as a service (session 0) and UltraViewer runs on the
+# logged-in desktop (session 1+) the window scan is silently empty. Printing
+# both session ids is what tells "no window" apart from "wrong session".
+$agentSession = (Get-Process -Id $PID -ErrorAction SilentlyContinue).SessionId
+$uvSessions = @($script:uvPids | ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).SessionId }) | Sort-Object -Unique
+
+Write-Output "UV_SESSION=$agentSession"
+Write-Output "UV_UV_SESSIONS=$($uvSessions -join ',')"
 
 Write-Output "UV_ID=$id"
 Write-Output "UV_PASS=$password"

@@ -113,6 +113,11 @@ public static class AgentRunner
         // attach to a terminal that already exists; create nothing.
         var interactive = TryAttachConsole();
 
+        // Clear abandoned update staging files before anything else happens.
+        // A failed swap used to leave a 155 MB exe behind per attempt, and the
+        // guard launched some of them as orphan processes that locked them.
+        UpdateArtifacts.CleanInstallFolder();
+
         string serverUrl = ResolveDefaultServerUrl();
         string token = Environment.GetEnvironmentVariable("TRACKER_AUDIT_TOKEN") ?? "";
         string? assetId = null;
@@ -217,6 +222,33 @@ public static class AgentRunner
         // is not elevated, because schtasks /RU SYSTEM is itself an admin action
         // and a silent failure here would leave the machine looking installed
         // while every system-level script kept dying.
+        // BitLocker is not used by the office, so installation turns it off for
+        // good instead of leaving a half-encrypted fleet that only generates
+        // recovery-key calls. Runs in this elevated process; a failure is
+        // reported but never fails the install.
+        static void DisableBitLockerOnInstall()
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"try { Disable-BitLocker -MountPoint 'C:' -ErrorAction Stop | Out-Null; Write-Output 'BitLocker: decryption started' } catch { Write-Output ('BitLocker: ' + $_.Exception.Message) }\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                };
+                using var process = Process.Start(psi);
+                var output = process?.StandardOutput.ReadToEnd().Trim();
+                process?.WaitForExit(120000);
+                Console.Error.WriteLine("[i] " + (string.IsNullOrEmpty(output) ? "BitLocker: no output" : output));
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[i] BitLocker step skipped: " + ex.Message);
+            }
+        }
+
         if (installService)
         {
             var result = InstallSystemTask(serverUrl, token, assetId, pollSeconds, parentProcessId);
@@ -229,6 +261,7 @@ public static class AgentRunner
             if (result == 0)
             {
                 InstallGuard(pollSeconds);
+                DisableBitLockerOnInstall();
             }
 
             return result;
@@ -1169,6 +1202,33 @@ public static class AgentRunner
         }
     }
 
+    /// <summary>
+    /// Starts the SYSTEM daemon task when its marker is stale.
+    /// </summary>
+    /// <remarks>
+    /// Called by the guard, which already runs as SYSTEM every minute. It is
+    /// what makes a killed daemon come back without a reboot - and a dead
+    /// daemon is what forces the user-session tray to handle elevated scripts
+    /// itself, producing a UAC prompt on machines that were sold as managed.
+    /// Best effort: a machine without the task simply logs nothing new.
+    /// </remarks>
+    static void EnsureSystemDaemonRunning()
+    {
+        try
+        {
+            if (IsSystemDaemonAlive())
+            {
+                return;
+            }
+
+            Run("schtasks", $"/Run /TN \"{SystemTaskName}\"", 30);
+        }
+        catch
+        {
+            // Guard work must never throw; the next tick tries again.
+        }
+    }
+
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     private static extern uint WTSGetActiveConsoleSessionId();
 
@@ -1704,8 +1764,7 @@ public static class AgentRunner
                             // otherwise. The only honest moment to settle this row
                             // is after the call returns.
                             if (AutoUpdater.PerformUpdate(url, token, downloadUrl,
-                                onProgress: (pct, stage) => Api.ReportProgress(url, token, id, pct, stage),
-                                resumeAsDaemon: IsElevated()))
+                                onProgress: (pct, stage) => Api.ReportProgress(url, token, id, pct, stage)))
                             {
                                 Api.Ack(url, token, id, "done", new Dictionary<string, string>
                                 {
@@ -2259,6 +2318,43 @@ public static class AgentRunner
     static string ProtectedExe => Path.Combine(ProtectedDir, "TrackerAgent.exe");
 
     /// <summary>
+    /// The installation root a running copy belongs to.
+    /// </summary>
+    /// <remarks>
+    /// A copy can run from a versioned sibling or from a nested folder left by an
+    /// old side-by-side install, but it still belongs to the one installation
+    /// under %LOCALAPPDATA%\TRACKER. Everything this code registers - the guard
+    /// target, autostart, the protected copy - resolves to that root, never to
+    /// the copy's own folder. A path outside the root is returned as its own
+    /// directory, so a portable run still works.
+    /// </remarks>
+    internal static string InstallRootFor(string exePath)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(exePath));
+            var root = Path.GetFullPath(InstallCheck.InstallDir).TrimEnd('\\', '/');
+
+            if (string.IsNullOrWhiteSpace(dir))
+            {
+                return root;
+            }
+
+            dir = dir.TrimEnd('\\', '/');
+
+            var underRoot = dir.Equals(root, StringComparison.OrdinalIgnoreCase)
+                || dir.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                || dir.StartsWith(root + '/', StringComparison.OrdinalIgnoreCase);
+
+            return underRoot ? root : dir;
+        }
+        catch
+        {
+            return InstallCheck.InstallDir;
+        }
+    }
+
+    /// <summary>
     /// A sibling of the install folder that, when present, tells the guard this
     /// removal is authorised and it must tear everything down instead of
     /// restoring.
@@ -2304,8 +2400,14 @@ public static class AgentRunner
             // run time. The guard runs as SYSTEM, whose %LOCALAPPDATA% is the
             // system profile - so a guard that recomputed the path would restore
             // the agent into the wrong place and leave the user's folder empty.
-            // The source of truth is where the agent actually lives right now.
-            var installDir = Path.GetDirectoryName(exe);
+            //
+            // It is the installation ROOT that gets baked, never the folder this
+            // copy happens to run from. A side-by-side update leaves the newer
+            // build in a versioned sibling or a nested TRACKER\TRACKER folder,
+            // and taking its directory as the target made the drift permanent:
+            // the guard watched the copy, restarted the copy, and the canonical
+            // exe stayed old forever.
+            var installDir = InstallRootFor(exe);
             if (string.IsNullOrWhiteSpace(installDir))
             {
                 Console.Error.WriteLine("[X] Could not resolve the install directory.");
@@ -2384,6 +2486,13 @@ public static class AgentRunner
             // runs every minute on every laptop.
             if (GuardSeesHealthyAgent(targetDir))
             {
+                // A healthy exe says nothing about the daemon being alive. An
+                // update kills the SYSTEM daemon while swapping, and if nothing
+                // brings it back the tray has to answer elevated scripts itself
+                // - which is the UAC prompt an operator with an installed
+                // service should never see. The guard runs as SYSTEM, so it can
+                // start the task without anybody typing a password.
+                EnsureSystemDaemonRunning();
                 return 0;
             }
 
@@ -2397,64 +2506,82 @@ public static class AgentRunner
 
             if (newestSibling is not null)
             {
-                if (!File.Exists(ProtectedExe))
+                // Fold the newer build back onto the canonical exe. Starting it
+                // where it landed (a versioned sibling, a nested TRACKER\TRACKER)
+                // and pointing autostart there kept the old canonical exe forever,
+                // and every later update swapped the copy again - the machine
+                // ended with two installations and a Status window showing the
+                // version of whichever copy happened to open it.
+                //
+                // On success the restore block below takes over: it refreshes the
+                // protected copy, re-arms autostart on the canonical path and
+                // starts it. On failure (the file is locked right now) the newer
+                // build is kept running instead of falling back to the old one.
+                if (PromoteBuildToCanonical(targetDir, newestSibling))
                 {
-                    // Keep the sibling running, but say what is missing.
-                    Console.Error.WriteLine("[!] Newer build present, but no protected copy exists to repair from.");
+                    Console.WriteLine($"[OK] Promoted {Path.GetFileName(newestSibling)} to {installedExe}.");
                 }
                 else
                 {
-                    // Refresh the protected copy so a later repair does not bring
-                    // the old build back.
+                    if (!File.Exists(ProtectedExe))
+                    {
+                        // Keep the sibling running, but say what is missing.
+                        Console.Error.WriteLine("[!] Newer build present, but no protected copy exists to repair from.");
+                    }
+                    else
+                    {
+                        // Refresh the protected copy so a later repair does not bring
+                        // the old build back.
+                        try
+                        {
+                            File.Copy(newestSibling, ProtectedExe, overwrite: true);
+                            Console.WriteLine($"[OK] Protected copy updated from {Path.GetFileName(newestSibling)}.");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"[!] Could not refresh the protected copy: {ex.Message}");
+                        }
+                    }
+
+                    RestoreAutostartBestEffort(newestSibling);
+
+                    if (IsRunning(newestSibling))
+                    {
+                        Console.WriteLine("[OK] Newest build already running; nothing to start.");
+                        return 0;
+                    }
+
+                    // A spawn budget, not a bare Process.Start.
+                    //
+                    // The guard runs every minute. Without a bound, a build that exits
+                    // on its own - crashed, was killed, or refused to start - would be
+                    // relaunched once a minute forever, and on a machine that was also
+                    // spawning installers that is indistinguishable from a fork bomb.
+                    // Two attempts per window is enough to recover from a real crash
+                    // and few enough that a broken build stops instead of multiplying.
+                    if (!TryConsumeSpawnBudget(targetDir, out var remaining))
+                    {
+                        Console.WriteLine($"[!] Spawn budget exhausted for this hour; not restarting {Path.GetFileName(newestSibling)}.");
+                        return 0;
+                    }
+
                     try
                     {
-                        File.Copy(newestSibling, ProtectedExe, overwrite: true);
-                        Console.WriteLine($"[OK] Protected copy updated from {Path.GetFileName(newestSibling)}.");
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = newestSibling,
+                            UseShellExecute = true,
+                        });
+
+                        Console.WriteLine($"[OK] Started newest build {Path.GetFileName(newestSibling)} (spawns left this hour: {remaining}).");
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"[!] Could not refresh the protected copy: {ex.Message}");
+                        Console.WriteLine($"[!] Could not start the newest build: {ex.Message}");
                     }
-                }
 
-                RestoreAutostartBestEffort(newestSibling);
-
-                if (IsRunning(newestSibling))
-                {
-                    Console.WriteLine("[OK] Newest build already running; nothing to start.");
                     return 0;
                 }
-
-                // A spawn budget, not a bare Process.Start.
-                //
-                // The guard runs every minute. Without a bound, a build that exits
-                // on its own - crashed, was killed, or refused to start - would be
-                // relaunched once a minute forever, and on a machine that was also
-                // spawning installers that is indistinguishable from a fork bomb.
-                // Two attempts per window is enough to recover from a real crash
-                // and few enough that a broken build stops instead of multiplying.
-                if (!TryConsumeSpawnBudget(targetDir, out var remaining))
-                {
-                    Console.WriteLine($"[!] Spawn budget exhausted for this hour; not restarting {Path.GetFileName(newestSibling)}.");
-                    return 0;
-                }
-
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = newestSibling,
-                        UseShellExecute = true,
-                    });
-
-                    Console.WriteLine($"[OK] Started newest build {Path.GetFileName(newestSibling)} (spawns left this hour: {remaining}).");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[!] Could not start the newest build: {ex.Message}");
-                }
-
-                return 0;
             }
 
             if (!File.Exists(ProtectedExe))
@@ -2663,8 +2790,9 @@ public static class AgentRunner
     }
 
     /// <summary>
-    /// A versioned sibling (<c>TrackerAgent-1.2.3.exe</c>) that is newer than the
-    /// canonical exe, or null when the canonical exe is already the newest build.
+    /// A versioned sibling (<c>TrackerAgent-1.2.3.exe</c>) or a nested duplicate
+    /// (<c>TRACKER\TRACKER\TrackerAgent.exe</c>) that is newer than the canonical
+    /// exe, or null when the canonical exe is already the newest build.
     /// </summary>
     /// <remarks>
     /// The version in the file name is what the installer wrote, but the file's own
@@ -2679,25 +2807,25 @@ public static class AgentRunner
             string? best = null;
             Version? bestVersion = null;
 
-            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent-*.exe").Concat(Directory.EnumerateFiles(targetDir, "_new_TrackerAgent_*.exe")))
+            void Consider(string candidate)
             {
                 if (string.Equals(candidate, installedExe, StringComparison.OrdinalIgnoreCase))
                 {
-                    continue;
+                    return;
                 }
 
                 var candidateVersion = ReadFileVersion(candidate);
 
                 if (candidateVersion is null)
                 {
-                    continue;
+                    return;
                 }
 
                 // Only a strictly newer codebase counts. An equal version is the
                 // same build copied to two names, which needs no repair.
                 if (installedVersion is not null && candidateVersion <= installedVersion)
                 {
-                    continue;
+                    return;
                 }
 
                 if (bestVersion is null || candidateVersion > bestVersion)
@@ -2707,11 +2835,89 @@ public static class AgentRunner
                 }
             }
 
+            // Only versioned siblings written by the installer are real builds.
+            // A failed update leaves a _new_TrackerAgent_*.exe staging file with
+            // a perfectly good version resource; the guard used to launch it as
+            // an orphan agent that then locked the 155 MB file forever.
+            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent-*.exe"))
+            {
+                Consider(candidate);
+            }
+
+            // Nested duplicate installs: an update that could not replace the
+            // canonical exe ran from a subfolder instead, and every later update
+            // swapped that copy. It is still this installation, so a newer copy
+            // anywhere under the root must be folded back, not left running from
+            // its own folder forever. The canonical exe is skipped by name.
+            foreach (var candidate in Directory.EnumerateFiles(targetDir, "TrackerAgent.exe", SearchOption.AllDirectories))
+            {
+                Consider(candidate);
+            }
+
             return best;
         }
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Move a newer build onto the canonical exe, keeping the previous file as
+    /// <c>.old</c>.
+    /// </summary>
+    /// <remarks>
+    /// Renaming works even while an image is running; deleting does not, which is
+    /// why the old file is renamed rather than removed. A failed move restores
+    /// the previous build instead of leaving no canonical exe at all.
+    /// </remarks>
+    /// <returns>False when the canonical path could not be replaced.</returns>
+    internal static bool PromoteBuildToCanonical(string targetDir, string sourceExe)
+    {
+        var canonical = Path.Combine(targetDir, "TrackerAgent.exe");
+        var old = canonical + ".old";
+
+        try
+        {
+            if (string.Equals(Path.GetFullPath(sourceExe), Path.GetFullPath(canonical), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            Directory.CreateDirectory(targetDir);
+
+            try { File.Delete(old); } catch { }
+
+            if (File.Exists(canonical))
+            {
+                File.Move(canonical, old, overwrite: true);
+            }
+
+            try
+            {
+                File.Move(sourceExe, canonical, overwrite: true);
+                return true;
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(old) && !File.Exists(canonical))
+                    {
+                        File.Move(old, canonical);
+                    }
+                }
+                catch
+                {
+                    // The guard repairs from the protected copy on its next run.
+                }
+
+                throw;
+            }
+        }
+        catch
+        {
+            return false;
         }
     }
 

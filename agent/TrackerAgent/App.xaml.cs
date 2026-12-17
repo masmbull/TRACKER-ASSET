@@ -96,6 +96,10 @@ public partial class App : System.Windows.Application
         // so the Remote button works without a manual .reg download.
         RemoteProtocol.EnsureRegistered();
 
+        // Remove staging files from failed updates and repair the old inheriting
+        // deny rule that stopped the swap runner from replacing the exe.
+        UpdateArtifacts.CleanInstallFolder();
+
         // CLI modes documented in agent/README.md (--token, --daemon, --uninstall, --update...).
         // When any CLI flag is present we never open the installer/tray UI: run
         // AgentRunner headless (one-shot audit or resident inbox daemon) and exit
@@ -304,6 +308,64 @@ public partial class App : System.Windows.Application
         // appeared twice. Appending to ContextMenuStrip.Items adds to that menu;
         // it does not replace it.
         _ = Task.Run(() => CommandLoop(config));
+
+        // A SYSTEM-run update swaps the exe and restarts the SYSTEM task, but
+        // this tray in the user session is left on the old build. Watch the
+        // installed file and move over when it is replaced.
+        _ = Task.Run(WatchInstalledBuild);
+    }
+
+    /// <summary>
+    /// Restarts the tray when the canonical exe on disk becomes a newer build.
+    /// </summary>
+    /// <remarks>
+    /// Observed on a real machine: the swap reported "swapped", the exe on disk
+    /// was 1.7.58, and the tray kept running 1.7.57 from before the swap - the
+    /// fleet only moved after a manual restart. The update command runs in
+    /// whichever process claims it; when that is the SYSTEM daemon, the batch
+    /// runner's relaunch branch targets the SYSTEM task and nothing restarts
+    /// the user tray. The tray is the process that shows the version, so it
+    /// watches its own file and leaves for the new build. The new copy retries
+    /// the tray mutex while this one shuts down.
+    /// </remarks>
+    private void WatchInstalledBuild()
+    {
+        var runningIdentity = InstallCheck.ReadBuildIdentity(Environment.ProcessPath);
+
+        if (string.IsNullOrWhiteSpace(runningIdentity))
+        {
+            return;
+        }
+
+        while (true)
+        {
+            System.Threading.Thread.Sleep(TimeSpan.FromSeconds(60));
+
+            try
+            {
+                var installedIdentity = InstallCheck.ReadBuildIdentity(InstallCheck.InstalledExe);
+
+                if (!InstallCheck.ShouldRestartInto(runningIdentity, installedIdentity))
+                {
+                    continue;
+                }
+
+                AgentLog.Write($"Installed build changed ({runningIdentity} -> {installedIdentity}); restarting the tray.");
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = InstallCheck.InstalledExe,
+                    UseShellExecute = true,
+                });
+
+                Dispatcher.Invoke(() => Shutdown());
+                return;
+            }
+            catch (Exception ex)
+            {
+                AgentLog.Write($"Tray restart check failed: {ex.Message}");
+            }
+        }
     }
 
     private static void RegisterTrayAutostart()

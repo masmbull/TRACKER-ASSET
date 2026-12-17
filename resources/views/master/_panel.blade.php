@@ -8,7 +8,7 @@
 <form method="GET" action="{{ route('master.index', $type) }}" class="flex flex-col gap-3 md:flex-row md:items-end" data-live-filter-scope>
     <div class="flex-1">
         <label class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Search name</label>
-        <input type="text" name="search" value="{{ request('search') }}" data-live-filter placeholder="Search name..." class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-theme-sm text-gray-700 focus:border-brand-300 focus:outline-none focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+        <x-input type="text" name="search" :value="request('search')" placeholder="Search name..." />
     </div>
     <x-button type="submit" variant="secondary">Search</x-button>
 </form>
@@ -24,7 +24,7 @@
                     <td class="py-3 px-4 text-theme-sm text-gray-600 dark:text-gray-400">{{ $record->usage_total }}</td>
                     <td class="py-3 px-4 whitespace-nowrap">
                         <div class="flex items-center gap-3">
-                            <a href="{{ route('master.edit', [$type, $record->id]) }}" class="text-theme-sm font-medium text-warning-500 hover:text-warning-600">Edit</a>
+                            <a href="{{ route('master.edit', [$type, $record->id]) }}" class="text-theme-sm font-medium text-brand-600 hover:text-brand-700">Edit</a>
                             @if($record->usage_total === 0)
                                 <button type="button" @click="$dispatch('open-modal', 'delete-master-{{ $record->id }}')" class="text-theme-sm font-medium text-error-500 hover:text-error-600">Delete</button>
                             @else
@@ -45,7 +45,9 @@
         </div>
     @endif
 @else
-    <p class="mt-6 rounded-xl bg-gray-50 py-8 text-center text-theme-sm text-gray-400 dark:bg-gray-900">No records found.</p>
+    <x-card class="text-center py-12">
+        <p class="text-theme-sm text-gray-400">No records found.</p>
+    </x-card>
 @endif
 
 @foreach($records as $record)
@@ -61,7 +63,7 @@
                     @method('DELETE')
 
                     <div class="flex justify-end gap-3 pt-2">
-                        <button type="button" @click="$dispatch('close-modal', 'delete-master-{{ $record->id }}')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">Cancel</button>
+                        <x-button type="button" variant="secondary" size="sm" @click="$dispatch('close-modal', 'delete-master-{{ $record->id }}')">Cancel</x-button>
                         <x-button type="submit" variant="danger">Delete</x-button>
                     </div>
                 </form>

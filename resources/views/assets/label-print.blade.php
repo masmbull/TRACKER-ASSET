@@ -62,11 +62,18 @@
         @media print {
             @page {
                 size: {{ config('assets.label.page_size', 'A4') }};
-                margin: {{ config('assets.label.page_margin_mm', 10) }}mm;
+                /* Zero on purpose: the browser prints its own header and footer
+                   (date, title, URL, page number) inside the page margin, so any
+                   margin here brings them back. The paper margin is applied as
+                   padding on .stage instead, which the browser does not use. */
+                margin: 0;
             }
             body { background: #fff; }
             .toolbar { display: none !important; }
-            .stage { max-width: none; padding: 0; }
+            .stage {
+                max-width: none;
+                padding: {{ config('assets.label.page_margin_mm', 10) }}mm;
+            }
             .label-grid { gap: {{ $gap }}mm; }
         }
     </style>

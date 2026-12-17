@@ -18,13 +18,20 @@
     ];
     $pageIcon = $icon ?? ($routeIcons[$routeName] ?? 'dashboard');
 @endphp
-<div class="app-page-header animate-fade-up mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+<div class="app-page-header animate-fade-up mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex min-w-0 items-center gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand-100 bg-brand-50 text-brand-600 shadow-sm dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-300"><x-icon :name="$pageIcon" class="h-5 w-5" /></span>
+        {{-- Endpoint Central page-title icon: flat white chip with thin border, same 4px radius as everything else --}}
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-[#E3E4E9] bg-white text-[#5A5F6B] dark:border-[#344054] dark:bg-[#1D2939] dark:text-gray-400">
+            <x-icon :name="$pageIcon" class="h-4.5 w-4.5" />
+        </span>
         <div class="min-w-0">
-        <h1 class="text-title-xs font-bold tracking-tight text-gray-800 dark:text-white">{{ $title }}</h1>
-        @if($subtitle)<p class="mt-0.5 text-theme-sm text-gray-500 dark:text-gray-400">{{ $subtitle }}</p>@endif
+            <h1 class="text-[20px] font-bold leading-tight tracking-tight text-[#17181C] dark:text-white">{{ $title }}</h1>
+            @if($subtitle)
+                <p class="mt-0.5 text-[13px] leading-snug text-[#5A5F6B] dark:text-gray-400">{{ $subtitle }}</p>
+            @endif
         </div>
     </div>
-    @if(isset($actions))<div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end xl:px-0">{{ $actions }}</div>@endif
+    @if(isset($actions))
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">{{ $actions }}</div>
+    @endif
 </div>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\Company;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +39,11 @@ class UserController extends Controller
 
     public function create()
     {
-        return view('users.form', ['user' => null]);
+        return view('users.form', [
+            'user' => null,
+            'companies' => Company::query()->orderBy('name')->pluck('name'),
+            'locations' => Location::query()->orderBy('name')->get(),
+        ]);
     }
 
     public function store(Request $request)
@@ -49,6 +55,7 @@ class UserController extends Controller
             'department' => 'nullable|string|max:255',
             'job_title' => 'nullable|string|max:255',
             'company' => 'nullable|string|max:255',
+            'location_id' => 'nullable|exists:locations,id',
             'is_active' => 'nullable|boolean',
             'password' => 'required|string|min:8|confirmed',
         ]);
@@ -66,7 +73,11 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        return view('users.form', compact('user'));
+        return view('users.form', [
+            'user' => $user,
+            'companies' => Company::query()->orderBy('name')->pluck('name'),
+            'locations' => Location::query()->orderBy('name')->get(),
+        ]);
     }
 
     public function update(Request $request, User $user)
@@ -79,6 +90,7 @@ class UserController extends Controller
             'department' => 'nullable|string|max:255',
             'job_title' => 'nullable|string|max:255',
             'company' => 'nullable|string|max:255',
+            'location_id' => 'nullable|exists:locations,id',
             'role' => [Rule::requiredIf($isAdmin), 'nullable', 'in:'.implode(',', User::ROLES)],
             'is_active' => 'nullable|boolean',
             'password' => 'nullable|string|min:8|confirmed',

@@ -309,3 +309,25 @@ jobs:
           # and neither depends on anything a given commit changes.
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The signaling gateway ships as its own image (Dockerfile.gw): a Rust
+      # binary with nothing of PHP in it, which docker-compose.prod.yml pulls
+      # as <repository>-gateway. Built and gated here for the same reason as
+      # the app image above - an image nobody has tested should not exist
+      # under a tag someone can pull. It also has to exist before deploy.yml
+      # can pull it: the deploy path is three files and no source tree, so a
+      # gateway service without this job would be a compose file pointing at
+      # a registry tag that is never pushed.
+      - name: Build and push gateway
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.gw
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ${{ steps.image.outputs.name }}-gateway:${{ github.sha }}
+            ${{ steps.image.outputs.name }}-gateway:latest
+          # Its own cache scope: sharing `type=gha` with the app build above
+          # would make the two pushes overwrite each other's cache entries.
+          cache-from: type=gha,scope=gateway
+          cache-to: type=gha,mode=max,scope=gateway

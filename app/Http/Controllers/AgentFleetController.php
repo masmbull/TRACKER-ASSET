@@ -13,12 +13,12 @@ use App\Models\AgentTelemetry;
 use App\Models\AssetAudit;
 use App\Services\ScriptPayload;
 use App\Services\WakeOnLanService;
-use App\Support\ScriptPresets;
+use App\Support\AgentBootstrap;
+use App\Support\RemoteTools;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
@@ -212,8 +212,13 @@ class AgentFleetController extends Controller
         $telemetry = $device->telemetry;
         $agentMode = $telemetry?->agentMode() ?? 'unknown';
 
+        // Remote availability travels with the state so the first paint and the
+        // 15 s refresh agree: a tool detected from telemetry is never shown as
+        // missing just because the page has not been reloaded.
+        $remoteTools = RemoteTools::availability($telemetry, $device->fingerprint);
+
         if (! $device->isUsable()) {
-            return ['status' => 'revoked', 'reason' => null, 'agent_mode' => $agentMode];
+            return ['status' => 'revoked', 'reason' => null, 'agent_mode' => $agentMode, 'remote_tools' => $remoteTools];
         }
 
         $hasFreshReport = $telemetry?->isOnline() ?? false;
@@ -247,6 +252,7 @@ class AgentFleetController extends Controller
                 ? null
                 : $this->offlineReason($device, $operation, $lastSettled),
             'agent_mode' => $agentMode,
+            'remote_tools' => $remoteTools,
         ];
     }
 
@@ -571,6 +577,7 @@ class AgentFleetController extends Controller
             'activeOperations' => $activeOperations,
             'findingsByToken' => $findingsByToken,
             'deviceStates' => $deviceStates,
+            'remoteToolDefinitions' => RemoteTools::DEFINITIONS,
         ]);
     }
 
@@ -1122,9 +1129,24 @@ class AgentFleetController extends Controller
         // progress figure belonging to some other machine. Per-device rows are
         // what the batch watcher can track honestly, one bar over N rows.
         $commandIds = [];
+        // Compare against the build this deployment actually serves, not just
+        // the release row: a lagging registry used to mark a 1.7.44 laptop
+        // "current" and skip it from Update All entirely, which is why the
+        // operator had to click each device by hand. servedVersion() prefers a
+        // release binary only when it really exists, so it cannot repeat that.
+        $shipped = AgentBootstrap::servedVersion();
 
         foreach ($tokens as $token) {
-            if ($token->isOutdated() === false) {
+            // Compare against the binary this deployment actually serves, not
+            // just the release row: a lagging registry used to mark a 1.7.44
+            // laptop "current" and skip it from Update All entirely, which is
+            // why the operator had to click each device by hand.
+            if ($shipped !== '0') {
+                $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+                if ($version !== '0' && version_compare($version, $shipped, '>=')) {
+                    continue;
+                }
+            } elseif ($token->isOutdated() === false) {
                 continue;
             }
 
@@ -1138,7 +1160,16 @@ class AgentFleetController extends Controller
             ? " {$current} already on the release will be left alone."
             : '';
 
-        return $this->actionResponse($request, "Update queued for every agent that is behind{$note} — each re-pulls the binary and restarts in the background.", commandIds: $commandIds);
+        // Nothing queued while devices exist means the served build is not
+        // ahead of any of them - usually a release registry left behind by
+        // out-of-band installs. Say that instead of implying an update went
+        // out; the agent would refuse the older build after a 160 MB download.
+        if ($commandIds === [] && $tokens->isNotEmpty() && $shipped !== '0') {
+            return $this->actionResponse($request,
+                "No update was queued: every active device already runs {$shipped} or newer, and the server serves {$shipped}. Deploy or activate a newer agent release first.");
+        }
+
+        return $this->actionResponse($request, "Update queued for every agent that is behind{$note} — each replaces its agent in the background. The version shown here changes when the device reports back; 'queued' is not 'installed'.", commandIds: $commandIds);
     }
 
     /**
@@ -1150,9 +1181,12 @@ class AgentFleetController extends Controller
      * same inbox as every other command - the agent has no second path for
      * being told what to do.
      *
-     * No version check here on purpose: the fleet page already marks which
-     * devices are behind, and refusing a manual update because the operator
-     * disagrees with the badge would be worse than the badge being wrong.
+     * The one check here is against the build the server actually serves, not
+     * against the "behind" badge: a device can disagree with the badge and still
+     * deserve the update, but it can never install a build that is not newer
+     * than the one it runs - the agent refuses that after the download. Queueing
+     * it anyway spends 160 MB to produce a failure, which is exactly what a
+     * lagging release registry used to cause.
      */
     public function updateOne(Request $request, AgentApiToken $token): JsonResponse|RedirectResponse
     {
@@ -1175,9 +1209,18 @@ class AgentFleetController extends Controller
                 commandId: $existing->id);
         }
 
+        $served = AgentBootstrap::servedVersion();
+        $device = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+
+        if ($served !== '0' && $device !== '0' && version_compare($device, $served, '>=')) {
+            return $this->actionResponse($request,
+                "Update not sent: {$token->name} already runs {$token->agent_version}, and the server serves {$served} - not a newer build. Deploy or activate a newer agent release first.",
+                false);
+        }
+
         $command = $this->queueUpdate($token);
 
-        return $this->actionResponse($request, "Update queued for {$token->name} — it re-pulls the latest binary and restarts.", commandId: $command->id);
+        return $this->actionResponse($request, "Update queued for {$token->name} — it installs the latest build in the background; the fleet version changes when the device reports back ('queued' is not 'installed').", commandId: $command->id);
     }
 
     /**
@@ -1415,52 +1458,6 @@ class AgentFleetController extends Controller
     }
 
     /**
-     * A ready-to-use Remote Desktop connection file for a device.
-     *
-     * The browser cannot open an RDP session on its own, but it can hand the
-     * operator a file that Windows Remote Desktop opens with one click, with
-     * the address already filled in. That is the difference between an
-     * operator copying an IP out of a table by hand and actually reaching the
-     * machine.
-     */
-    /**
-     * The legacy RDP file download. Kept for direct links, but the fleet page no
-     * longer offers it: one Remote button that works everywhere beats two that
-     * only work on some machines.
-     */
-    public function remoteDesktop(AgentApiToken $token): Response
-    {
-        $ip = $token->telemetry?->ip_address;
-
-        if (blank($ip)) {
-            return response('This device has never reported an IP address, so there is nothing to connect to.', 404);
-        }
-
-        // The .rdp format is a plain INI file. Only the fields an operator
-        // would want to see in the connection bar are written; anything else is
-        // left to the client's own defaults.
-        $rdp = implode("\r\n", [
-            'screen mode id:i:2',
-            'desktopwidth:i:1280',
-            'desktopheight:i:800',
-            'session bpp:i:32',
-            'prompt for credentials:i:0',
-            'administrative session:i:0',
-            'gatewayhostname:',
-            'full address:s:'.$ip,
-            'audiomode:i:0',
-            'username:s:',
-        ]);
-
-        $filename = preg_replace('/[^A-Za-z0-9._-]/', '-', $token->name ?: $ip).'.rdp';
-
-        return response($rdp, 200, [
-            'Content-Type' => 'application/x-rdp',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-        ]);
-    }
-
-    /**
      * Manual sweep (same logic as the scheduled `audit:sweep`): queue a scan
      * for every active, non-busy agent, skipping recently-swept ones.
      */
@@ -1574,45 +1571,38 @@ class AgentFleetController extends Controller
     }
 
     /**
-     * Agents up to 1.7.38 cannot self-update: their updater waits for the swap
-     * helper while still holding the exe open, so it always acks a failure.
-     * Those devices get a script command that downloads the current build and
-     * lets a detached helper replace the exe after the command is acknowledged.
+     * Agents before 1.7.47 cannot complete an OTA update on their own: 1.7.44
+     * resumes a partial download with a Range the new binary cannot satisfy
+     * (HTTP 416), and 1.7.45/1.7.46 still cannot replace the exe because the
+     * install folder denies Delete to Builtin\Users. Those devices get a script
+     * command that downloads the current build without a Range request and lets
+     * a detached SYSTEM helper do the swap after the command is acknowledged.
+     *
+     * The threshold follows the binary actually shipped in this image, not only
+     * the release registry: the registry has lagged the deployed build before,
+     * and a lagging row must not send a 1.7.44 laptop through the broken updater.
      */
     private function queueUpdate(AgentApiToken $token): AgentCommand
     {
         $version = AgentRelease::normalize((string) ($token->agent_version ?? ''));
-        $current = AgentRelease::current();
+        $shipped = $this->shippedAgentVersion() ?? AgentRelease::normalize(
+            (string) (AgentRelease::current()?->version ?? '')
+        );
 
-        // Only bootstrap when the server actually has the fixed build to offer.
-        // On older test/staging releases the normal update path still applies.
-        if ($current
-            && version_compare(AgentRelease::normalize($current->version), '1.7.40', '>=')
+        if ($shipped !== '0'
+            && version_compare($shipped, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '>=')
             && $version !== '0'
-            && version_compare($version, '1.7.40', '<')) {
-            return $this->enqueue($token->id, 'script', $this->bootstrapPayload());
+            && version_compare($version, AgentBootstrap::MIN_SELF_UPDATE_VERSION, '<')) {
+            return $this->enqueue($token->id, 'script', AgentBootstrap::payload(auth()->user()?->name));
         }
 
-        return $this->enqueue($token->id, 'update', ['url' => URL::route('agent.download.latest')]);
+        return $this->enqueue($token->id, 'update', ['url' => AgentBootstrap::downloadUrl($shipped)]);
     }
 
-    private function bootstrapPayload(): array
+    /** The version of the agent binary carried by this deployment. */
+    private function shippedAgentVersion(): ?string
     {
-        $url = URL::route('agent.download.latest');
-        $body = str_replace('__TRACKER_SERVER_URL__', $url, ScriptPresets::AGENT_BOOTSTRAP);
-
-        return [
-            'script_name' => 'tracker-agent-bootstrap.ps1',
-            'script_type' => 'powershell',
-            'script_body' => $body,
-            'working_directory' => 'C:\\Temp\\Scripts',
-            'run_as' => 'current-user',
-            'timeout_seconds' => 900,
-            'sha256' => hash('sha256', $body),
-            'trigger' => 'once',
-            'notes' => 'agent-bootstrap',
-            'created_by' => auth()->user()?->name ?? 'system',
-        ];
+        return AgentBootstrap::shippedVersion();
     }
 
     private function enqueue(?int $tokenId, string $command, array $payload = []): AgentCommand
@@ -1665,6 +1655,9 @@ class AgentFleetController extends Controller
             'stdout' => $command->result['stdout'] ?? null,
             'credentials' => $credentials,
             'is_remote' => $isRemote,
+            // Tool chosen in the dropdown, not inferred from the script name:
+            // the dialog labels whichever tool the operator actually picked.
+            'remote_tool' => $command->payload['remote_tool'] ?? RemoteTools::ULTRAVIEWER,
             // A successful script with empty UV_ID/UV_PASS is still a failure
             // from the operator's point of view. Say why instead of showing the
             // agent's generic "Script completed successfully."

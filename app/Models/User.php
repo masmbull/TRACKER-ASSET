@@ -5,11 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'employee_id', 'email', 'password', 'entra_id', 'department', 'job_title', 'company', 'role', 'permission_overrides', 'is_active'])]
+#[Fillable(['name', 'employee_id', 'email', 'password', 'entra_id', 'department', 'job_title', 'company', 'location_id', 'role', 'permission_overrides', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -47,6 +48,11 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'permission_overrides' => 'array',
         ];
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
     }
 
     public function permissionOverride(string $permission): ?bool

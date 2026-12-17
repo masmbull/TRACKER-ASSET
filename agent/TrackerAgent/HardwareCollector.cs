@@ -152,9 +152,79 @@ public static class HardwareCollector
         CollectNetwork(data);
         CollectUptime(data);
         CollectAccessories(data);
+        CollectRemoteTools(data);
 
         return data.Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
                    .ToDictionary(kv => kv.Key, kv => kv.Value);
+    }
+
+    /// <summary>
+    /// Report which remote tools already exist on this machine. The dropdown on
+    /// the server uses this to mark an option as available instead of guessing;
+    /// nothing is downloaded, installed or started by this check.
+    /// </summary>
+    static void CollectRemoteTools(Dictionary<string, string> data)
+    {
+        try
+        {
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+            string[] paths =
+            [
+                Path.Combine(programFiles, "RustDesk", "rustdesk.exe"),
+                Path.Combine(programFilesX86, "RustDesk", "rustdesk.exe"),
+                Path.Combine(localAppData, "RustDesk", "rustdesk.exe"),
+                Path.Combine(programFiles, "UltraViewer", "UltraViewer_Desktop.exe"),
+                Path.Combine(programFilesX86, "UltraViewer", "UltraViewer_Desktop.exe"),
+                Path.Combine(localAppData, "UltraViewer", "UltraViewer_Desktop.exe"),
+                Path.Combine(programFiles, "MeshCentral", "meshagent.exe"),
+                Path.Combine(programFiles, "MeshCentral Agent", "meshagent64.exe"),
+            ];
+            string[] processes =
+            [
+                "rustdesk", "rustdesk_desktop", "UltraViewer_Desktop", "meshagent", "meshagent64",
+            ];
+
+            var evidence = paths.Where(File.Exists).ToList();
+            foreach (var name in processes)
+            {
+                foreach (var process in Process.GetProcessesByName(name))
+                {
+                    using (process)
+                    {
+                        evidence.Add(process.ProcessName);
+                    }
+                }
+            }
+
+            var tools = RemoteToolDetector.Detect(evidence);
+            if (tools.Length > 0)
+            {
+                data["remote_tools"] = string.Join(',', tools);
+            }
+
+            // A RustDesk id is enough to open a session through its own protocol
+            // handler. Read it from the local config only - `--get-id` can launch
+            // the GUI on an unconfigured client.
+            var config = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "RustDesk", "config", "RustDesk2.toml");
+            if (File.Exists(config))
+            {
+                var id = RemoteToolDetector.RustDeskId(File.ReadAllText(config));
+                if (!string.IsNullOrWhiteSpace(id))
+                {
+                    data["rustdesk_id"] = id;
+                }
+            }
+        }
+        catch
+        {
+            // Telemetry is best-effort: a locked config or a denied process list
+            // must never fail the whole scan.
+        }
     }
 
     const double Gigabyte = 1024.0 * 1024.0 * 1024.0;

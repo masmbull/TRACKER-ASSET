@@ -127,7 +127,7 @@
                     <label for="qr-content" class="text-sm font-medium text-gray-700 dark:text-gray-300">Text or URL</label>
                     <textarea id="qr-content" name="content" rows="4" maxlength="500" required
                               placeholder="Paste a link or type text to encode"
-                              class="qr-input qr-textarea w-full"></textarea>
+                              class="qr-input qr-textarea w-full rounded-[10px] border border-gray-300 bg-white px-3 py-2 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"></textarea>
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <p class="qr-hint">Up to 500 characters.</p>
                         <x-button type="submit" variant="primary">

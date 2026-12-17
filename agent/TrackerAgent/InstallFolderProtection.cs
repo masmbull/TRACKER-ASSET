@@ -1,34 +1,33 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
 namespace TrackerAgent;
 
 /// <summary>
-/// Makes the install folder unremovable by the logged-in standard user.
+/// Makes the install folder awkward to remove by a logged-in standard user,
+/// without making the running agent impossible to update.
 /// </summary>
 /// <remarks>
-/// The install lives in %LOCALAPPDATA%, which belongs to the user: without a
-/// deny rule, deleting the folder is two clicks in Explorer, and an agent that
-/// can be deleted by the person it reports on is not much of an agent.
+/// The install lives in %LOCALAPPDATA%, which belongs to the user. An earlier
+/// version denied Delete and DeleteSubdirectoriesAndFiles on the folder *with
+/// inheritance*, so every file - including the running exe - carried a DENY.
+/// That broke self-update: the swap runner could not delete the old exe, every
+/// attempt fell back and left a 155 MB staging file behind, and even a SYSTEM
+/// task was refused because its token contains the Builtin\Users SID.
 ///
-/// The rule is a *deny* on delete, not a removal of read/execute: the tray must
-/// still run from that folder as the user, and denying DeleteSubdirectoriesAndFiles
-/// plus Delete is exactly what stops a delete while leaving execution intact.
-/// Administrators are denied too, which sounds hostile but is the point - a deny
-/// ACE applies to everyone it names, so an admin who genuinely needs to remove it
-/// clears the rule first (a deliberate act, not a slip). The uninstall path does
-/// that itself via <see cref="Clear"/>.
+/// The deny now applies to the FOLDER OBJECT ONLY (no inheritance). Explorer
+/// still refuses to delete the folder in two clicks, while the updater can
+/// replace the exe inside it. A file removed by hand is put back by the guard
+/// from its protected copy, which is the real anti-tamper guarantee.
 ///
-/// Applied best-effort: on a machine with a hardened or oddly permissioned profile
-/// the agent still has to install, so a failure is logged and reporting continues.
+/// Applied best-effort: on a hardened profile the agent still has to install.
 /// </remarks>
 internal static class InstallFolderProtection
 {
-    private const string RuleName = "TRACKER-ASSET protect install folder";
-
-    /// <summary>Deny delete on the folder and everything in it for a principal.</summary>
+    /// <summary>Deny folder deletion, repair the inherited deny of older builds.</summary>
     internal static bool Protect(string folderPath, out string message)
     {
         try
@@ -39,38 +38,35 @@ internal static class InstallFolderProtection
                 return false;
             }
 
-            var user = WindowsIdentity.GetCurrent().User;
+            var dir = new DirectoryInfo(folderPath);
+            var security = dir.GetAccessControl();
 
-            if (user is null)
+            var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+            var owner = security.GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+
+            // Drop every deny rule left by an older build before adding ours.
+            // GetAccessRules(true, false) reads the explicit rules on the folder;
+            // inherited denies on the files are repaired separately below.
+            foreach (var rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier))
+                         .OfType<FileSystemAccessRule>()
+                         .Where(r => r.AccessControlType == AccessControlType.Deny)
+                         .ToList())
             {
-                message = "Tidak bisa menentukan identitas pengguna.";
-                return false;
+                security.RemoveAccessRule(rule);
             }
 
-            // Users group, not just this account: a local profile can be recreated
-            // and then the sid in the rule means nothing, but "Users" always covers
-            // whoever logs in next.
-            var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+            AddFolderDeny(security, users);
+            if (owner is not null && owner != users)
+            {
+                AddFolderDeny(security, owner);
+            }
 
-            var security = new DirectorySecurity();
+            dir.SetAccessControl(security);
 
-            security.AddAccessRule(new FileSystemAccessRule(
-                users,
-                FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Deny));
-
-            security.AddAccessRule(new FileSystemAccessRule(
-                user,
-                FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Deny));
-
-            security.SetAccessRuleProtection(isProtected: false, preserveInheritance: true);
-
-            new DirectoryInfo(folderPath).SetAccessControl(security);
+            // Files written by an older build still carry its inheriting deny.
+            // Windows normally propagates the removal, but a file that was made
+            // explicit in the meantime would keep it - so clear ours by hand.
+            RemoveStaleFileDenies(folderPath, users, owner);
 
             message = "Folder instalasi dilindungi dari penghapusan.";
             return true;
@@ -84,13 +80,8 @@ internal static class InstallFolderProtection
     }
 
     /// <summary>
-    /// Removes the deny rules so the folder can be deleted again.
+    /// Removes the deny rules so the folder can be deleted again (uninstall).
     /// </summary>
-    /// <remarks>
-    /// This is what lets an operator uninstall deliberately. Without it the deny
-    /// rule would make the uninstall path fail with "access denied" on the very
-    /// machine it is supposed to clean up.
-    /// </remarks>
     internal static bool Clear(string folderPath, out string message)
     {
         try
@@ -103,6 +94,8 @@ internal static class InstallFolderProtection
 
             var dir = new DirectoryInfo(folderPath);
             var security = dir.GetAccessControl();
+            var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+            var owner = security.GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
 
             var removed = 0;
 
@@ -116,6 +109,7 @@ internal static class InstallFolderProtection
             }
 
             dir.SetAccessControl(security);
+            RemoveStaleFileDenies(folderPath, users, owner);
 
             message = removed > 0 ? "Proteksi folder dilepas." : "Tidak ada proteksi folder.";
             return true;
@@ -126,5 +120,85 @@ internal static class InstallFolderProtection
             AgentLog.Write($"Install folder protection clear failed: {ex}");
             return false;
         }
+    }
+
+    /// <summary>A delete deny scoped to the directory itself - never inherited by files.</summary>
+    private static void AddFolderDeny(DirectorySecurity security, SecurityIdentifier sid)
+    {
+        security.AddAccessRule(new FileSystemAccessRule(
+            sid,
+            FileSystemRights.Delete,
+            InheritanceFlags.None,
+            PropagationFlags.None,
+            AccessControlType.Deny));
+    }
+
+    /// <summary>
+    /// Remove our old delete denies from files in the install folder. They were
+    /// inherited, so they must first be converted to explicit rules.
+    /// </summary>
+    private static void RemoveStaleFileDenies(
+        string folderPath,
+        SecurityIdentifier? users,
+        SecurityIdentifier? owner)
+    {
+        foreach (var path in Directory.EnumerateFiles(folderPath, "*", SearchOption.TopDirectoryOnly))
+        {
+            try
+            {
+                var file = new FileInfo(path);
+                var security = file.GetAccessControl();
+
+                var ours = security.GetAccessRules(true, true, typeof(SecurityIdentifier))
+                    .OfType<FileSystemAccessRule>()
+                    .Any(r => r.AccessControlType == AccessControlType.Deny &&
+                              IsOurDeleteDeny(r, users, owner));
+
+                if (!ours)
+                {
+                    continue;
+                }
+
+                security.SetAccessRuleProtection(isProtected: true, preserveInheritance: true);
+
+                foreach (var rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier))
+                             .OfType<FileSystemAccessRule>()
+                             .Where(r => r.AccessControlType == AccessControlType.Deny &&
+                                         IsOurDeleteDeny(r, users, owner))
+                             .ToList())
+                {
+                    security.RemoveAccessRule(rule);
+                }
+
+                file.SetAccessControl(security);
+            }
+            catch (Exception ex)
+            {
+                AgentLog.Write($"Could not clear stale file protection on {path}: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Recognises a deny rule this agent (or an older build of it) wrote. A null
+    /// principal matches any of our identities, which is what Clear needs.
+    /// </summary>
+    private static bool IsOurDeleteDeny(
+        FileSystemAccessRule rule,
+        SecurityIdentifier? users,
+        SecurityIdentifier? owner)
+    {
+        if (rule.IdentityReference is not SecurityIdentifier sid)
+        {
+            return false;
+        }
+
+        var matches = users is null || owner is null
+            ? true
+            : sid == users || sid == owner;
+
+        return matches &&
+               (rule.FileSystemRights &
+                (FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles)) != 0;
     }
 }

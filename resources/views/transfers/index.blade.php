@@ -3,64 +3,56 @@
 @section('title', 'Transfer History')
 
 @section('content')
-<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-    <h1 class="text-2xl font-bold">Transfer History</h1>
-</div>
+<x-page-header title="Transfer History" subtitle="View all asset transfers and their status.">
+    <x-slot:actions>
+        {{-- Transfers are always started from an asset (there is no
+             transfers.create route - the flow lives at
+             /assets/{asset}/transfer), so the button walks the user to the
+             register where they pick the asset. Linking it to a non-existent
+             route made the whole page 500. --}}
+        <x-button variant="secondary" size="sm" :href="route('assets.index')" title="Pick the asset you want to transfer">+ New Transfer</x-button>
+    </x-slot:actions>
+</x-page-header>
 
-<form method="GET" action="{{ route('transfers.index') }}" class="bg-white p-4 rounded-xl shadow mb-4 dark:bg-[#1d2939]">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
-        <div class="md:col-span-2">
-            <label class="block text-xs text-gray-500 dark:text-gray-400">Search</label>
-            <input type="text" name="search" value="{{ request('search') }}" data-live-filter
-                   placeholder="Transfer #, Asset ID, Hostname, User..."
-                   class="w-full border rounded-lg px-3 py-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder-gray-400">
+<x-card class="mb-6">
+    <form method="GET" action="{{ route('transfers.index') }}" class="flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[180px]">
+            <label class="mb-1.5 block text-[12px] font-bold text-[#17181C] dark:text-gray-200">Search</label>
+            <x-input type="text" name="search" :value="request('search')" placeholder="Transfer #, Asset ID, Hostname, User…" />
         </div>
-        <div>
-            <label class="block text-xs text-gray-500 dark:text-gray-400">Status</label>
-            <select name="status" class="w-full border rounded-lg px-3 py-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+        <div class="min-w-[130px]">
+            <label class="mb-1.5 block text-[12px] font-bold text-[#17181C] dark:text-gray-200">Status</label>
+            <x-select name="status">
                 <option value="">All</option>
                 <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>Approved</option>
                 <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
                 <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>Rejected</option>
-            </select>
+            </x-select>
         </div>
         <div>
-            <label class="block text-xs text-gray-500 dark:text-gray-400">Date Range</label>
-            <div class="flex gap-1">
-                <input type="date" name="from" value="{{ request('from') }}" aria-label="From date" class="min-w-0 flex-1 border rounded-lg px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-                <input type="date" name="to" value="{{ request('to') }}" aria-label="To date" class="min-w-0 flex-1 border rounded-lg px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-            </div>
+            <label class="mb-1.5 block text-[12px] font-bold text-[#17181C] dark:text-gray-200">From</label>
+            <x-input type="date" name="from" :value="request('from')" />
         </div>
-    </div>
-    <div class="flex items-center gap-3">
-        <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-gray-600 px-4 py-2 text-theme-sm font-medium text-white transition-all duration-200 active:scale-[0.97] hover:bg-gray-700 dark:bg-gray-600">Apply</button>
-        <a href="{{ route('transfers.index') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 transition-all duration-200 active:scale-[0.97] hover:bg-gray-50 dark:border-gray-600 dark:bg-[#1d2939] dark:text-gray-100 dark:hover:bg-gray-800">Reset</a>
-    </div>
-</form>
+        <div>
+            <label class="mb-1.5 block text-[12px] font-bold text-[#17181C] dark:text-gray-200">To</label>
+            <x-input type="date" name="to" :value="request('to')" />
+        </div>
+        <div class="flex items-center gap-2">
+            <x-button type="submit" variant="primary" size="sm">Apply</x-button>
+            <x-button type="button" variant="secondary" size="sm" @click="window.location.href='{{ route('transfers.index') }}'">Reset</x-button>
+        </div>
+    </form>
+</x-card>
 
 @if($transfers->count() > 0)
-<div class="w-full overflow-x-auto" data-live-filter-scope>
-<table class="min-w-[900px] w-full bg-white shadow rounded dark:bg-[#1d2939]">
-    <thead>
-        <tr class="border-b">
-            <th class="text-left py-3 px-4">Transfer #</th>
-            <th class="text-left py-3 px-4">Date</th>
-            <th class="text-left py-3 px-4">Asset</th>
-            <th class="text-left py-3 px-4">From</th>
-            <th class="text-left py-3 px-4">To</th>
-            <th class="text-left py-3 px-4">Submitted By</th>
-            <th class="text-left py-3 px-4">Status</th>
-            <th class="text-left py-3 px-4">Action</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach($transfers as $transfer)
+<x-table :headers="['Transfer #', 'Date', 'Asset', 'From', 'To', 'Submitted By', 'Status', 'Action']">
+    @foreach($transfers as $transfer)
         @php($fatDocument = $transfer->documents->firstWhere('document_type', 'FAT'))
-        <tr class="border-b hover:bg-gray-50 dark:hover:bg-gray-800" data-live-filter-row>
+        <tr class="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-white/5">
             <td class="py-3 px-4">{{ $transfer->transfer_number }}</td>
             <td class="py-3 px-4">{{ $transfer->transfer_date?->format('Y-m-d') }}</td>
             <td class="py-3 px-4">
-                <a href="{{ route('assets.show', $transfer->asset_id) }}" class="text-red-600 hover:text-red-700 dark:text-red-400">
+                <a href="{{ route('assets.show', $transfer->asset_id) }}" class="text-brand-600 hover:text-brand-700 dark:text-brand-400">
                     {{ $transfer->asset?->asset_id }}
                 </a>
                 <span class="text-xs text-gray-500 block dark:text-gray-400">{{ $transfer->asset?->brand }} {{ $transfer->asset?->model }}</span>
@@ -76,33 +68,33 @@
             <td class="py-3 px-4">{{ $transfer->submitter?->name }}</td>
             <td class="py-3 px-4">
                 @if($transfer->status === 'approved')
-                    <span class="px-2 py-1 text-xs rounded bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">Approved</span>
+                    <x-badge variant="success">Approved</x-badge>
                 @elseif($transfer->status === 'pending')
-                    <span class="px-2 py-1 text-xs rounded bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">Pending</span>
+                    <x-badge variant="warning">Pending</x-badge>
                 @elseif($transfer->status === 'rejected')
-                    <span class="px-2 py-1 text-xs rounded bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300">Rejected</span>
+                    <x-badge variant="error">Rejected</x-badge>
                 @else
-                    <span class="px-2 py-1 text-xs rounded bg-gray-200 dark:bg-gray-700">{{ $transfer->status }}</span>
+                    <x-badge variant="gray">{{ $transfer->status }}</x-badge>
                 @endif
             </td>
             <td class="py-3 px-4">
                 <div class="flex items-center gap-3">
-                    <a href="{{ route('assets.show', $transfer->asset_id) }}" class="text-red-600 text-sm hover:text-red-700 dark:text-red-400">View Asset</a>
+                    <a href="{{ route('assets.show', $transfer->asset_id) }}" class="text-brand-600 hover:text-brand-700 dark:text-brand-400">View Asset</a>
                     @if($fatDocument)
-                        <a href="{{ route('documents.download', $fatDocument) }}" class="inline-flex items-center gap-1 text-sm text-brand-500 hover:text-brand-600">
+                        <a href="{{ route('documents.download', $fatDocument) }}" class="inline-flex items-center gap-1 text-theme-sm text-brand-500 hover:text-brand-600">
                             <x-icon name="download" class="h-4 w-4" /> FAT PDF
                         </a>
                     @endif
                 </div>
             </td>
         </tr>
-        @endforeach
-    </tbody>
-</table>
-</div>
+    @endforeach
+</x-table>
 
-{{ $transfers->links() }}
+{{ $transfers->links('components.pagination') }}
 @else
-<p class="bg-white p-6 rounded-xl shadow dark:bg-[#1d2939]">No transfers found.</p>
+<x-card class="text-center py-12">
+    <p class="text-theme-sm text-gray-400">No transfers found.</p>
+</x-card>
 @endif
 @endsection

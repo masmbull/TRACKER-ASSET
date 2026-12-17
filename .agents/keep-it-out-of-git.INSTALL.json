@@ -1,0 +1,36 @@
+{
+  "pack": "keep-it-out-of-git",
+  "packVersion": "0.1.7",
+  "profile": "portable-core",
+  "installedAt": "2026-12-16T02:59:03.639Z",
+  "written": [
+    ".agents/skills/sensitive-data-git/",
+    ".agents/skills/safe-demo-data/",
+    ".agents/skills/sensitive-path-guard/",
+    ".agents/skills/gitleaks-guard/",
+    "scripts/check-sensitive-paths.sh",
+    "AGENTS.md (keep-it-out-of-git block)",
+    ".github/copilot-instructions.md (keep-it-out-of-git block)",
+    "gitleaks.toml",
+    ".github/workflows/sensitive-data.yml",
+    ".agents/keep-it-out-of-git.POST_INSTALL.md"
+  ],
+  "skipped": [],
+  "agentMustRead": [
+    ".agents/keep-it-out-of-git.POST_INSTALL.md",
+    ".agents/keep-it-out-of-git.INSTALL.json",
+    ".github/copilot-instructions.md",
+    "AGENTS.md"
+  ],
+  "verifyOnDisk": [
+    ".agents/skills/sensitive-data-git/SKILL.md",
+    ".agents/skills/safe-demo-data/SKILL.md",
+    ".agents/skills/sensitive-path-guard/SKILL.md",
+    ".agents/skills/gitleaks-guard/SKILL.md",
+    "scripts/check-sensitive-paths.sh",
+    "gitleaks.toml",
+    ".github/workflows/sensitive-data.yml",
+    "AGENTS.md",
+    ".github/copilot-instructions.md"
+  ]
+}

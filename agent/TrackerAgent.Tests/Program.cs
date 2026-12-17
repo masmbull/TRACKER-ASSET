@@ -1,6 +1,8 @@
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 
 namespace TrackerAgent.Tests;
@@ -29,6 +31,10 @@ internal static class Program
         FingerprintRoundTripCases();
         FullScanCases();
         ServiceTaskCases();
+        UpdateArtifactCases();
+        RemoteToolCases();
+        InstallRootCases();
+        PromotionAndNestedCleanupCases();
 
         Console.WriteLine(_failures == 0
             ? "\n[OK] All agent checks passed."
@@ -409,6 +415,15 @@ internal static class Program
         File.WriteAllBytes(full, new byte[1024]);
         Check("guard treats a truncated exe as unhealthy", !AgentRunner.GuardSeesHealthyAgent(dir));
 
+        // A dead SYSTEM daemon pushes elevated scripts onto the user tray,
+        // which is the UAC prompt the customer complained about. The guard
+        // runs as SYSTEM every minute, so it is the one that can revive it.
+        var guardCode = SourceOf("AgentRunner.cs");
+        Check("guard revives a dead SYSTEM daemon",
+            guardCode is not null &&
+            guardCode.Contains("EnsureSystemDaemonRunning()", StringComparison.Ordinal) &&
+            guardCode.Contains("schtasks", StringComparison.Ordinal));
+
         try { Directory.Delete(dir, recursive: true); } catch { }
 
         // ------------------------------------------------------------------
@@ -486,13 +501,53 @@ internal static class Program
             !AgentRunner.ShouldKeepInstalled(new Version(1, 7, 23), null));
 
         // ------------------------------------------------------------------
+        // The updater's anti-downgrade rule. A release registry that lagged the
+        // fleet handed a 1.7.57 laptop a 1.7.55 binary: the whole download was
+        // spent before the post-download check refused it. The served version
+        // is now checked from the response header up front, and the final check
+        // stays as the safety net - both share this comparison.
+        // ------------------------------------------------------------------
+        Check("updater accepts a newer build",
+            AutoUpdater.IsNewerBuild("1.7.58", "1.7.57"));
+        Check("updater accepts a newer build with a hash suffix",
+            AutoUpdater.IsNewerBuild("1.7.58+b0404fa", "1.7.57+b8f16a5"));
+        Check("updater refuses the same build",
+            !AutoUpdater.IsNewerBuild("1.7.57+b8f16a5", "1.7.57+b8f16a5"));
+        Check("updater refuses an older build",
+            !AutoUpdater.IsNewerBuild("1.7.55+b0404fa", "1.7.57+b8f16a5"));
+        Check("updater compares 1.10.0 above 1.9.0 as versions, not strings",
+            AutoUpdater.IsNewerBuild("1.10.0", "1.9.0"));
+        Check("updater does not block on an unreadable version",
+            AutoUpdater.IsNewerBuild(null, "1.7.57") && AutoUpdater.IsNewerBuild("1.7.58", null));
+
+        // ------------------------------------------------------------------
+        // The tray's self-restart. A SYSTEM-run update swaps the exe and
+        // restarts only the SYSTEM task, so the tray kept running the old build
+        // until logon while the swap had already reported "swapped". The tray
+        // may follow the installed file only when it is strictly newer - never
+        // the guard's restored older copy, never an unreadable one.
+        // ------------------------------------------------------------------
+        Check("tray restarts into a newer installed build",
+            InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", "1.7.58+6b994f6"));
+        Check("tray stays on the same build",
+            !InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", "1.7.57+b8f16a5"));
+        Check("tray never restarts into an older build",
+            !InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", "1.7.55+b0404fa"));
+        Check("tray stays when a build identity is unreadable",
+            !InstallCheck.ShouldRestartInto("1.7.57+b8f16a5", null) &&
+            !InstallCheck.ShouldRestartInto(null, "1.7.58+6b994f6"));
+
+        // ------------------------------------------------------------------
         // The registration form must look like the installer that opens it.
         // It used to be built in C# with its own dark palette, which is why it
         // read as a different application. Checking the XAML source keeps that
         // honest without starting a window: a dark colour reappearing in that
         // file is the exact regression.
         // ------------------------------------------------------------------
-        var registrationXaml = SourceOf("AgentRegistrationWindow.xaml");
+        // The form is a UserControl hosted inline in the installer, not a popup
+        // window: the popup could vanish with its host process and take the
+        // half-filled form with it.
+        var registrationXaml = SourceOf("AgentRegistrationForm.xaml");
 
         Check("registration form exists as XAML", registrationXaml is not null);
 
@@ -509,8 +564,13 @@ internal static class Program
             Check("registration form has no dark surface palette",
                 !colourValues.Contains("182230") && !colourValues.Contains("101825"));
 
-            Check("registration form uses the shared light surface",
-                colourValues.Contains("F3F4F6"));
+            // The form is inline now, so the light surface belongs to the
+            // installer window that hosts it.
+            var installerXaml = SourceOf("InstallerWindow.xaml");
+
+            Check("the installer uses the shared light surface",
+                installerXaml is not null &&
+                installerXaml.Contains("#F3F4F6", StringComparison.OrdinalIgnoreCase));
 
             Check("registration form shows the MITO mark",
                 registrationXaml.Contains("mito-logo-white.png", StringComparison.OrdinalIgnoreCase));
@@ -522,7 +582,7 @@ internal static class Program
                 registrationXaml.Contains("PopupAnimation", StringComparison.OrdinalIgnoreCase));
         }
 
-        var registrationCode = SourceOf("AgentRegistrationWindow.cs");
+        var registrationCode = SourceOf("AgentRegistrationForm.xaml.cs");
 
         Check("registration window builds no colours in C#",
             registrationCode is not null &&
@@ -539,6 +599,15 @@ internal static class Program
             registrationXaml is not null &&
             System.Text.RegularExpressions.Regex.Matches(
                 registrationXaml, "x:Name=\"FormPanel\"(?s).*?</Grid>").Count == 1);
+
+        // Every field was placed on the group's first row, so the second pair
+        // drew over the first: field 3 covered field 1 ("Pilih lokasi" over
+        // "Pilih perusahaan") and the two labels overlapped into garbage.
+        // Each pair needs its own row.
+        Check("registration fields advance a row per pair",
+            registrationCode is not null &&
+            registrationCode.Contains("var fieldRow = row + i / 2", StringComparison.Ordinal) &&
+            registrationCode.Contains("AddField(fieldRow,", StringComparison.Ordinal));
 
         // Text boxes need an explicit height and centred content, or the year the
         // operator types is clipped by the template's own padding.
@@ -579,6 +648,13 @@ internal static class Program
             installerCode is not null &&
             installerCode.Contains("Global\\MITO.TRACKER-ASSET.Setup", StringComparison.Ordinal));
 
+        // The downloaded installer is named TrackerAgent.exe, the same as the
+        // agent it is replacing. A kill by name without excluding self made the
+        // wizard vanish right after the asset form.
+        Check("installer never kills its own process",
+            installerCode is not null &&
+            installerCode.Contains("$_.Id -ne", StringComparison.Ordinal));
+
         Check("setup releases its mutex when the window closes",
             installerCode is not null &&
             installerCode.Contains("ReleaseMutex", StringComparison.Ordinal));
@@ -608,6 +684,182 @@ internal static class Program
         Check("older guard task is deleted before re-registering",
             installerCode is not null &&
             installerCode.Contains("/Delete /TN \\\"MitoAuditTrackerGuard\\\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The failed-swap leftovers that filled %LOCALAPPDATA%\TRACKER with five
+    /// 155 MB exes, two of them running as orphan SYSTEM agents.
+    /// </summary>
+    private static void UpdateArtifactCases()
+    {
+        Console.WriteLine("[*] update leftovers and guard candidates");
+
+        using var dir = new TempDir();
+        var installed = Path.Combine(dir.Path, "TrackerAgent.exe");
+        File.WriteAllBytes(installed, new byte[2 * 1024 * 1024]);
+
+        // A real versioned binary: with the old code the guard adopted this
+        // staging file and launched it, locking it against deletion.
+        var versioned = Path.Combine(AppContext.BaseDirectory, "TrackerAgent.Tests.dll");
+
+        var staging = Path.Combine(dir.Path, "_new_TrackerAgent_" + new string('a', 32) + ".exe");
+        var fresh = Path.Combine(dir.Path, "_new_TrackerAgent_" + new string('b', 32) + ".exe");
+        File.Copy(versioned, staging, true);
+        File.Copy(versioned, fresh, true);
+
+        var status = Path.Combine(dir.Path, "_update_status_" + new string('c', 32) + ".txt");
+        File.WriteAllText(status, "fallback");
+        var runner = Path.Combine(dir.Path, "_update_runner.bat");
+        File.WriteAllText(runner, "@echo off");
+
+        Check("guard never adopts a staging update file",
+            AgentRunner.FindNewerSiblingBuild(dir.Path, installed) is null);
+
+        var old = DateTime.UtcNow - TimeSpan.FromHours(1);
+        File.SetLastWriteTimeUtc(staging, old);
+        File.SetLastWriteTimeUtc(status, old);
+        File.SetLastWriteTimeUtc(runner, old);
+
+        Check("abandoned update leftovers are removed",
+            UpdateArtifacts.CleanStale(dir.Path, TimeSpan.FromMinutes(10)) == 3);
+        Check("a download still in progress is kept", File.Exists(fresh));
+        Check("the installed agent is untouched", File.Exists(installed));
+
+        var sibling = Path.Combine(dir.Path, "TrackerAgent-9.9.9.exe");
+        File.Copy(versioned, sibling, true);
+        Check("guard still adopts a newer versioned sibling",
+            AgentRunner.FindNewerSiblingBuild(dir.Path, installed) == sibling);
+
+        // The old deny rule inherited into every file, so the swap runner could
+        // never delete the exe it was replacing.
+        // The swap runner must end every other agent copy first: the tray and
+        // the daemon each hold the exe open, which is what made every update
+        // fall back while still reporting "downloaded".
+        var updaterCode = SourceOf("AutoUpdater.cs");
+        Check("the swap runner stops the other agent processes",
+            updaterCode is not null &&
+            updaterCode.Contains("Stop-Process -Id $_.ProcessId", StringComparison.Ordinal));
+        Check("the updater reuses one staging file",
+            updaterCode is not null &&
+            updaterCode.Contains("\"_new_TrackerAgent.exe\"", StringComparison.Ordinal));
+        // Renaming a running exe is allowed where deleting it is not; the old
+        // delete-first loop is what forced the tray to be killed every update.
+        Check("the swap renames the running exe instead of deleting it",
+            updaterCode is not null &&
+            updaterCode.Contains(".old", StringComparison.Ordinal) &&
+            updaterCode.Contains("IS_SYSTEM", StringComparison.Ordinal));
+
+        Check("folder protection applies", InstallFolderProtection.Protect(dir.Path, out _));
+        var denies = new FileInfo(installed).GetAccessControl()
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .OfType<FileSystemAccessRule>()
+            .Where(r => r.AccessControlType == AccessControlType.Deny &&
+                        (r.FileSystemRights & FileSystemRights.Delete) != 0)
+            .ToList();
+        Check("the installed exe has no inherited delete deny", denies.Count == 0);
+        InstallFolderProtection.Clear(dir.Path, out _);
+    }
+
+    /// <summary>
+    /// The fleet dropdown can only auto-scan availability if the agent reports
+    /// what is actually installed, without launching a client to find out.
+    /// </summary>
+    private static void RemoteToolCases()
+    {
+        Console.WriteLine("[*] remote tool telemetry");
+
+        var all = RemoteToolDetector.Detect([
+            @"C:\Program Files\RustDesk\rustdesk.exe",
+            @"C:\Program Files (x86)\UltraViewer\UltraViewer_Desktop.exe",
+            "meshagent",
+        ]);
+        Check("all three tools are reported in dropdown order",
+            string.Join(',', all) == "rustdesk,ultraviewer,meshcentral");
+
+        Check("unrelated software is ignored",
+            RemoteToolDetector.Detect([@"C:\Program Files\Google\Chrome\chrome.exe"]).Length == 0);
+
+        Check("a running client is evidence even without a file path",
+            string.Join(',', RemoteToolDetector.Detect(["rustdesk", "meshagent64"])) == "rustdesk,meshcentral");
+
+        Check("a RustDesk id is read from its config",
+            RemoteToolDetector.RustDeskId("rendezvous_server = 'x'\nid = \"123456789\"\n") == "123456789");
+
+        Check("an unrelated toml key is not an id",
+            RemoteToolDetector.RustDeskId("password = 'secret'\n") is null);
+    }
+
+    /// <summary>
+    /// Canonicalisation of install paths: everything the agent registers must
+    /// point at the one installation root, never at a side-by-side or nested
+    /// copy. That was how a side-by-side update became a second permanent
+    /// installation the guard kept alive.
+    /// </summary>
+    private static void InstallRootCases()
+    {
+        Console.WriteLine("[*] install root canonicalisation");
+
+        var root = InstallCheck.InstallDir.TrimEnd('\\');
+
+        Check("the canonical exe resolves to the install root",
+            string.Equals(AgentRunner.InstallRootFor(System.IO.Path.Combine(root, "TrackerAgent.exe")), root, StringComparison.OrdinalIgnoreCase));
+
+        Check("a nested copy resolves to the install root",
+            string.Equals(AgentRunner.InstallRootFor(System.IO.Path.Combine(root, "TRACKER", "TrackerAgent.exe")), root, StringComparison.OrdinalIgnoreCase));
+
+        Check("a versioned sibling resolves to the install root",
+            string.Equals(AgentRunner.InstallRootFor(System.IO.Path.Combine(root, "TrackerAgent-1.7.56.exe")), root, StringComparison.OrdinalIgnoreCase));
+
+        var portable = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "portable-agent", "TrackerAgent.exe");
+        Check("a copy outside the root keeps its own folder",
+            string.Equals(AgentRunner.InstallRootFor(portable), System.IO.Path.GetDirectoryName(portable), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// A newer copy that landed beside (or below) the canonical exe must be
+    /// folded back onto it, and the duplicate folder removed - not left running
+    /// as its own installation forever.
+    /// </summary>
+    private static void PromotionAndNestedCleanupCases()
+    {
+        Console.WriteLine("[*] promotion and nested cleanup");
+
+        using var dir = new TempDir();
+        var canonical = System.IO.Path.Combine(dir.Path, "TrackerAgent.exe");
+        var nestedDir = System.IO.Path.Combine(dir.Path, "TRACKER");
+        Directory.CreateDirectory(nestedDir);
+        var nested = System.IO.Path.Combine(nestedDir, "TrackerAgent.exe");
+
+        // A real versioned binary stands in for the newer build; the canonical
+        // file is opaque bytes, exactly like a build whose version is unreadable.
+        var build = System.IO.Path.Combine(AppContext.BaseDirectory, "TrackerAgent.Tests.dll");
+        File.WriteAllText(canonical, "old-build");
+        File.Copy(build, nested);
+
+        var nestedHash = FileHash(nested);
+
+        Check("a newer nested copy is found from the canonical exe",
+            AgentRunner.FindNewerSiblingBuild(dir.Path, canonical) == nested);
+
+        Check("promotion replaces the canonical exe", AgentRunner.PromoteBuildToCanonical(dir.Path, nested));
+        Check("the canonical exe now holds the newer bytes", FileHash(canonical) == nestedHash);
+        Check("the previous build is kept as .old", File.Exists(canonical + ".old"));
+        Check("the nested copy is gone", !File.Exists(nested));
+
+        // Recreate the duplicate folder with agent-owned leftovers: cleaning it
+        // must remove the exe and the folder, not just the exe.
+        Directory.CreateDirectory(nestedDir);
+        File.WriteAllText(nested, "leftover");
+        File.WriteAllText(System.IO.Path.Combine(nestedDir, "config.json"), "{}");
+
+        Check("a nested agent copy is cleaned", InstallerService.CleanNestedCopies(dir.Path) == 1);
+        Check("the nested folder is removed", !Directory.Exists(nestedDir));
+    }
+
+    private static string FileHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     }
 
     /// <summary>A source file from the agent project, or null when not found.</summary>

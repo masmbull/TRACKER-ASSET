@@ -1,10 +1,12 @@
 @props(['title' => null, 'subtitle' => null])
-<div {{ $attributes->class(['app-card reveal rounded-2xl border border-gray-200 bg-white p-4 transition-shadow duration-200 hover:shadow-theme-md md:p-6 dark:border-gray-800']) }}>
+<div {{ $attributes->class(['card reveal']) }}>
     @if($title || $subtitle)
-    <div class="flex items-center justify-between mb-4">
+    <div class="mb-4 flex items-center justify-between">
         <div>
-            <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ $title }}</h3>
-            @if($subtitle)<p class="text-theme-sm text-gray-500 dark:text-gray-400 mt-0.5">{{ $subtitle }}</p>@endif
+            <h3 class="text-[15px] font-bold text-[#17181C] dark:text-white">{{ $title }}</h3>
+            @if($subtitle)
+                <p class="mt-0.5 text-[12px] text-[#5A5F6B] dark:text-gray-400">{{ $subtitle }}</p>
+            @endif
         </div>
     </div>
     @endif
