@@ -27,6 +27,7 @@ class RemoteSession extends Model
         return [
             'uuid' => 'string',
             'expires_at' => 'datetime',
+            'view_only' => 'boolean',
             'active' => 'boolean',
             'ip_address' => 'string',
             'user_agent' => 'string',

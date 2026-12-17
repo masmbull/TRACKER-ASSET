@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AgentApiToken;
 use App\Models\Asset;
 use App\Models\RemoteSession;
 use App\Support\RemoteSessionToken;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\View;
 use Illuminate\Validation\Rule;
 
 class RemoteSessionController extends Controller
@@ -45,7 +48,6 @@ class RemoteSessionController extends Controller
             'data' => $sessions->map(function ($session) {
                 return [
                     'id' => $session->id,
-                    'session_token' => $session->session_token,
                     'role' => $session->role,
                     'view_only' => $session->view_only,
                     'active' => $session->isActive(),
@@ -57,6 +59,26 @@ class RemoteSessionController extends Controller
                 ];
             }),
         ]);
+    }
+
+    /**
+     * HTML list of every session - the /remote-sessions page.
+     *
+     * Separate from index() on purpose: index() answers JSON for the asset and
+     * /api paths and needs an asset id or a token id to scope itself, while
+     * this renders the management page for whoever may view sessions at all.
+     */
+    public function indexPage(): View
+    {
+        $this->authorize('viewAny', RemoteSession::class);
+
+        // Events are eager-loaded because the list view counts them per row;
+        // lazy loading would be one query per session.
+        $sessions = RemoteSession::with(['asset', 'agentApiToken', 'events'])
+            ->latest()
+            ->get();
+
+        return view('agent.remote-sessions.index', ['sessions' => $sessions]);
     }
 
     /**
@@ -77,11 +99,43 @@ class RemoteSessionController extends Controller
     }
 
     /**
+     * HTML detail page for one session - its audit trail and the rotate and
+     * revoke controls. Separate from show(), which answers JSON for /api.
+     */
+    public function showPage(RemoteSession $session): View
+    {
+        $this->authorize('view', $session);
+
+        $session->load(['asset.company', 'agentApiToken', 'events']);
+
+        return view('agent.remote-sessions.show', ['session' => $session]);
+    }
+
+    /**
+     * The WebRTC viewer page.
+     *
+     * A GET the operator can bookmark and reload: every load asks connect()
+     * below for a fresh single-use gateway token, so a reload never reuses a
+     * nonce the gateway has already seen.
+     */
+    public function viewer(RemoteSession $session): View
+    {
+        $this->authorize('view', $session);
+
+        $session->load('asset');
+
+        return view('agent.remote-sessions.viewer', [
+            'session' => $session,
+            'asset' => $session->asset,
+        ]);
+    }
+
+    /**
      * Rotate (invalidate and replace) a session token.
      *
      * POST /remote-sessions/{session}/rotate
      */
-    public function rotate(Request $request, RemoteSession $session): JsonResponse
+    public function rotate(Request $request, RemoteSession $session): JsonResponse|RedirectResponse
     {
         $this->authorize('rotate', $session);
 
@@ -111,16 +165,22 @@ class RemoteSessionController extends Controller
             ],
         ]);
 
-        return response()->json([
-            'ok' => true,
-            'data' => [
-                'id' => $session->id,
-                'session_token' => $newToken,
-                'role' => $session->role,
-                'expires_at' => $session->expires_at,
-            ],
-            'message' => 'Session token rotated successfully',
-        ]);
+        // The management page posts a plain form, so answer with a redirect
+        // there; JSON callers (fleet dialog, tests) get the payload.
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'data' => [
+                    'id' => $session->id,
+                    'session_token' => $newToken,
+                    'role' => $session->role,
+                    'expires_at' => $session->expires_at,
+                ],
+                'message' => 'Session token rotated successfully',
+            ]);
+        }
+
+        return back()->with('success', 'Token sesi berhasil dirotasi.');
     }
 
     /**
@@ -128,7 +188,7 @@ class RemoteSessionController extends Controller
      *
      * POST /remote-sessions/{session}/revoke
      */
-    public function revoke(Request $request, RemoteSession $session): JsonResponse
+    public function revoke(Request $request, RemoteSession $session): JsonResponse|RedirectResponse
     {
         $this->authorize('revoke', $session);
 
@@ -144,10 +204,14 @@ class RemoteSessionController extends Controller
             ],
         ]);
 
-        return response()->json([
-            'ok' => true,
-            'message' => 'Remote session revoked successfully',
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Remote session revoked successfully',
+            ]);
+        }
+
+        return back()->with('success', 'Sesi remote dicabut.');
     }
 
     /**
@@ -159,18 +223,21 @@ class RemoteSessionController extends Controller
     {
         $this->authorize('view', $session);
 
-        $validated = $request->validate([
-            'client_ip' => ['sometimes', 'string'],
-            'client_user_agent' => ['sometimes', 'string'],
-        ]);
+        // A revoked or expired session must not mint another gateway token.
+        // The gateway only ever sees the signed token, never this row, so this
+        // is the one place the database's own expiry is enforced.
+        abort_unless(
+            $session->isActive(),
+            410,
+            'Sesi remote ini sudah kedaluwarsa atau dicabut. Mulai sesi baru dari Live Fleet.'
+        );
 
-        // Update session with connection info
-        if ($validated['client_ip']) {
-            $session->ip_address = $validated['client_ip'];
-        }
-        if ($validated['client_user_agent']) {
-            $session->user_agent = $validated['client_user_agent'];
-        }
+        // The server records what it observes. This used to trust client-posted
+        // `client_ip` / `client_user_agent` fields: spoofable, and - when the
+        // caller simply omitted them - an undefined-index error that broke every
+        // request which did not send them.
+        $session->ip_address = $request->ip();
+        $session->user_agent = $request->userAgent();
         $session->active = true;
         $session->save();
 
@@ -179,18 +246,18 @@ class RemoteSessionController extends Controller
             'event_type' => 'connection_started',
             'detail' => 'remote viewer initiated connection',
             'metadata' => [
-                'client_ip' => $validated['client_ip'] ?? null,
-                'client_user_agent' => $validated['client_user_agent'] ?? null,
+                'client_ip' => $session->ip_address,
+                'client_user_agent' => $session->user_agent,
             ],
         ]);
 
         // The browser opens the gateway WebSocket with this signed token; the
-        // gateway verifies it against REMOTE_GATEWAY_SECRET and never sees the
-        // long-lived session_token below.
+        // gateway verifies it against REMOTE_GATEWAY_SECRET. The row's own
+        // session_token stays on the server - nothing in the viewer needs it,
+        // so it is not put in the response.
         return response()->json([
             'ok' => true,
             'data' => [
-                'session_token' => $session->session_token,
                 'viewer_token' => RemoteSessionToken::viewer($session),
                 'sid' => $session->uuid,
                 'gateway_ws' => self::gatewayWsUrl('viewer'),

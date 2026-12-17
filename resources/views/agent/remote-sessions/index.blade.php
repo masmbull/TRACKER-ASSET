@@ -6,8 +6,10 @@
 <div class="flex flex-col gap-4">
     <x-page-header title="Remote Sessions" subtitle="Active and historical remote desktop sessions">
         <x-slot:actions>
-            <x-button variant="primary" size="sm" :href="{{ route('remote-sessions.create') }}">
-                <x-icon name="plus" class="h-4 w-4" /> Start New Session
+            {{-- No create form here: a session only exists once a device asks
+                 for one, which happens from Live Fleet or the asset page. --}}
+            <x-button variant="primary" size="sm" :href="route('agent.fleet')">
+                <x-icon name="plus" class="h-4 w-4" /> Start from Live Fleet
             </x-button>
         </x-slot:actions>
     </x-page-header>
@@ -24,12 +26,12 @@
                 <thead>
                     <tr>
                         <th class="text-left">Asset</th>
-                        <th class="text-left">Token</th>
+                        <th class="text-left">SID</th>
                         <th class="text-left">Role</th>
                         <th class="text-left">View Only</th>
                         <th class="text-left">Active</th>
                         <th class="text-left">Expires</th>
-                        <th class="text-left">Connected At</th>
+                        <th class="text-left">Created</th>
                         <th class="text-left">Events</th>
                         <th class="text-right">Actions</th>
                     </tr>
@@ -44,7 +46,10 @@
                                 @endif
                             </td>
                             <td class="text-theme-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                                {{ Str::limit($session->session_token, 16) }}...
+                                {{-- The sid, not the row secret: this is the key
+                                     the gateway signs and logs against, while
+                                     session_token never leaves the server. --}}
+                                <span title="{{ $session->uuid }}">{{ Str::limit($session->uuid, 8) }}…</span>
                             </td>
                             <td>
                                 <span class="px-2 py-0.5 rounded text-theme-sm font-medium 
@@ -75,14 +80,15 @@
                             <td class="text-theme-xs text-gray-500 dark:text-gray-400">
                                 {{ $session->events->count() }}
                             </td>
-                            <td class="text-right">
-                                <form method="POST" action="{{ route('remote-sessions.show', $session) }}" data-modal-action>
-                                    @csrf
-                                    @method('GET')
-                                    <button type="submit" class="text-theme-sm text-gray-700 hover:text-brand-600 dark:text-gray-200 dark:hover:text-brand-400">
-                                        <x-icon name="eye" class="h-3.5 w-3.5" /> View
-                                    </button>
-                                </form>
+                            <td class="text-right whitespace-nowrap">
+                                <a href="{{ route('remote-sessions.show', $session) }}" class="text-theme-sm text-gray-700 hover:text-brand-600 dark:text-gray-200 dark:hover:text-brand-400">
+                                    <x-icon name="eye" class="h-3.5 w-3.5" /> View
+                                </a>
+                                @if($session->isActive())
+                                    <a href="{{ route('remote-sessions.viewer', $session) }}" class="ml-3 text-theme-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">
+                                        <x-icon name="remote" class="h-3.5 w-3.5" /> Viewer
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                     @endforeach

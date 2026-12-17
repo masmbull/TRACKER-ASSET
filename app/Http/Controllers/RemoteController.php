@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\Asset;
+use App\Models\RemoteSession;
 use App\Support\RemoteTools;
 use App\Support\ScriptPresets;
 use Illuminate\Http\JsonResponse;
@@ -17,11 +18,13 @@ use Illuminate\Validation\Rule;
 /**
  * On-demand remote access, one tool at a time.
  *
- * The dropdown offers RustDesk, UltraViewer and MeshCentral in that order.
- * Availability is read from the device's own telemetry and inventory; nothing
- * is installed from here. RustDesk and MeshCentral only need a URL handed to the
- * browser. UltraViewer still needs a read-only script on the agent because its
- * password changes every time the client starts and cannot be stored.
+ * The dropdown offers RustDesk, UltraViewer, MeshCentral and Rust Remote in
+ * that order. Availability is read from the device's own telemetry and
+ * inventory; nothing is installed from here. RustDesk and MeshCentral only need
+ * a URL handed to the browser. UltraViewer still needs a read-only script on
+ * the agent because its password changes every time the client starts and
+ * cannot be stored. Rust Remote needs neither: it creates a RemoteSession and
+ * returns the viewer page, where the browser does the WebRTC work.
  *
  * Live Fleet queues by agent token (a device may not be on the asset register
  * yet); the asset route queues by asset. Both paths end in the same decision
@@ -57,6 +60,7 @@ class RemoteController extends Controller
             $asset->id,
             $asset->asset_id,
             'Remote',
+            $request,
         );
     }
 
@@ -77,6 +81,7 @@ class RemoteController extends Controller
             $token->id,
             $token->name,
             'Live Fleet',
+            $request,
         );
     }
 
@@ -92,6 +97,9 @@ class RemoteController extends Controller
     /**
      * One decision for both entry points: either a URL the browser can open now,
      * or a queued credential read the dialog will watch until it settles.
+     *
+     * `$request` is only read by the Rust Remote branch - the other three tools
+     * never take input beyond the tool name.
      */
     private function dispatch(
         AgentApiToken $token,
@@ -101,6 +109,7 @@ class RemoteController extends Controller
         int|string $entityId,
         string $identifier,
         string $source,
+        Request $request,
     ): JsonResponse {
         $plan = $this->plan($tool, RemoteTools::availability($token->telemetry, $token->fingerprint));
 
@@ -116,6 +125,10 @@ class RemoteController extends Controller
             'entity_identifier' => $identifier,
             'source' => $source,
         ]);
+
+        if (isset($plan['session'])) {
+            return $this->startRustRemoteSession($token, $asset, $request);
+        }
 
         if (isset($plan['url'])) {
             return response()->json([
@@ -169,7 +182,72 @@ class RemoteController extends Controller
             ];
         }
 
+        // Rust Remote is the one tool that needs no script and no installed
+        // client: dispatch() mints a session row and hands back the viewer
+        // page, which does the WebRTC work in the browser. Without the shared
+        // secret nothing can be signed, so say that now rather than failing
+        // later on the viewer page.
+        if ($tool === RemoteTools::RUST_REMOTE) {
+            if (blank(config('services.remote.gateway_secret'))) {
+                return ['error' => 'REMOTE_GATEWAY_SECRET belum dikonfigurasi di aplikasi. Setel dulu, lalu ulangi Remote.'];
+            }
+
+            return ['session' => true, 'message' => 'Menyiapkan sesi Rust Remote untuk perangkat ini.'];
+        }
+
         return ['message' => 'Meminta kredensial UltraViewer terbaru dari agent.'];
+    }
+
+    /**
+     * Rust Remote: create the session the viewer page attaches to.
+     *
+     * Nothing is queued on the agent here - the engine is started separately
+     * (Gap 2) and the page simply waits for it on the gateway. This only
+     * records who asked, under what rules, and returns the URL that continues
+     * the flow.
+     *
+     * `view_only` defaults to true, matching the column default: a session
+     * starts read-only and only takes control of the machine when the operator
+     * explicitly asks for it.
+     */
+    private function startRustRemoteSession(AgentApiToken $token, ?Asset $asset, Request $request): JsonResponse
+    {
+        $this->authorize('create', RemoteSession::class);
+
+        $validated = $request->validate([
+            'view_only' => ['sometimes', 'boolean'],
+            'role' => ['sometimes', 'string', Rule::in(['viewer', 'controller'])],
+        ]);
+
+        // Every signed token carries a device identity: the agent registration
+        // number, falling back to the asset code. With neither, connect() would
+        // throw while the viewer page asks for its token - refuse here with a
+        // reason instead of a 500 over there.
+        if (blank($token->device_id) && blank($asset?->asset_id)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Agent ini belum melaporkan device ID dan perangkat ini belum punya kode aset. Tunggu scan terbaru, lalu ulangi Remote.',
+            ], 422);
+        }
+
+        $viewOnly = (bool) ($validated['view_only'] ?? true);
+
+        $session = RemoteSession::create([
+            'asset_id' => $asset?->id,
+            'agent_api_token_id' => $token->id,
+            'session_token' => bin2hex(random_bytes(32)),
+            'role' => $validated['role'] ?? ($viewOnly ? 'viewer' : 'controller'),
+            'view_only' => $viewOnly,
+            'active' => true,
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'remote_tool' => RemoteTools::RUST_REMOTE,
+            'remote_url' => route('remote-sessions.viewer', $session),
+            'message' => 'Membuka pemirsa Rust Remote.',
+        ]);
     }
 
     private function queueCredentialRead(AgentApiToken $token, ?Asset $asset): AgentCommand

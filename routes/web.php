@@ -166,16 +166,26 @@ Route::middleware('auth')->group(function () {
     Route::post('/assets/{asset}/agent-scan', [AssetController::class, 'agentScan'])->name('assets.audit.agent.scan');
     Route::post('/assets/{asset}/remote', [RemoteController::class, 'remote'])->name('assets.remote');
 
-    // Remote session management (Rust Remote engine)
+    // Remote session management (Rust Remote engine).
+    //
+    // The asset-scoped JSON index stays asset-scoped; everything below binds
+    // {session} to a RemoteSession row. The earlier /agent/{token}/...
+    // variants passed an agent token where the controller type-hinted a
+    // RemoteSession, so they could never resolve - and they duplicated the
+    // route names declared further down.
     Route::middleware('can:view-any,App\Models\Asset')->group(function () {
         Route::get('/assets/{asset}/remote-sessions', [RemoteSessionController::class, 'index'])->name('assets.remote-sessions');
     });
 
-    Route::middleware('can:manage-agents')->group(function () {
-        Route::post('/agent/{token}/remote-sessions/rotate', [RemoteSessionController::class, 'rotate'])->name('agent.remote-sessions.rotate');
-        Route::post('/agent/{token}/remote-sessions/revoke', [RemoteSessionController::class, 'revoke'])->name('agent.remote-sessions.revoke');
-        Route::post('/agent/{token}/remote-sessions/connect', [RemoteSessionController::class, 'connect'])->name('agent.remote-sessions.connect');
-    });
+    // Management pages (HTML). Declared before the POSTs only for symmetry -
+    // none of the paths collide - and each action authorizes inside the
+    // controller via RemoteSessionPolicy.
+    Route::get('/remote-sessions', [RemoteSessionController::class, 'indexPage'])->name('remote-sessions.index');
+    Route::get('/remote-sessions/{session}/viewer', [RemoteSessionController::class, 'viewer'])->name('remote-sessions.viewer');
+    Route::get('/remote-sessions/{session}', [RemoteSessionController::class, 'showPage'])->name('remote-sessions.show');
+    Route::post('/remote-sessions/{session}/connect', [RemoteSessionController::class, 'connect'])->name('remote-sessions.connect');
+    Route::post('/remote-sessions/{session}/rotate', [RemoteSessionController::class, 'rotate'])->name('remote-sessions.rotate');
+    Route::post('/remote-sessions/{session}/revoke', [RemoteSessionController::class, 'revoke'])->name('remote-sessions.revoke');
 
     Route::resource('assets/{asset}/documents', DocumentController::class)->only(['create', 'store', 'destroy']);
 
@@ -424,10 +434,9 @@ Route::middleware('auth')->group(function () {
         // UltraViewer queues a credential read the dialog watches.
         Route::post('/agent/{token}/remote', [RemoteController::class, 'remoteToken'])->name('agent.remote');
 
-        // Remote session management (Rust Remote engine)
-        Route::post('/agent/{token}/remote-sessions/rotate', [RemoteSessionController::class, 'rotate'])->name('agent.remote-sessions.rotate');
-        Route::post('/agent/{token}/remote-sessions/revoke', [RemoteSessionController::class, 'revoke'])->name('agent.remote-sessions.revoke');
-        Route::post('/agent/{token}/remote-sessions/connect', [RemoteSessionController::class, 'connect'])->name('agent.remote-sessions.connect');
+        // Session-scoped remote-session actions live at /remote-sessions/...
+        // (see the group near the asset routes): they bind a RemoteSession row,
+        // not an agent token.
 
         // Polled by the progress modal while an action runs. Declared before the
         // token-scoped routes for the same reason as the others: "commands" must

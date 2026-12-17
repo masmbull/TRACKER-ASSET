@@ -21,7 +21,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
                 <h3 class="text-theme-sm font-semibold text-gray-900 dark:text-white">Session Information</h3>
-                <p><strong>Session Token:</strong> {{ Str::limit($session->session_token, 16) }}...</p>
+                <p><strong>SID:</strong> <span class="font-mono text-theme-xs">{{ $session->uuid }}</span></p>
                 <p><strong>Role:</strong> <span class="px-2 py-0.5 rounded text-sm font-medium 
                     {{ $session->role === 'controller' ? 'text-brand-600' : 'text-gray-600' }}">
                     {{ ucfirst($session->role) }}</span></p>
@@ -97,24 +97,40 @@
         <div class="mt-6">
             <h3 class="text-theme-sm font-semibold text-gray-900 dark:text-white">Actions</h3>
 
-            @if(auth()->user()->hasRole('admin'))
-                <div class="space-y-3">
-                    <form method="POST" action="{{ route('remote-sessions.rotate', $session) }}" data-modal-action>
+            <div class="space-y-3">
+                @if($session->isActive())
+                    <div>
+                        <x-button variant="primary" size="sm" :href="route('remote-sessions.viewer', $session)">
+                            <x-icon name="remote" class="h-4 w-4" /> Open Viewer
+                        </x-button>
+                    </div>
+                @endif
+
+                {{-- Both actions answer with a redirect for these plain forms;
+                     the policy decides who sees them, exactly as the controller
+                     enforces it on the POST. --}}
+                @if(auth()->user()?->can('rotate', $session))
+                    <form method="POST" action="{{ route('remote-sessions.rotate', $session) }}">
                         @csrf
-                        @method('POST')
                         <button type="submit" class="flex items-center gap-2 px-4 py-2 rounded border border-brand-500 bg-brand-100 text-brand-600 hover:bg-brand-50 dark:border-brand-400 dark:hover:bg-brand-200 dark:text-brand-400 dark:hover:text-brand-500">
                             <x-icon name="rotate-cw" class="h-4 w-4" /> Rotate Token
                         </button>
                     </form>
+                @endif
 
-                    <form method="POST" action="{{ route('remote-sessions.revoke', $session) }}" data-modal-action @submit="confirm('Are you sure you want to revoke this session?')">
+                @if(auth()->user()?->can('revoke', $session) && $session->isActive())
+                    <form method="POST" action="{{ route('remote-sessions.revoke', $session) }}">
                         @csrf
-                        <button type="submit" class="flex items-center gap-2 px-4 py-2 rounded border border-red-500 bg-red-100 text-red-600 hover:bg-red-50 dark:border-red-400 dark:hover:bg-red-200 dark:text-red-400 dark:hover:text-red-500">
+                        <button type="submit" onclick="return confirm('Cabut sesi ini? Penonton yang sedang terhubung akan terputus.')" class="flex items-center gap-2 px-4 py-2 rounded border border-red-500 bg-red-100 text-red-600 hover:bg-red-50 dark:border-red-400 dark:hover:bg-red-200 dark:text-red-400 dark:hover:text-red-500">
                             <x-icon name="trash" class="h-4 w-4" /> Revoke Session
                         </button>
                     </form>
-                </div>
-            @endif
+                @endif
+
+                @if(!auth()->user()?->can('rotate', $session))
+                    <p class="text-theme-xs text-gray-500 dark:text-gray-400">Only admins and support can manage this session.</p>
+                @endif
+            </div>
         </div>
     @endif
 </div>

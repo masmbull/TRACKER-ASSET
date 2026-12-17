@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Result};
 use str0m::{
-    channel::ChannelId,
+    channel::{Channel, ChannelId},
     net::{Protocol, Receive},
     Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig,
 };
@@ -20,16 +20,94 @@ use tracing::{debug, info, warn};
 
 use crate::{args::EngineArgs, capture::FramePacket, input, signaling::Signaling};
 
-/// Frame wire format: `0x00 | width u16 LE | height u16 LE | len u32 LE | jpeg`.
-/// Other binary messages are reserved for future clipboard/file transfer.
+/// Frame wire format. A frame that fits in one DataChannel message:
+/// `0x00 | width u16 LE | height u16 LE | len u32 LE | jpeg`.
+///
+/// Bigger frames are split, because a browser closes a DataChannel when a
+/// message exceeds its `maxMessageSize` (64 KiB in the strictest
+/// implementation) and str0m refuses to buffer more than 128 KiB at once:
+/// `0x01 | frame_id u32 LE | seq u16 LE | total u16 LE | width u16 LE | height u16 LE | chunk`.
+/// The channel is ordered, so chunks arrive in order and the viewer decodes a
+/// frame once it has all `total` of them. Other binary messages are reserved
+/// for future clipboard/file transfer.
+pub const FRAME_SINGLE: u8 = 0x00;
+pub const FRAME_CHUNK: u8 = 0x01;
+
+/// Largest single message this engine writes, header included: under the
+/// 64 KiB every browser must accept and under str0m's 128 KiB send buffer.
+pub const MAX_MESSAGE_BYTES: usize = 48 * 1024;
+
+const FRAME_HEADER_BYTES: usize = 9;
+/// `0x01 | frame_id u32 | seq u16 | total u16 | width u16 | height u16`.
+const CHUNK_HEADER_BYTES: usize = 13;
+
 pub fn encode_frame(packet: &FramePacket) -> Vec<u8> {
-    let mut out = Vec::with_capacity(9 + packet.jpeg.len());
-    out.push(0);
+    let mut out = Vec::with_capacity(FRAME_HEADER_BYTES + packet.jpeg.len());
+    out.push(FRAME_SINGLE);
     out.extend_from_slice(&packet.width.to_le_bytes());
     out.extend_from_slice(&packet.height.to_le_bytes());
     out.extend_from_slice(&(packet.jpeg.len() as u32).to_le_bytes());
     out.extend_from_slice(&packet.jpeg);
     out
+}
+
+/// Every message needed to deliver one frame: the single-message form when it
+/// fits, otherwise one or more `0x01` chunks carrying `frame_id`.
+///
+/// Frame ids are never reused within a connection, so a viewer that sees a new
+/// id knows the previous frame was abandoned (the send buffer filled up) and
+/// drops the partial instead of drawing it torn.
+pub fn encode_frames(packet: &FramePacket, frame_id: u32) -> Vec<Vec<u8>> {
+    let single = encode_frame(packet);
+    if single.len() <= MAX_MESSAGE_BYTES {
+        return vec![single];
+    }
+
+    let jpeg = &single[FRAME_HEADER_BYTES..];
+    let per_message = MAX_MESSAGE_BYTES - CHUNK_HEADER_BYTES;
+    // Bounded to u16 so the header always parses; a screen-sized JPEG is
+    // orders of magnitude below the limit that would clip it.
+    let total = jpeg.len().div_ceil(per_message).min(u16::MAX as usize);
+    let per_chunk = jpeg.len().div_ceil(total);
+
+    (0..total)
+        .map(|seq| {
+            let start = seq * per_chunk;
+            let end = (start + per_chunk).min(jpeg.len());
+            let mut out = Vec::with_capacity(CHUNK_HEADER_BYTES + (end - start));
+            out.push(FRAME_CHUNK);
+            out.extend_from_slice(&frame_id.to_le_bytes());
+            out.extend_from_slice(&(seq as u16).to_le_bytes());
+            out.extend_from_slice(&(total as u16).to_le_bytes());
+            out.extend_from_slice(&packet.width.to_le_bytes());
+            out.extend_from_slice(&packet.height.to_le_bytes());
+            out.extend_from_slice(&jpeg[start..end]);
+            out
+        })
+        .collect()
+}
+
+/// Writes a whole frame as binary messages, returning false when the SCTP
+/// buffer filled up partway (the caller stops and retries the next frame).
+///
+/// Binary, not text: a JPEG is not valid UTF-8, and a text DataChannel
+/// message is decoded as UTF-8 by the browser, which would corrupt every
+/// frame before it reaches the decoder.
+fn write_frame(
+    channel: &mut Channel<'_>,
+    packet: &FramePacket,
+    frame_id: &mut u32,
+) -> Result<bool> {
+    let id = *frame_id;
+    *frame_id = id.wrapping_add(1);
+
+    for message in encode_frames(packet, id) {
+        if !channel.write(true, &message)? {
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
 }
 
 async fn drain(
@@ -96,6 +174,9 @@ pub async fn run(
 
     let mut rtc: Option<Rtc> = None;
     let mut channel_id: Option<ChannelId> = None;
+    // Identifies every frame written on this connection; never reused, so the
+    // viewer can tell an abandoned frame from a complete one.
+    let mut frame_id: u32 = 0;
     let mut buf = vec![0u8; 2000];
     let mut signaling_rx = signaling.incoming;
     let signaling_out = signaling.outgoing.clone();
@@ -159,14 +240,12 @@ pub async fn run(
         let mut sent_this_tick = 0;
         while let Ok(packet) = frames.try_recv() {
             let Some(id) = channel_id else { break };
-            let bytes = encode_frame(&packet);
             let capture_latency_ms = packet.captured_at.elapsed().as_millis();
             if capture_latency_ms > 1000 {
                 debug!(capture_latency_ms, "frame spent too long queued");
             }
-            let Some(channel) = rtc_state.channel(id) else { break };
-            let mut channel = channel;
-            match channel.write(false, &bytes)? {
+            let Some(mut channel) = rtc_state.channel(id) else { break };
+            match write_frame(&mut channel, &packet, &mut frame_id)? {
                 true => sent_this_tick += 1,
                 false => break,
             }
@@ -215,9 +294,8 @@ pub async fn run(
             }
             Some(packet) = frames.recv() => {
                 if let Some(id) = channel_id {
-                    if let Some(channel) = rtc_state.channel(id) {
-                        let mut channel = channel;
-                        let _ = channel.write(false, &encode_frame(&packet))?;
+                    if let Some(mut channel) = rtc_state.channel(id) {
+                        let _ = write_frame(&mut channel, &packet, &mut frame_id)?;
                     }
                 }
             }
@@ -247,5 +325,47 @@ mod tests {
         assert_eq!(&bytes[3..5], &720u16.to_le_bytes());
         assert_eq!(&bytes[5..9], &4u32.to_le_bytes());
         assert_eq!(&bytes[9..], &packet.jpeg[..]);
+    }
+
+    #[test]
+    fn a_small_frame_is_one_message() {
+        let packet = FramePacket {
+            width: 800,
+            height: 600,
+            jpeg: vec![0xAA; 4096],
+            captured_at: Instant::now(),
+        };
+        let messages = encode_frames(&packet, 3);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0][0], FRAME_SINGLE);
+    }
+
+    #[test]
+    fn a_large_frame_is_split_and_reassembles_byte_for_byte() {
+        let packet = FramePacket {
+            width: 1920,
+            height: 1080,
+            jpeg: vec![0xAB; 200_000],
+            captured_at: Instant::now(),
+        };
+        let messages = encode_frames(&packet, 7);
+        assert!(messages.len() > 1, "a 200 KB frame must not be one message");
+
+        let mut reassembled = Vec::new();
+        for (index, message) in messages.iter().enumerate() {
+            assert!(message.len() <= MAX_MESSAGE_BYTES);
+            assert_eq!(message[0], FRAME_CHUNK);
+            assert_eq!(u32::from_le_bytes([message[1], message[2], message[3], message[4]]), 7);
+            assert_eq!(u16::from_le_bytes([message[5], message[6]]), index as u16);
+            assert_eq!(
+                u16::from_le_bytes([message[7], message[8]]),
+                messages.len() as u16
+            );
+            assert_eq!(u16::from_le_bytes([message[9], message[10]]), 1920);
+            assert_eq!(u16::from_le_bytes([message[11], message[12]]), 1080);
+            reassembled.extend_from_slice(&message[CHUNK_HEADER_BYTES..]);
+        }
+
+        assert_eq!(reassembled, packet.jpeg);
     }
 }

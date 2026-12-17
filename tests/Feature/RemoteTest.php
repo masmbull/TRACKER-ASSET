@@ -10,7 +10,9 @@ use App\Models\AssetCategory;
 use App\Models\AssetStatus;
 use App\Models\Company;
 use App\Models\Location;
+use App\Models\RemoteSession;
 use App\Models\User;
+use App\Support\RemoteSessionToken;
 use App\Support\RemoteTools;
 use App\Support\ScriptPresets;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -312,7 +314,7 @@ class RemoteTest extends TestCase
             ->assertJsonPath('remote_message', 'UltraViewer tidak sedang berjalan di laptop ini. Buka UltraViewer di laptop target, lalu klik Remote lagi.');
     }
 
-    public function test_fleet_page_offers_all_three_remote_tools_and_no_rdp_file(): void
+    public function test_fleet_page_offers_all_four_remote_tools_and_no_rdp_file(): void
     {
         $token = $this->enrollAgent();
 
@@ -324,6 +326,183 @@ class RemoteTest extends TestCase
             ->assertSee('name="tool" value="rustdesk"', false)
             ->assertSee('name="tool" value="ultraviewer"', false)
             ->assertSee('name="tool" value="meshcentral"', false)
+            ->assertSee('name="tool" value="rust_remote"', false)
             ->assertDontSee('/agent/'.$token->id.'/rdp', false);
+    }
+
+    // ---------------------------------------------------------- Rust Remote
+
+    /**
+     * The gateway signs viewer tokens with this secret; without it nothing in
+     * the Rust Remote flow can run, which is exactly what plan() reports.
+     */
+    private function configureGateway(): void
+    {
+        config(['services.remote.gateway_secret' => 'test-gateway-secret']);
+    }
+
+    private function startRustSession(array $attributes = []): RemoteSession
+    {
+        return RemoteSession::create(array_merge([
+            'asset_id' => $this->asset->id,
+            'session_token' => 'row-secret-'.Str::random(32),
+            'role' => 'viewer',
+            'view_only' => true,
+            'active' => true,
+            'expires_at' => now()->addHours(24),
+        ], $attributes));
+    }
+
+    public function test_rust_remote_dispatch_creates_a_session_and_returns_the_viewer_url(): void
+    {
+        $this->configureGateway();
+        $token = $this->enrollAgent();
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'rust_remote'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('remote_tool', RemoteTools::RUST_REMOTE);
+
+        $session = RemoteSession::firstOrFail();
+        $this->assertSame(route('remote-sessions.viewer', $session), $response->json('remote_url'));
+        $this->assertSame($this->asset->id, $session->asset_id);
+        $this->assertSame($token->id, $session->agent_api_token_id);
+        $this->assertTrue($session->view_only);
+        $this->assertSame('viewer', $session->role);
+        $this->assertTrue($session->active);
+        $this->assertTrue($session->expires_at->greaterThan(now()->addHours(23)));
+
+        // Rust Remote needs no agent script: the browser does the WebRTC work.
+        $this->assertSame(0, AgentCommand::count());
+    }
+
+    public function test_rust_remote_starts_read_only_unless_control_is_asked_for(): void
+    {
+        $this->configureGateway();
+        $this->enrollAgent();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), [
+                'tool' => 'rust_remote',
+                'view_only' => false,
+            ])
+            ->assertOk();
+
+        $session = RemoteSession::firstOrFail();
+        $this->assertFalse($session->view_only);
+        $this->assertSame('controller', $session->role);
+    }
+
+    public function test_rust_remote_refuses_to_start_without_a_gateway_secret(): void
+    {
+        config(['services.remote.gateway_secret' => null]);
+        $this->enrollAgent();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('assets.remote', $this->asset), ['tool' => 'rust_remote'])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('message', 'REMOTE_GATEWAY_SECRET belum dikonfigurasi di aplikasi. Setel dulu, lalu ulangi Remote.');
+
+        $this->assertSame(0, RemoteSession::count());
+    }
+
+    public function test_the_viewer_page_renders_the_session_without_leaking_the_row_secret(): void
+    {
+        $this->configureGateway();
+        $session = $this->startRustSession();
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('remote-sessions.viewer', $session))
+            ->assertOk()
+            ->assertSee('id="screen"', false)
+            ->assertSee(route('remote-sessions.connect', $session), false)
+            ->assertSee($session->uuid, false)
+            ->assertDontSee($session->session_token);
+    }
+
+    public function test_connect_hands_the_browser_a_signed_gateway_token_and_keeps_the_row_secret(): void
+    {
+        $this->configureGateway();
+        $session = $this->startRustSession();
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('remote-sessions.connect', $session))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('data.sid', $session->uuid)
+            ->assertJsonPath('data.view_only', true)
+            ->assertJsonPath('data.role', 'viewer');
+
+        $data = $response->json('data');
+        $this->assertArrayNotHasKey('session_token', $data);
+        $this->assertNotSame($session->session_token, $data['viewer_token']);
+        $this->assertStringEndsWith('/ws/viewer', $data['gateway_ws']);
+
+        // The token the gateway will verify: signature, role and sid all check
+        // out against this session's row.
+        $claims = RemoteSessionToken::verify($data['viewer_token'], 'viewer');
+        $this->assertSame($session->uuid, $claims['sid']);
+
+        $this->assertDatabaseHas('remote_session_events', [
+            'remote_session_id' => $session->id,
+            'event_type' => 'connection_started',
+        ]);
+    }
+
+    public function test_connect_refuses_a_session_that_is_no_longer_active(): void
+    {
+        $this->configureGateway();
+        $session = $this->startRustSession(['active' => false]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('remote-sessions.connect', $session))
+            ->assertStatus(410);
+    }
+
+    public function test_rotate_and_revoke_redirect_plain_form_posts(): void
+    {
+        $session = $this->startRustSession();
+
+        $this->actingAs($this->admin)
+            ->post(route('remote-sessions.rotate', $session))
+            ->assertRedirect();
+
+        $this->actingAs($this->admin)
+            ->post(route('remote-sessions.revoke', $session))
+            ->assertRedirect();
+
+        $this->assertFalse(RemoteSession::find($session->id)->active);
+    }
+
+    public function test_rotate_still_answers_json_for_xhr_callers(): void
+    {
+        $session = $this->startRustSession();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('remote-sessions.rotate', $session))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertNotSame($session->session_token, RemoteSession::find($session->id)->session_token);
+    }
+
+    public function test_the_session_management_pages_render(): void
+    {
+        $session = $this->startRustSession();
+
+        $this->actingAs($this->admin)
+            ->get(route('remote-sessions.index'))
+            ->assertOk()
+            ->assertSee($session->uuid, false)
+            ->assertDontSee($session->session_token);
+
+        $this->actingAs($this->admin)
+            ->get(route('remote-sessions.show', $session))
+            ->assertOk()
+            ->assertSee($session->uuid, false)
+            ->assertDontSee($session->session_token)
+            ->assertSee(route('remote-sessions.viewer', $session), false);
     }
 }

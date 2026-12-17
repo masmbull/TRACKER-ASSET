@@ -610,6 +610,7 @@
                 rustdesk: 'RustDesk',
                 meshcentral: 'MeshCentral',
                 ultraviewer: 'UltraViewer',
+                rust_remote: 'Rust Remote',
             }[tool] || 'Remote');
 
             const renderDeviceList = (states) => {
