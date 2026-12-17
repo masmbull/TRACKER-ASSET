@@ -80,23 +80,55 @@ class AgentBootstrap
     /**
      * The version a self-update from this deployment will actually install.
      *
-     * Mirrors the download route's resolution: the current release's stored
-     * binary wins when it exists, otherwise the build baked into the image is
-     * served. A push guard that compared against only the release row (or only
-     * the csproj) would disagree with what the agent receives - and an update
-     * the agent will refuse is a 160 MB download that ends in an error.
+     * Mirrors the download route's resolution: a current release binary wins
+     * only when it is at least as new as the image's csproj. A lagging registry
+     * (1.7.55 still current while the image is 1.7.62) used to be served
+     * verbatim — Live Fleet "Update" then offered a downgrade the agent refuses.
      *
      * '0' means unknown; callers must not treat it as a real version.
      */
     public static function servedVersion(): string
     {
+        $shipped = static::shippedVersion() ?? '0';
         $current = AgentRelease::current();
 
         if ($current !== null && $current->hasBinary()) {
-            return AgentRelease::normalize($current->version);
+            $release = AgentRelease::normalize($current->version);
+            // Only skip a lagging ProductVersion; unparseable test/stub tags stay.
+            if ($release === '0' || $shipped === '0' || version_compare($release, $shipped, '>=')) {
+                return $release !== '0' ? $release : AgentRelease::normalize((string) $current->version);
+            }
         }
 
-        return static::shippedVersion()
-            ?? AgentRelease::normalize((string) ($current?->version ?? ''));
+        if ($shipped !== '0') {
+            return $shipped;
+        }
+
+        return AgentRelease::normalize((string) ($current?->version ?? ''));
+    }
+
+    /**
+     * True when the current release row has a binary that is safe to serve
+     * (exists on disk and is not older than the version baked into this image).
+     */
+    public static function currentReleaseIsServable(): bool
+    {
+        $current = AgentRelease::current();
+        if ($current === null || ! $current->hasBinary()) {
+            return false;
+        }
+
+        $shipped = static::shippedVersion() ?? '0';
+        if ($shipped === '0') {
+            return true;
+        }
+
+        $release = AgentRelease::normalize($current->version);
+        // Stub / non-semver release tags (tests) are intentional registry rows.
+        if ($release === '0') {
+            return true;
+        }
+
+        return version_compare($release, $shipped, '>=');
     }
 }
