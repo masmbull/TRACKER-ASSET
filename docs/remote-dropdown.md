@@ -1,7 +1,7 @@
-# Remote dropdown (RustDesk → UltraViewer → MeshCentral)
+# Remote dropdown (RustDesk → UltraViewer → MeshCentral → Rust Remote)
 
 The **Remote** action in Live Fleet is a dropdown, not a single button. The order is
-fixed: RustDesk, UltraViewer, MeshCentral. RDP is no longer offered as a remote
+fixed: RustDesk, UltraViewer, MeshCentral, Rust Remote. RDP is no longer offered as a remote
 connection path — there is no `.rdp` download route, and the fleet UI has no RDP
 entry. The `rdp_enabled` fingerprint finding and the explicit Enable/Disable
 Remote Desktop *scripts* remain: those are security-posture tools, not ways to
@@ -51,6 +51,17 @@ labels, detection and URL building.
   `gotonode=<node id>` when the device reported one. The node-id form has been
   supported since MeshCentral v0.6.20. Without a node id the console opens and
   the operator picks the device.
+- **Rust Remote** — creates a `RemoteSession`, opens the browser WebRTC viewer,
+  and queues a `remote_engine` inbox command. Requires a published engine on
+  **Agent → Releases → Upload Engine** (or `php artisan remote:publish-engine`).
+  Agent **1.7.61+** (recommend **1.7.62**) downloads that build (SHA-256 verified)
+  into `%LocalAppData%\TRACKER\` and starts it in the interactive user session
+  with a short-lived engine token; the long-lived `REMOTE_GATEWAY_SECRET` never
+  leaves the server. Without a published engine, or on agents older than 1.7.61,
+  Remote answers `422` instead of opening a viewer that waits forever.
+  Availability is `ready` when telemetry lists `rust_remote` (sidecar present),
+  otherwise `unknown`. The viewer polls the `remote_engine` command so a failed
+  download/launch surfaces instead of stalling on “Menunggu perangkat…”.
 
 ## Setup
 

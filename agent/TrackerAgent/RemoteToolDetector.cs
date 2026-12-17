@@ -19,6 +19,8 @@ internal static class RemoteToolDetector
         ("rustdesk", ["rustdesk"]),
         ("ultraviewer", ["ultraviewer", "duckfabulous"]),
         ("meshcentral", ["meshcentral", "meshagent"]),
+        // Sidecar next to TrackerAgent; path evidence is the exe name itself.
+        ("rust_remote", ["tracker-remote-engine"]),
     ];
 
     /// <summary>Tools detected from paths and process names, in dropdown order.</summary>

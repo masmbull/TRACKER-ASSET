@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgentApiToken;
+use App\Models\AgentCommand;
 use App\Models\Asset;
 use App\Models\RemoteSession;
 use App\Support\RemoteSessionToken;
@@ -251,6 +252,15 @@ class RemoteSessionController extends Controller
             ],
         ]);
 
+        // Latest remote_engine command for this session (Gap 2). The viewer
+        // polls it so a failed download/launch is not stuck on "waiting".
+        $engineCommand = AgentCommand::query()
+            ->where('command', 'remote_engine')
+            ->where('agent_token_id', $session->agent_api_token_id)
+            ->where('payload->remote_session_id', $session->id)
+            ->latest('id')
+            ->first();
+
         // The browser opens the gateway WebSocket with this signed token; the
         // gateway verifies it against REMOTE_GATEWAY_SECRET. The row's own
         // session_token stays on the server - nothing in the viewer needs it,
@@ -264,6 +274,14 @@ class RemoteSessionController extends Controller
                 'role' => $session->role,
                 'view_only' => $session->view_only,
                 'expires_at' => $session->expires_at,
+                'engine_command_id' => $engineCommand?->id,
+                'engine_command_status' => $engineCommand?->status,
+                'engine_command_message' => is_array($engineCommand?->result)
+                    ? ($engineCommand->result['message'] ?? null)
+                    : null,
+                'engine_command_status_url' => $engineCommand
+                    ? route('agent.commands.status', $engineCommand)
+                    : null,
             ],
             'message' => 'Session ready for connection',
         ]);
@@ -276,7 +294,11 @@ class RemoteSessionController extends Controller
      * the gateway; REMOTE_GATEWAY_WS_URL overrides it when the gateway runs on
      * another host.
      */
-    private static function gatewayWsUrl(string $role): string
+    /**
+     * Public so Gap 2 can mint the engine WebSocket URL into the agent
+     * command without duplicating the nginx-vs-override logic.
+     */
+    public static function gatewayWsUrl(string $role): string
     {
         $base = rtrim((string) config('services.remote.gateway_ws_url'), '/');
 

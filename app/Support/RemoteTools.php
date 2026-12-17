@@ -18,10 +18,10 @@ use App\Models\AgentTelemetry;
  * what the device already reported in telemetry and in its deep inventory. A
  * missing tool is shown as missing, not silently enabled or silently removed.
  *
- * New tools (e.g. rust_remote) that have not yet been integrated with the
- * agent will show as "unknown" until the agent reports them. This is intentional
- * – the dropdown never guesses or silently enables a tool the agent does not
- * advertise.
+ * rust_remote is ready only when the agent reports it in remote_tools (the
+ * engine sidecar is present). Until then it stays "unknown" so an older agent
+ * can still be asked to start a session — the command fails cleanly on the
+ * device if the exe is missing, instead of the dropdown blocking the attempt.
  */
 final class RemoteTools
 {
@@ -125,14 +125,19 @@ final class RemoteTools
 
         $result = [];
         foreach (self::DEFINITIONS as $tool => $definition) {
-            // New tools without dedicated telemetry default to "unknown".
-            // Original tools check reported list, installed field, ID, and software match.
+            // rust_remote (and any future sidecar tool) is advertised only via
+            // remote_tools. Ready when reported; otherwise unknown so Gap 2 can
+            // still queue a start against an agent that has not heartbeated the
+            // engine yet. Never "missing" here — that would block the dropdown.
             if (! in_array($tool, self::ORIGINAL_TOOLS, true)) {
+                $reportedTool = in_array($tool, $reported, true);
+                $state = $reportedTool ? 'ready' : 'unknown';
+
                 $result[$tool] = [
-                    'state' => 'unknown',
+                    'state' => $state,
                     'label' => $definition['label'],
                     'id' => null,
-                    'hint' => self::hint('unknown'),
+                    'hint' => self::hint($state),
                 ];
 
                 continue;

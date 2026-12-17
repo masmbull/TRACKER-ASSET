@@ -75,16 +75,10 @@ impl EngineArgs {
         })
     }
 
-    /// HTTP base derived from the signaling WebSocket URL, used to fetch
-    /// short-lived TURN credentials from the same gateway.
-    pub fn gateway_http_base(&self) -> String {
-        let rest = self
-            .gateway
-            .strip_prefix("wss://")
-            .or_else(|| self.gateway.strip_prefix("ws://"))
-            .unwrap_or(&self.gateway);
-        let scheme = if self.gateway.starts_with("wss://") { "https" } else { "http" };
-        format!("{scheme}://{}", rest.trim_end_matches('/'))
+    /// `https://host/turn` derived from the signaling WebSocket URL the way
+    /// the browser viewer does (`wss://host/ws/engine` → `https://host/turn`).
+    pub fn turn_http_url(&self) -> String {
+        crate::turn::turn_http_url(&self.gateway)
     }
 }
 
@@ -97,7 +91,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gateway_http_base_matches_ws_scheme() {
+    fn turn_http_url_strips_ws_role() {
         let args = EngineArgs {
             session: uuid::Uuid::new_v4(),
             token: "t".into(),
@@ -110,8 +104,8 @@ mod tests {
             scale: 1.0,
         };
         assert_eq!(
-            args.gateway_http_base(),
-            "https://remote.example.test/ws/engine"
+            args.turn_http_url(),
+            "https://remote.example.test/turn"
         );
     }
 }

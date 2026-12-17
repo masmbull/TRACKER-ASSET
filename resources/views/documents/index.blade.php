@@ -3,7 +3,7 @@
 @section('title', 'Documents')
 
 @section('content')
-<x-page-header title="Documents" subtitle="Every generated FAT, BAST and handover record across all assets.">
+<x-page-header title="Documents" subtitle="FAT, BAST, perbaikan, penghapusan, dan jual beli — semua dokumen yang digenerate dari template.">
     <x-slot:actions>
         <div class="flex flex-wrap gap-2">
             @if($canGenerate)
@@ -70,7 +70,9 @@
         <x-select id="type" name="type">
             <option value="">All types</option>
             @foreach($types as $available)
-                <option value="{{ $available }}" {{ (string) $type === $available ? 'selected' : '' }}>{{ $available }}</option>
+                <option value="{{ $available }}" {{ (string) $type === $available ? 'selected' : '' }}>
+                    {{ $available }}{{ ($label = config('documents.labels.'.$available)) ? ' — '.$label : '' }}
+                </option>
             @endforeach
         </x-select>
     </div>

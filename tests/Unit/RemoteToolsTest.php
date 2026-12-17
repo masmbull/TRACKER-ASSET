@@ -33,11 +33,12 @@ class RemoteToolsTest extends TestCase
     {
         config()->set('services.remote.meshcentral_url', 'https://mesh.example.com');
 
-        $tools = $this->tools(['remote_tools' => ['rustdesk', 'meshcentral']]);
+        $tools = $this->tools(['remote_tools' => ['rustdesk', 'meshcentral', 'rust_remote']]);
 
         $this->assertSame('ready', $tools[RemoteTools::RUSTDESK]['state']);
         $this->assertSame('ready', $tools[RemoteTools::MESHCENTRAL]['state']);
         $this->assertSame('unknown', $tools[RemoteTools::ULTRAVIEWER]['state']);
+        $this->assertSame('ready', $tools[RemoteTools::RUST_REMOTE]['state']);
     }
 
     public function test_installed_software_is_enough_to_detect_a_tool(): void

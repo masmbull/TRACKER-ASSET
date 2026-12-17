@@ -186,7 +186,11 @@ async fn turn_credentials(
     State(state): State<AppState>,
     Query(query): Query<TurnQuery>,
 ) -> impl IntoResponse {
-    let token = match verify_token(&query.token, &state.secret, TokenRole::Viewer) {
+    // Viewer and engine both need short-lived TURN credentials. Accept either
+    // role so Gap 2's Windows sidecar can fetch the same way the browser does.
+    let token = match verify_token(&query.token, &state.secret, TokenRole::Viewer)
+        .or_else(|_| verify_token(&query.token, &state.secret, TokenRole::Engine))
+    {
         Ok(token) => token,
         Err(error) => {
             return (

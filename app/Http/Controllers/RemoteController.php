@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
+use App\Models\AgentRelease;
 use App\Models\Asset;
+use App\Models\RemoteEngineRelease;
 use App\Models\RemoteSession;
+use App\Support\RemoteSessionToken;
 use App\Support\RemoteTools;
 use App\Support\ScriptPresets;
 use Illuminate\Http\JsonResponse;
@@ -199,12 +202,13 @@ class RemoteController extends Controller
     }
 
     /**
-     * Rust Remote: create the session the viewer page attaches to.
+     * Rust Remote: create the session the viewer page attaches to, and queue
+     * the agent command that starts the Windows engine on the device (Gap 2).
      *
-     * Nothing is queued on the agent here - the engine is started separately
-     * (Gap 2) and the page simply waits for it on the gateway. This only
-     * records who asked, under what rules, and returns the URL that continues
-     * the flow.
+     * The JSON response deliberately omits `command_ids`: the fleet dialog
+     * opens `remote_url` only when no command is being watched, and the viewer
+     * must open immediately while the engine catches up on the gateway. The
+     * queued command is audited on the agent_commands row instead.
      *
      * `view_only` defaults to true, matching the column default: a session
      * starts read-only and only takes control of the machine when the operator
@@ -242,11 +246,62 @@ class RemoteController extends Controller
             'expires_at' => now()->addHours(24),
         ]);
 
+        $session->loadMissing('agentApiToken', 'asset');
+
+        // Centrally managed sidecar: agents download this when missing/outdated.
+        // Without a published engine the viewer would wait forever — refuse now.
+        $engine = RemoteEngineRelease::current();
+        if ($engine === null || ! $engine->hasBinary()) {
+            $session->update(['active' => false]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => 'Rust Remote engine belum dipublish di server. Upload tracker-remote-engine.exe di Agent → Releases, lalu ulangi Remote.',
+            ], 422);
+        }
+
+        // Agents before 1.7.61 cannot download/verify the central engine — the
+        // viewer would open and wait forever. Refuse with a clear update path.
+        $agentVersion = AgentRelease::normalize((string) ($token->agent_version ?? ''));
+        if ($agentVersion !== '0' && version_compare($agentVersion, '1.7.61', '<')) {
+            $session->update(['active' => false]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => "Agent di perangkat masih {$token->agent_version}. Rust Remote butuh 1.7.61+ (disarankan 1.7.62). Update agent dari Live Fleet, lalu ulangi Remote.",
+            ], 422);
+        }
+
+        // Short-lived capability for the engine only. The long-lived HMAC secret
+        // never leaves the server; the agent just forwards this token to the
+        // sidecar and the gateway verifies it on connect.
+        AgentCommand::create([
+            'agent_token_id' => $token->id,
+            'command' => 'remote_engine',
+            'status' => 'pending',
+            'payload' => [
+                'session' => $session->uuid,
+                'token' => RemoteSessionToken::engine($session, RemoteSessionToken::ENGINE_TTL_SECONDS),
+                'gateway' => RemoteSessionController::gatewayWsUrl('engine'),
+                'device' => (string) ($token->device_id ?: $asset?->asset_id),
+                'view_only' => $session->view_only,
+                'remote_session_id' => $session->id,
+                'remote_tool' => RemoteTools::RUST_REMOTE,
+                'engine_url' => $engine->downloadUrl(),
+                'engine_sha256' => $engine->sha256,
+                'engine_version' => $engine->version,
+            ],
+        ]);
+
+        // The viewer polls this command via connect() → engine_command_id so a
+        // failed download/launch surfaces instead of "Menunggu perangkat…" forever.
+        // command_ids stay omitted so the fleet dialog still opens the viewer.
+
         return response()->json([
             'ok' => true,
             'remote_tool' => RemoteTools::RUST_REMOTE,
             'remote_url' => route('remote-sessions.viewer', $session),
-            'message' => 'Membuka pemirsa Rust Remote.',
+            'message' => 'Membuka pemirsa Rust Remote. Engine di perangkat sedang dijalankan.',
         ]);
     }
 

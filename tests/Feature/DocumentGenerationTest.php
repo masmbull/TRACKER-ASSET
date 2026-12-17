@@ -277,6 +277,54 @@ class DocumentGenerationTest extends TestCase
             ->assertSee('Tanggal Serah Terima');
     }
 
+    /** Type-specific copy must reach the PDF body, not only the generate form. */
+    public function test_generated_pdf_uses_type_specific_date_labels(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post(route('documents.generate.store', $this->asset), [
+            'document_type' => 'REPAIR',
+            'sender_entity' => 'Test Co',
+            'receiver_entity' => 'Test Co',
+            'signatory_menyerahkan' => 'User',
+            'signatory_menerima' => 'IT',
+            'handover_date' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $document = Document::firstOrFail();
+        $html = view('documents.pdf.repair', [
+            'copy' => array_merge(
+                (array) config('documents.copy.FAT', []),
+                (array) config('documents.copy.REPAIR', []),
+            ),
+            'document' => $document->payload + [
+                'number' => $document->document_number,
+                'type' => 'REPAIR',
+                'copy' => array_merge(
+                    (array) config('documents.copy.FAT', []),
+                    (array) config('documents.copy.REPAIR', []),
+                ),
+            ],
+        ])->render();
+
+        $this->assertStringContainsString('Tanggal Penyerahan ke IT', $html);
+        $this->assertStringContainsString('CHECKLIST PERBAIKAN', $html);
+        $this->assertStringContainsString('WAKTU PERBAIKAN', $html);
+    }
+
+    public function test_documents_index_type_filter_lists_real_codes(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('documents.index'))
+            ->assertOk()
+            ->assertSee('value="FAT"', false)
+            ->assertSee('value="BAST"', false)
+            ->assertSee('value="JUALBELI"', false)
+            ->assertDontSee('value="0"', false);
+    }
+
     /**
      * Entity is a choice from master data, not free text. Typed, "PT Mito" and
      * "PT. Mito" make one organisation look like two on a signed document.

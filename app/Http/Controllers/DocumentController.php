@@ -57,7 +57,9 @@ class DocumentController extends Controller
 
         return view('documents.index', [
             'documents' => $documents,
-            'types' => array_keys((array) config('documents.types', [])),
+            // `documents.types` is a list of codes (FAT, BAST, …), not a map —
+            // array_keys() used to turn the filter into 0/1/2/3/4.
+            'types' => (array) config('documents.types', []),
             'type' => $type,
             'search' => $search,
             'totalDocuments' => $totalDocuments,
@@ -295,6 +297,8 @@ class DocumentController extends Controller
             'kelengkapan_detail.*' => 'nullable|string|max:255',
             'signatory_menyerahkan' => 'nullable|string|max:150',
             'signatory_menerima' => 'nullable|string|max:150',
+            'signatory_menyerahkan_date' => 'nullable|date',
+            'signatory_menerima_date' => 'nullable|date',
             'user_name' => 'nullable|string|max:150',
             'sale_value' => 'nullable|string|max:100',
             'signatory_image' => 'nullable|file|mimes:png,jpg,jpeg|max:2048',

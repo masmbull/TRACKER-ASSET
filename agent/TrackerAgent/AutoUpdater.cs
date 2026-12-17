@@ -112,9 +112,16 @@ public static class AutoUpdater
     /// <summary>Why the last PerformUpdate returned false. Shown in the fleet dialog.</summary>
     public static string LastError { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// True when PerformUpdate succeeded because the installed build is already
+    /// current — callers must not Environment.Exit / restart.
+    /// </summary>
+    public static bool LastWasNoOp { get; private set; }
+
     public static bool PerformUpdate(string serverUrl, string token, string? payloadUrl = null, Action<int, string>? onProgress = null)
     {
         LastError = string.Empty;
+        LastWasNoOp = false;
 
         try
         {
@@ -210,9 +217,13 @@ public static class AutoUpdater
                     if (!string.IsNullOrWhiteSpace(offeredVersion) &&
                         !IsNewerBuild(offeredVersion, installedVersion))
                     {
-                        LastError = $"Server build {offeredVersion} is not newer than installed {installedVersion ?? "unknown"}.";
-                        Console.Error.WriteLine($"[X] {LastError} Refusing to download.");
-                        return false;
+                        // Already current (or newer): settle as success so Live
+                        // Fleet does not show a red failure for a no-op update.
+                        LastError = string.Empty;
+                        LastWasNoOp = true;
+                        Console.WriteLine($"[OK] Already on {installedVersion}; server offers {offeredVersion}. Nothing to install.");
+                        onProgress?.Invoke(100, $"Already on {installedVersion}.");
+                        return true;
                     }
 
                     var isPartial = resp.StatusCode == System.Net.HttpStatusCode.PartialContent;
@@ -297,10 +308,12 @@ public static class AutoUpdater
             var downloadedVersion = FileVersionInfo.GetVersionInfo(tempNewExe).ProductVersion;
             if (! IsNewerBuild(downloadedVersion, installedVersion))
             {
-                LastError = $"Server build {downloadedVersion ?? "unknown"} is not newer than installed {installedVersion ?? "unknown"}.";
-                Console.Error.WriteLine($"[X] {LastError} Refusing to swap.");
+                LastError = string.Empty;
+                LastWasNoOp = true;
+                Console.WriteLine($"[OK] Downloaded {downloadedVersion ?? "unknown"} is not newer than {installedVersion ?? "unknown"}; keeping installed build.");
                 try { File.Delete(tempNewExe); } catch { }
-                return false;
+                onProgress?.Invoke(100, $"Already on {installedVersion}.");
+                return true;
             }
 
             // Download is the whole wait (160 MB), so report it complete before

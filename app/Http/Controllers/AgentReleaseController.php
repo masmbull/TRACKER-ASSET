@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\AgentRelease;
+use App\Models\RemoteEngineRelease;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,7 +63,22 @@ class AgentReleaseController extends Controller
             ->whereNull('agent_version')
             ->count();
 
-        return view('agent.releases', compact('releases', 'current', 'byVersion', 'outdated', 'unknown'));
+        $engineCurrent = RemoteEngineRelease::current();
+        $engineReleases = RemoteEngineRelease::query()
+            ->orderByDesc('released_at')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
+        return view('agent.releases', compact(
+            'releases',
+            'current',
+            'byVersion',
+            'outdated',
+            'unknown',
+            'engineCurrent',
+            'engineReleases',
+        ));
     }
 
     /**
