@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AgentApiToken;
 use App\Models\AgentCommand;
 use App\Models\AgentRelease;
+use App\Support\AgentBootstrap;
 use Illuminate\Http\Request;
 
 class AgentTokenController extends Controller
@@ -141,15 +142,18 @@ class AgentTokenController extends Controller
      */
     private function resolveBinary(): array
     {
+        // Prefer the current release only when it is not older than the image.
+        // A registry left on 1.7.55 while csproj is 1.7.62 used to win here and
+        // advertise X-Agent-Version: 1.7.55 — agents already on 1.7.59 refused
+        // the "update" as a downgrade.
         $current = AgentRelease::current();
-
-        if ($current && $current->hasBinary() && is_file($current->absolutePath())) {
+        if ($current && AgentBootstrap::currentReleaseIsServable()) {
             return [$current->absolutePath(), $current->version];
         }
 
         // The build shipped with this image is authoritative when a release row
-        // exists but its file was never uploaded. Reassemble it into storage so
-        // the streaming path stays identical for every source.
+        // is missing, has no file, or is older than the image. Reassemble parts
+        // into storage so the streaming path stays identical for every source.
         $parts = glob(resource_path('agent-build/TrackerAgent.exe.part*')) ?: [];
         sort($parts);
 
@@ -187,11 +191,14 @@ class AgentTokenController extends Controller
             }
         }
 
-        // Last resort for an environment with neither a release file nor the
-        // packaged parts. No version is advertised, so the agent can refuse it.
+        // Last resort: shared storage binary. Prefer advertising the image
+        // version over a stale release row so X-Agent-Version cannot lie.
         $legacy = storage_path('app/agent/TrackerAgent.exe');
+        if (is_file($legacy)) {
+            return [$legacy, $this->shippedVersion() ?? $current?->version];
+        }
 
-        return [is_file($legacy) ? $legacy : null, null];
+        return [null, null];
     }
 
     private function shippedVersion(): ?string
